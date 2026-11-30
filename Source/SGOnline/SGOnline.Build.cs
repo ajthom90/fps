@@ -6,7 +6,7 @@ public class SGOnline : ModuleRules
 	public SGOnline(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "SGCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "SGCore" });
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 	}
 }

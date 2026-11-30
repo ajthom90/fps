@@ -1,3 +1,3 @@
 #include "Modules/ModuleManager.h"
 
-IMPLEMENT_MODULE(FDefaultModuleImpl, SGOnline);
+IMPLEMENT_GAME_MODULE(FDefaultGameModuleImpl, SGOnline);

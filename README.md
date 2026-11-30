@@ -17,8 +17,8 @@ Cross-platform multiplayer FPS built on Unreal Engine 5. The design is in [docs/
 ## Requirements
 
 - Unreal Engine 5 (the version is pinned in `Stormglass.uproject` once the engine is installed).
-  - The Epic Games Launcher build is enough for the editor, Game and Client targets.
-  - The **Server** target needs a **source-built engine**.
+  - The Epic Games Launcher build is enough for the **Editor** and **Game** targets.
+  - The **Client** and **Server** targets need a **source-built engine**. CI builds the Server on every PR, so the team standard is a source engine.
 - Xcode (macOS/iOS/tvOS), Visual Studio 2022 (Windows) or the UE Linux toolchain (Linux).
 - Git LFS (`git lfs install`) before adding any `.uasset`/`.umap` or art.
 

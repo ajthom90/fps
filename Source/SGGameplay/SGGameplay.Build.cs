@@ -1,4 +1,6 @@
 // Primary game module: characters, weapons, modes.
+// RULE: never depend on SGUI. UI depends on gameplay, not the reverse, so the
+// Server target never pulls in client-only code.
 using UnrealBuildTool;
 
 public class SGGameplay : ModuleRules

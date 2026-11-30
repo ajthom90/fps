@@ -20,6 +20,12 @@ public:
 	/** True if the signed-in user owns the given entitlement (e.g. a cosmetic season pass). */
 	virtual bool HasEntitlement(FName EntitlementId) const = 0;
 
-	/** Returns the active implementation. A null implementation is used when no store is present. */
+	/** Returns the registered implementation, or a null one when no store is present. */
 	static ISGPlatformServices& Get();
+
+	/**
+	 * Called by a store module (e.g. SGOnlineSteam, SGOnlineApple, each limited to its platforms)
+	 * at startup. Pass nullptr on shutdown. SGOnline itself never includes platform headers.
+	 */
+	static void Register(ISGPlatformServices* Implementation);
 };

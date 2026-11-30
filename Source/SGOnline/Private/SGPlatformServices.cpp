@@ -10,10 +10,17 @@ namespace
 		virtual void UnlockAchievement(FName AchievementId) override {}
 		virtual bool HasEntitlement(FName EntitlementId) const override { return false; }
 	};
+
+	ISGPlatformServices* GRegisteredServices = nullptr;
 }
 
 ISGPlatformServices& ISGPlatformServices::Get()
 {
 	static FSGNullPlatformServices NullServices;
-	return NullServices;
+	return GRegisteredServices ? *GRegisteredServices : NullServices;
+}
+
+void ISGPlatformServices::Register(ISGPlatformServices* Implementation)
+{
+	GRegisteredServices = Implementation;
 }

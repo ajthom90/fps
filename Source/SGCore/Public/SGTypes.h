@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/ObjectMacros.h"
 #include "SGTypes.generated.h"
 
 /** Matchmaking pool, decided by the player's input device rather than platform (DESIGN.md 3.3). */

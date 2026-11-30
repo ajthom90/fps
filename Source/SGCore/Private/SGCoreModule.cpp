@@ -1,3 +1,3 @@
 #include "Modules/ModuleManager.h"
 
-IMPLEMENT_MODULE(FDefaultModuleImpl, SGCore);
+IMPLEMENT_GAME_MODULE(FDefaultGameModuleImpl, SGCore);

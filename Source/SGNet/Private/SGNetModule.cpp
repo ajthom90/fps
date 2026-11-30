@@ -1,3 +1,3 @@
 #include "Modules/ModuleManager.h"
 
-IMPLEMENT_MODULE(FDefaultModuleImpl, SGNet);
+IMPLEMENT_GAME_MODULE(FDefaultGameModuleImpl, SGNet);
