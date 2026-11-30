@@ -1,0 +1,20 @@
+# Unreal generated
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+.vs/
+.vscode/
+.idea/
+*.xcworkspace
+*.xcodeproj
+*.sln
+*.suo
+*.code-workspace
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# OS
+.DS_Store
+Thumbs.db

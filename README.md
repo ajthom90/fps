@@ -1,1 +1,30 @@
-# fps
+# STORMGLASS
+
+Cross-platform multiplayer FPS built on Unreal Engine 5. The design is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Stormglass.uproject` | Unreal project file |
+| `Source/SGCore` | Shared types and constants; no platform or online code |
+| `Source/SGNet` | Netcode helpers (lag compensation, replication policy) |
+| `Source/SGOnline` | `ISGPlatformServices`: the only door to store/platform features |
+| `Source/SGGameplay` | Primary game module: characters, weapons, game modes |
+| `Source/SGUI` | HUD and menus (client only) |
+| `Source/*.Target.cs` | Game, Editor, Client and Server targets |
+
+## Requirements
+
+- Unreal Engine 5 (the version is pinned in `Stormglass.uproject` once the engine is installed).
+  - The Epic Games Launcher build is enough for the editor, Game and Client targets.
+  - The **Server** target needs a **source-built engine**.
+- Xcode (macOS/iOS/tvOS), Visual Studio 2022 (Windows) or the UE Linux toolchain (Linux).
+- Git LFS (`git lfs install`) before adding any `.uasset`/`.umap` or art.
+
+## Building (macOS example)
+
+```sh
+"/Users/Shared/Epic Games/UE_5.x/Engine/Build/BatchFiles/Mac/Build.sh" \
+  StormglassEditor Mac Development -Project="$PWD/Stormglass.uproject" -WaitMutex
+```
