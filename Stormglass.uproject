@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "",
+	"EngineAssociation": "{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}",
 	"Category": "",
 	"Description": "STORMGLASS - cross-platform multiplayer FPS. See docs/DESIGN.md.",
 	"Modules": [
