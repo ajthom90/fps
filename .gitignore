@@ -5,6 +5,7 @@
 /DerivedDataCache/
 /Build/**/FileOpenOrder/
 /Build/Receipts/
+/Build/**/*.PackageVersionCounter
 /Plugins/**/Binaries/
 /Plugins/**/Intermediate/
 /Platforms/**/Binaries/

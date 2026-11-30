@@ -3,6 +3,9 @@
 STORMGLASS builds against a source-built Unreal Engine (DESIGN.md §3.0). This file pins the version.
 Engine source and binaries never go into this repo or any public storage.
 
+For now workstations clone Epic's tag directly. The private engine fork and the shared Installed
+Build described in DESIGN.md §3.0 come later; when they exist, this file pins the fork commit instead.
+
 | | |
 |---|---|
 | Engine | Unreal Engine **5.8.4** |
@@ -11,8 +14,9 @@ Engine source and binaries never go into this repo or any public storage.
 | Engine ID | `{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}` (the `EngineAssociation` in `Stormglass.uproject`) |
 | Pinned | 2026-11-30 (M0) |
 
-Why 5.8.4: it is the newest stable 5.x release, and its `Engine/Config/Apple/Apple_SDK.json` accepts
-Xcode 15.2.0–27.9.0. 5.7.4 stops at Xcode 26.9, so it can't build with Xcode 27.
+Why 5.8.4: it was the newest `5.x.y-release` tag on 2026-11-30, and its `Engine/Config/Apple/Apple_SDK.json` accepts
+Xcode 15.2.0–27.9.0. The 5.7.4-release copy of that file stops at Xcode 26.9.0, so 5.7 can't
+build with Xcode 27.
 
 ## Verified toolchain (Mac Studio, M2 Ultra)
 
@@ -23,20 +27,36 @@ Xcode 15.2.0–27.9.0. 5.7.4 stops at Xcode 26.9, so it can't build with Xcode 2
 
 ## Engine ID
 
+`Build.sh`/RunUAT with `-Project=...`, and launching the editor with the `.uproject` path, do not use
+the engine ID; UBT only reads the field. The ID matters for double-clicking the `.uproject`, "Generate
+Project Files" from Finder or Explorer, the editor's project browser and UnrealVersionSelector.
+
 On macOS the editor only accepts a GUID as an engine identifier, and normal registration makes a new
-random one on every machine. To avoid per-machine edits to `Stormglass.uproject`, every machine
-registers its engine under the **same fixed GUID** above. Until a setup script exists, add it by hand:
+random one on every machine. To avoid per-machine edits to `Stormglass.uproject`, machines register
+their engine under the **same fixed GUID** above. Until a setup script exists, add it by hand,
+**after** the engine is built.
+
+**macOS:** `~/Library/Application Support/Epic/UnrealEngine/Install.ini`
 
 ```
-# macOS: ~/Library/Application Support/Epic/UnrealEngine/Install.ini
-# Linux: ~/.config/Epic/UnrealEngine/Install.ini
 [Installations]
-{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}=/absolute/path/to/UnrealEngine
+{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}=/Users/<you>/UnrealEngine
 ```
 
-On Windows, add the same name/value to `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Builds`.
-`Build.sh -Project=...` does not need the ID; it matters for opening the `.uproject` and for
-"Generate Project Files" from Finder or Explorer.
+- The value must be the exact real path: absolute, no `~`, no trailing slash, no symlink.
+- Remove any other line that points at the same directory.
+- macOS only returns the entry once LaunchServices knows `Engine/Binaries/Mac/UnrealEditor.app`
+  (launch it once, or reveal it in Finder). Until then the ID does not resolve, and the editor may
+  append a random GUID for the same directory; delete that line.
+
+**Windows:** add a REG_SZ value named `{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}` with the engine root path
+under `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Builds`, and remove older values for the same
+directory.
+
+**Linux: the fixed ID does not resolve.** The Linux editor rewrites `Install.ini` keys without braces,
+so `{D8CF…}` in the `.uproject` never matches. On Linux, build with `-Project=` and open the editor
+with the `.uproject` path. Never commit an `EngineAssociation` change made by Linux tooling
+(UnrealVersionSelector rewrites it without braces).
 
 ## Building the engine from source (macOS)
 
@@ -75,6 +95,12 @@ Measured 2026-11-30, first build after the engine: StormglassEditor 32 s, Stormg
 StormglassClient 6 min. Server and Client are monolithic, so each recompiles the engine modules it
 uses. All three built with no errors or warnings in our modules. Build products in the repo
 (`Binaries/`, `Intermediate/`, ignored) take about 40 GB.
+
+The first build also writes `Build/Mac/Resources/` (plist template and entitlements, copied from the
+engine's defaults) and `Build/Mac/*.PackageVersionCounter`. The counter is per-machine and ignored.
+Leave `Resources/` untracked until we customise signing, hardened runtime and entitlements
+(DESIGN.md §3.2). Committing it now would make the engine defaults (for example
+`NSAllowsArbitraryLoads=true`) project policy.
 
 Linux targets (including the `StormglassServer` Linux build) can't be built from macOS (DESIGN.md §3.2).
 They build on a Linux x64 host.
