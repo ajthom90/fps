@@ -1,6 +1,6 @@
 # STORMGLASS — Design Proposal v0.1
 
-> Working title. Status: **draft for review**. Nothing here is built yet; this document exists so the direction can be approved or changed before implementation starts.
+> Working title. Status: **approved direction, v0.2** (decisions in §7). Nothing here is built yet; this document exists so the direction can be approved or changed before implementation starts.
 
 ---
 
@@ -70,7 +70,7 @@
 │   SGOnline    platform-agnostic online interface             │
 ├─────────────────────────────────────────────────────────────┤
 │  Platform layer (thin, per-OS)               — ~5% of code  │
-│   Steam / Epic / Mac App Store / App Store / tvOS store      │
+│   Steam (desktop) / Apple App Store (iOS, iPadOS, tvOS)      │
 │   Achievements, overlays, entitlements, cloud saves          │
 │   Input glyphs, touch controls (iOS), focus nav (tvOS)       │
 ├─────────────────────────────────────────────────────────────┤
@@ -87,8 +87,8 @@ Rules:
 
 | Platform | Arch | Graphics | Notes |
 |---|---|---|---|
-| Windows 10/11 | x64 (arm64 later) | D3D12 (Vulkan optional) | Steam, Epic Games Store |
-| macOS 14+ | **Universal** (arm64 + x64) | Metal 3 | Steam + Mac App Store; MetalFX upscaling |
+| Windows 10/11 | x64 (arm64 later) | D3D12 (Vulkan optional) | Steam |
+| macOS 14+ | **Universal** (arm64 + x64) | Metal 3 | Steam; MetalFX upscaling |
 | Linux / SteamOS | x64, arm64 | Vulkan | Native Steam build, Steam Deck Verified target |
 | iOS / iPadOS 17+ | arm64 | Metal | A15+/M1+ devices; touch + MFi controllers |
 | tvOS 17+ | arm64 | Metal | Apple TV 4K (A12+/A15); controller required |
@@ -163,7 +163,7 @@ Tone: grounded, near-future, weathered industrial tech. Bright readable silhouet
 
 ### 4.2 Pillars
 
-1. **Readable, skill-first gunplay.** Fast time-to-kill with clear recoil patterns, low randomness, no pay-to-win. Cosmetics only for monetization.
+1. **Readable, skill-first gunplay.** Fast time-to-kill with clear recoil patterns, low randomness, no pay-to-win. Premium purchase; post-launch revenue from cosmetics only.
 2. **Maps that shift.** Every map has a mid-match **Shift** event (flooding, storm fronts, power failures, moving trains) that changes routes and sightlines in a predictable, learnable way. This is the signature mechanic.
 3. **One game everywhere.** Same maps, same rules, same servers on every device; fairness through input-based matchmaking.
 4. **Fluid but grounded movement.** Sprint, slide, mantle, lean, and a short **vault-kick**; no wall-running or jetpacks.
@@ -172,7 +172,7 @@ Tone: grounded, near-future, weathered industrial tech. Bright readable silhouet
 
 - **Loadout:** primary, sidearm, one *rig gadget* (e.g., deployable cover, recon drone, smoke launcher, breaching charge, heal beacon), one throwable, one perk.
 - **Weapons at launch:** ~16 across ARs, SMGs, LMG, marksman, sniper, shotguns, pistols. Attachments change handling with clear trade-offs.
-- **Progression:** account level unlocks gadgets/perks early (all within ~10 hours), then weapon mastery cosmetics. Seasonal free + premium cosmetic track.
+- **Progression:** account level unlocks gadgets/perks early (all within ~10 hours), then weapon mastery cosmetics. Optional paid cosmetic seasons; every gameplay item is earned in play.
 - **Bots:** server-side bots for practice, backfill, offline play, and the tvOS/mobile onboarding flow.
 
 ### 4.4 Modes
@@ -263,12 +263,14 @@ Eight launch maps. Each lists its size, main modes, layout, its **Shift** event,
 
 ---
 
-## 7. Decisions needed from you
+## 7. Decisions (all made 2026-11-30)
 
-1. ~~**Engine**~~ — **Decided 2026-11-30: Unreal Engine 5.**
-2. **Business model:** premium (one-time purchase) or free-to-play with cosmetics. This changes progression and backend scope.
-3. **Stores:** Steam + Mac App Store + iOS/tvOS App Store at minimum? Add Epic Games Store?
-4. **Crossplay default:** input-based pools (recommended) or one fully mixed pool.
-5. **Setting and name:** keep the Stormglass world and working title, or go another direction?
-6. **Map list:** keep, cut or swap any of the eight; pick the vertical-slice map (Tidewall proposed).
-7. **Team and art budget:** AAA visuals need dedicated artists or heavy use of marketplace assets (Fab/Quixel). Who is creating art?
+| # | Question | Decision |
+|---|---|---|
+| 1 | Engine | **Unreal Engine 5**, C++-first |
+| 2 | Business model | **Premium** one-time purchase, plus optional **cosmetic seasons**. No pay-to-win. |
+| 3 | Stores at launch | **Steam** (Windows, macOS, Linux, Steam Deck) + **Apple App Store** (iOS, iPadOS, tvOS). No Mac App Store or Epic at launch. |
+| 4 | Crossplay | **Pooled by input** (mouse & keyboard / controller / touch) for ranked; casual players can **opt into one mixed pool**. |
+| 5 | Setting and title | Keep the **Stormglass** world and working title. |
+| 6 | Maps | Keep **all 8**; **Tidewall** is built first for the vertical slice. |
+| 7 | Art | **Marketplace kits (Fab/Quixel) for environments + commissioned hero art** (characters, weapons) for a distinct look. |
