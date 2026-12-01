@@ -1,0 +1,54 @@
+# Cheap checks that need no engine. Runs on GitHub-hosted runners for every PR,
+# including PRs from forks (read-only token, no secrets).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo:
+    name: Repo checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The repo uses Git's SHA-256 object format, so this is a plain git fetch
+      # into a SHA-256 repo instead of actions/checkout. LFS files stay as
+      # pointers (code-only jobs skip LFS; DESIGN.md §3.6).
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          git init -q --object-format=sha256 .
+          git remote add origin "$REMOTE"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          git fetch -q --no-tags --depth=1 origin "+$SHA:refs/remotes/ci/head"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false \
+            checkout -q --force --detach refs/remotes/ci/head
+          git log -1 --format='Checked out %H %s'
+
+      - name: Repo checks (paths, LFS, line endings, uproject, module layering, links)
+        run: python3 ci/check_repo.py
+
+      - name: Lint workflows and scripts
+        run: |
+          set -euo pipefail
+          # Pinned; the Go checksum database verifies the module download.
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color
+          shellcheck ci/*.sh
