@@ -1,0 +1,46 @@
+# Unreal generated (anchored so Build/IOS, Build/TVOS etc. stay versioned)
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Build/**/FileOpenOrder/
+/Build/Receipts/
+/Build/**/*.PackageVersionCounter
+/Plugins/**/Binaries/
+/Plugins/**/Intermediate/
+/Platforms/**/Binaries/
+/Platforms/**/Intermediate/
+/ArchivedBuilds/
+/Packaged/
+# Note: *_BuiltData.uasset is intentionally NOT ignored; baked lighting ships (DESIGN.md 3.4).
+
+# IDE / generated project files
+.vs/
+.vscode/
+.idea/
+*.xcworkspace
+*.xcodeproj
+xcuserdata/
+*.xcuserstate
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+*.DotSettings.user
+*.code-workspace
+/Makefile
+/CMakeLists.txt
+*.pro
+*.pri
+*.kdev4
+*.workspace
+compile_commands.json
+steam_appid.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor-generated search-ignore file
+/.ignore
