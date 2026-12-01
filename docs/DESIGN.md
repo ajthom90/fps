@@ -233,8 +233,8 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 ### 2. Glasshouse
 - **Size / modes:** Medium · Relay, Core Rush, Groundstrike
 - **Place:** A vertical botanical arcology: a glass dome of stacked terraces, labs and hydroponic farms, fed by a tower's moisture lines.
-- **Layout:** Strong verticality; ring corridors around a central atrium with lifts and vine walls to climb.
-- **Shift — Condensation Vent:** the feeding tower dumps moisture and thick mist fills the lower terraces. Upper levels stay clear, so control moves upward; thermal sights gain value. Mist visibility is enforced server-side.
+- **Layout:** Strong verticality: a stepped bowl of ring corridors and terraces around a central atrium, climbed by stairs and vine walls. Detailed layout: `docs/maps/GLASSHOUSE.md`.
+- **Shift — Condensation Vent:** the feeding tower dumps moisture and thick mist fills the bottom of the bowl (the atrium and the Lab Ring). Upper levels stay clear, so control moves upward; thermal sights gain value. Mist visibility is enforced server-side.
 
 ### 3. Cinder Yard
 - **Size / modes:** Medium-large · Skirmish, Core Rush, FFA

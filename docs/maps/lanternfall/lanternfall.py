@@ -122,8 +122,8 @@ m.label(36, 27.4, "centre span lowered", 8, twin=False, states={DARK})
 # ---------------------------------------------------------------- stairs
 m.stair(R(1, 27, 3, 7), "0>+3.5")          # Tea Steps
 m.stair(R(11, 14, 3, 7), "+3.5>0")         # gallery down to the yard
-m.stair(R(20, 24, 3, 5.5), "+3.5>+7")      # gallery up to the roof
-m.stair(R(6.5, 54, 5, 3), "0>-3")          # spawn to canal, along the canal
+m.stair(R(20, 24, 3, 5.5), "+3.5>+7", lvls="MR")   # gallery up to the roof, built over the Karaoke House
+m.stair(R(6.5, 54, 5, 3), "0>-3", ends="hi")   # spawn to canal, along the canal: its top is entered from the spawn door
 m.stair(R(20, 54, 5, 3), "0>-3")           # Noodle Row to canal
 m.stair(R(29, 3, 5, 3), "-3>0")            # canal to Fish Market
 m.stair(R(15, 1, 5, 4), "0>-3")            # Yard Steps

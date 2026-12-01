@@ -96,6 +96,9 @@ class Map:
             if it.get(k) is not None: it[k] = self.tp(*it[k])
         if "text" in it: it["text"] = self.tlabel(it["text"])
         if "shapes" in it: it["shapes"] = [self.tf(s) for s in it["shapes"]]
+        if it.get("ends") in ("lo", "hi"):                      # a twinned stair's ends swap if its run axis flips
+            x0, y0, x1, y1 = bbox(item["shape"])
+            if self.sym == "rot" or x1 - x0 >= y1 - y0: it["ends"] = {"lo": "hi", "hi": "lo"}[it["ends"]]
         return it
 
     def _add(self, item, twin):
@@ -118,16 +121,20 @@ class Map:
         """Walkable floor. `ghost`: states in which it is drawn faded and dashed (closed or not yet there)."""
         self._add(dict(t="area", shape=shape, lvl=lvl, text=text, states=states, ghost=ghost, at=at, size=size), twin)
 
-    def solid(self, shape, tags, twin=True, states=None, kind="wall", lvl=None):
+    def solid(self, shape, tags, twin=True, states=None, kind="wall", lvl=None, over_stair=False):
         """Full-height sight blocker. `tags`: the sight zones it blocks. `kind` sets only the drawing: wall, box, glass, cloth, machine, bldg, or none (not drawn).
-        Level keys and tags are single characters."""
-        self._add(dict(t="solid", shape=shape, tags=tags, states=states, kind=kind, lvl=lvl or tags[0]), twin)
+        Level keys and tags are single characters. `over_stair`: the solid stands above a stair that passes under it
+        (a wall over a stair's lower end), so the stair check ignores it."""
+        self._add(dict(t="solid", shape=shape, tags=tags, states=states, kind=kind, lvl=lvl or tags[0], over=over_stair), twin)
 
     def low(self, shape, lvl, twin=True, states=None):
         self._add(dict(t="low", shape=shape, lvl=lvl, states=states), twin)
 
-    def stair(self, shape, text, twin=True, states=None):
-        self._add(dict(t="stair", shape=shape, text=text, states=states), twin)
+    def stair(self, shape, text, twin=True, states=None, lvls=None, ends="both"):
+        """A stair; `text` gives from>to. For the stair check: `lvls` lists the level keys it touches (solids
+        tagged only for other levels are ignored); `ends` says which ends are walked onto along the run
+        ("both", "lo" or "hi" for the low- or high-coordinate end, "none" when both are entered from the side)."""
+        self._add(dict(t="stair", shape=shape, text=text, states=states, lvls=lvls, ends=ends), twin)
 
     def door(self, shape, open_in=None, twin=True, kind="door", tags=""):
         """A door or shutter. `open_in`: the states it is open in (None = always open). With `tags`,
@@ -537,9 +544,48 @@ def spawn_exposure(g, step=0.5):
     return out
 
 
+def _overlap(a, b, eps=0.05):
+    ax0, ay0, ax1, ay1 = bbox(a); bx0, by0, bx1, by1 = bbox(b)
+    if min(ax1, bx1) - max(ax0, bx0) <= eps or min(ay1, by1) - max(ay0, by0) <= eps: return False
+    if a[0] == "c" or b[0] == "c":                     # circle against a box: nearest-point test
+        c, r = (a, b) if a[0] == "c" else (b, a)
+        x0, y0, x1, y1 = bbox(r)
+        dx = c[1] - min(max(c[1], x0), x1); dy = c[2] - min(max(c[2], y0), y1)
+        return dx * dx + dy * dy < (c[3] - eps) ** 2
+    return True
+
+
+def stair_lint(m):
+    """Stairs need a clear run and a clear 1.5 m approach at both ends. A solid (any level) in either is
+    reported; give a solid kind="none" (or the same shape as the stair) to mark it as the stair's own ramp."""
+    bad = []
+    for key, _ in m.states:
+        sol = [it for it in m.items if it["t"] == "solid" and m.live(it, key) and it["kind"] != "none" and not it.get("over")]
+        for st in (it for it in m.items if it["t"] == "stair" and m.live(it, key)):
+            x0, y0, x1, y1 = bbox(st["shape"])
+            if x1 - x0 >= y1 - y0: ends = [R(x0 - 1.5, y0, 1.5, y1 - y0), R(x1, y0, 1.5, y1 - y0)]
+            else: ends = [R(x0, y0 - 1.5, x1 - x0, 1.5), R(x0, y1, x1 - x0, 1.5)]
+            want = {"both": ends, "lo": ends[:1], "hi": ends[1:], "none": []}[st.get("ends") or "both"]
+            for it in sol:
+                if it["shape"] == st["shape"]: continue
+                if st.get("lvls") and not any(c in it["tags"] for c in st["lvls"]): continue
+                for part, box in [("run", st["shape"])] + [("end", e) for e in want]:
+                    if _overlap(box, it["shape"]):
+                        bad.append((key, st["text"], st["shape"][1:], part, it["shape"][1:])); break
+    seen = set()
+    for b in bad:
+        k = b[1:]
+        if k in seen: continue
+        seen.add(k)
+        print(f"OVER stair {b[1]} at {b[2]}: solid {b[4]} in its {b[3]} ({b[0]})")
+    if not bad: print("OK   stairs: every run and both 1.5 m approaches are clear")
+    return not bad
+
+
 def run_check(m, only=None):
     import numpy as np
     good = True
+    if not only: good &= stair_lint(m)
     for key, _ in m.states:
         print(f"== {m.name}: {key}")
         for z in m.zones:
@@ -593,6 +639,7 @@ OVERLAY = {
     "void": 'fill="#ffffff" stroke="#999" stroke-dasharray="3 3"',
     "ice": 'fill="#dff3ff" stroke="#6aa9d8" stroke-width="1.2"',
     "track": 'fill="none" stroke="#7a5230" stroke-width="2" stroke-dasharray="1 3"',
+    "core": 'fill="#e8a400" stroke="#7a5230" stroke-width="1.5"',
 }
 
 SOLID = {

@@ -1,4 +1,4 @@
-# Glasshouse: Level Design Document v0.1
+# Glasshouse: Level Design Document v0.2
 
 > Map 2 of 8 (DESIGN.md §5.2). Modes: **Relay, Core Rush, Groundstrike**. Shift: **Condensation Vent**. Status: **paper design, ready for graybox** (planned for M2 with Lanternfall, DESIGN.md §6). Every number is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. Shared conventions (movement metrics, capsule, stair rules, spawn scoring) follow [TIDEWALL.md](TIDEWALL.md) unless this document says otherwise.
 
@@ -11,11 +11,13 @@ A medium map inside a botanical arcology: a glass dome fed by a Stormglass tower
 | Level | Height | Space | Fight range | Role |
 |---|---|---|---|---|
 | **Crown walks** | +15 m | Two narrow walks under the dome glass, north and south | 5–39 m | Exposed high routes. In Calm they are dead-end perches; after the Shift they cross the dome. |
-| **Terraces and airlocks** | +10 m | Planted terraces around the bowl, walled off from it except at four overlooks | 5–52 m | The outer ring: spawns, long routes, the Orchard site |
-| **Lab Ring** | +5 m | A roofed ring corridor, open to the atrium on its inner side | 5–45 m | The inner ring: fast rotations, the Seed Vault site |
+| **Terraces and airlocks** | +10 m | Planted terraces around the bowl, walled off from it except at four overlooks | 5–47 m | The outer ring: spawns, long routes, the Orchard site |
+| **Lab Ring** | +5 m | A roofed ring corridor, open to the atrium on its inner side | 5–44 m | The inner ring: fast rotations, the Seed Vault site |
 | **Atrium** | 0 m | Open floor around the Moisture Column, with vine pillars and hydroponic beds | 3–30 m | The centre: the core, the Calm centre relay |
 
 The map is **mirrored** across its north–south centre line (x = 50). North and south are deliberately different: the north holds the **Inlet** (the moisture line's pumps) and the south holds the **Orchard** (fruit trees and a pavilion), so the two halves of each team's side play differently.
+
+**Peek side.** On a mirrored map one team gets right-hand corners where the other gets left-hand ones (TIDEWALL.md §3). The corners that matter most (the terrace doors, the pump lanes, the atrium stair heads) are double-sided: each can be taken from either side.
 
 **The Shift, in one line:** Condensation Vent floods the bowl with mist up to 7.5 m, burying the atrium and the Lab Ring, and extends the crown walks' centre spans so they cross the dome. Control moves **up**: the clear terraces and crown walks become the routes that matter, and the misty centre becomes a close-range brawl where thermal sights pay off.
 
@@ -25,13 +27,13 @@ The map is **mirrored** across its north–south centre line (x = 50). North and
 
 ### 2.1 Diagrams
 
-The diagrams are generated from one table of blockout shapes in [`glasshouse/glasshouse.py`](glasshouse/glasshouse.py), using the shared [`maplib.py`](maplib.py). `--check` measures the longest clear line in every zone against the 55 m cap and confirms the spawns are screened (§3). It takes about thirty seconds.
+The diagrams are generated from one table of blockout shapes in [`glasshouse/glasshouse.py`](glasshouse/glasshouse.py), using the shared [`maplib.py`](maplib.py). `--check` measures the longest clear line in every zone against the 55 m cap, confirms the spawn and its exit are screened, and checks that every stair has a clear run and clear approaches (§3).
 
 **Calm (before the Shift):**
 
 ![Glasshouse top-down, Calm](glasshouse/glasshouse-calm.svg)
 
-**Mist (after Condensation Vent):**
+**Mist (after the Shift):**
 
 ![Glasshouse top-down, Mist](glasshouse/glasshouse-mist.svg)
 
@@ -39,43 +41,50 @@ The diagrams are generated from one table of blockout shapes in [`glasshouse/gla
 
 ![Glasshouse cross-section](glasshouse/glasshouse-section.svg)
 
+**Section through the North-West Overlook (y = 38.5), west on the left:** how the overlook, the light well, the vine wall and the Lab Ring fit together.
+
+![Glasshouse overlook section](glasshouse/glasshouse-overlook-section.svg)
+
 ### 2.2 Coordinates and footprint
 
 - Map space is in metres. **x** runs west to east (0–100) and **y** runs north to south (0–100). The origin is the north-west corner at atrium-floor height (z = 0). In Unreal, 1 m = 100 uu.
-- The dome is an octagon 100 m across. Walkable heights: 0 (atrium), +5 (Lab Ring), +10 (terraces, airlocks), +15 (crown walks). The Moisture Column and the lift shafts rise to the **condenser crown**, a disc 20 m in radius hung at +12 to +20 around the Column.
-- Spawn to spawn is about 86 m in a straight line, and 110–130 m of running.
+- The dome is an octagon 100 m across. Walkable heights: 0 (atrium), +5 (Lab Ring), +10 (terraces, airlocks), +15 (crown walks). The Moisture Column rises to the **condenser crown**, a disc 20 m in radius hung at +12 to +20 around the Column, with a drip skirt to 21.5 m.
+- The two sets of spawn points are about 94 m apart in a straight line; the running route between them is 110–130 m.
 - **Mirror line:** x = 50. Each West shape at x has an East twin at 100 − x − width.
 
 ### 2.3 Areas and callouts
 
-West names are listed; the East twin uses "East". The atrium, Inlet Terrace, Orchard Terrace and crown walks are shared.
+West names are listed; East twins use "East". The Inlet Terrace, Orchard Terrace, atrium and crown walks are shared.
 
 | Callout | Where (x, y) | Level | What it is |
 |---|---|---|---|
-| **West Airlock** | 0–14, 40–60 | +10 | Spawn: a decontamination hall. A baffle wall (x 9–10) with one gap (y 48.5–51.5) and a return screen (x 5.5–6.5, y 44–56) hide the spawn points (x 0.5–5, y 46–54). Three doors in its east wall (y 40.5–43.5, 48.5–51.5, 56.5–59.5) open onto the West terrace. |
-| **West Porch** | 14–30, 47–55 | +10 | The terrace bay outside the airlock's middle door, between two staggered bay walls. Holds the West **core socket** (24, 50). |
-| **West Inlet Terrace** | 14–30, 14–47 (with the NW corner) | +10 | North bay of the West terrace. A door (y 18–21) leads east into the Inlet Terrace. The **North-West Overlook** (x 29–30, y 37–40) is a window into the bowl. |
-| **West Orchard Terrace** | 14–30, 55–86 (with the SW corner) | +10 | South bay. A door (y 80–83) leads into the Orchard Terrace. The **South-West Overlook** (y 60–63) is beside the stair down to the Lab Ring. |
-| **Overlooks** | x 29–30, y 37–40 and 60–63 (and East twins) | +10 | The only windows from the terraces into the bowl. A planter ledge at +7 inside each makes the drop to the Lab Ring two short steps (no fall damage). A **vine wall** under each is the optional climb back up (a chain of mantles). |
-| **Inlet Terrace** | 30–70, 14–30 | +10 | The north terrace, around the Inlet pumps (44–56). It crosses the centre line only through the **Pump Jog**, a 2 m lane (y 24–26) under the centre pump. Stairs: down to the Lab Ring (x 38–41 and twin) and up to the North Crown Walk (x 31–34 and twin). |
-| **Orchard Terrace** | 30–70, 70–86 | +10 | The south terrace: tree tubs and the **Orchard Pavilion** (46–54, 73–83), with a lane north (y 71–73) and south (y 83–86) of it. Stairs down to the Lab Ring (x 40–43 and twin) and up to the South Crown Walk. |
-| **North / South Crown Walk** | 30–70, 8–14 and 86–92 | +15 | Narrow walks under the dome glass, with condenser fins. **Calm:** two 12 m stubs on each walk (x 30–42 and 58–70). **Mist:** the 16 m centre span extends and the walk crosses the dome. |
-| **West Lab Ring** | 30–36, 30–70, plus the north and south arms (36–64, 30–36 and 64–70) | +5 | A roofed ring corridor (ceiling +9) around the atrium, open to it on the inner side. Lab pods break the long sides. Stairs go down to the atrium (two per side) and up to the terraces. |
-| **Atrium** | 36–64, 36–64 | 0 | The floor of the bowl. The **Moisture Column** (r 4) stands at the centre; two **vine pillars** (r 2) at x 42 and 58; hydroponic beds (low cover) and crates. Four stairs climb to the Lab Ring. The **lifts** in solid shafts at the north and south edges (x 48–52) run 0 ↔ +5. |
+| **West Airlock** | 0–14, 40–60 | +10 | Spawn: a decontamination hall, roofed at +14. Two doors in its east wall (y 41–44 and 56–59) open onto the West terrace, each with a **porch wing wall** on its outer side (y 39.5–40.5 and 59.5–60.5, x 14.5–20). Inside, a baffle wall (x 9–10) has one gap (y 48.5–51.5) that faces the solid wall between the doors, and a return screen (x 5.5–6.5, y 44–56) hides the spawn points (x 0.5–5, y 46–54). |
+| **West Porch** | 14–30, 40–60 | +10 | The terrace in front of the airlock, between two staggered bay walls (y 47–48 and 54–55, 4 m tall). |
+| **West Inlet bay** | 14–30, 14–40 (with the NW corner) | +10 | North bay of the West terrace. A door (y 18–21) in the full-height corner wall leads east into the Inlet Terrace; a seed-crate stack (24–26, 17.5–21.5) stands behind it. The **North-West Overlook** (x 29–30, y 37–40) is a window into the bowl. |
+| **West Orchard bay** | 14–30, 60–86 (with the SW corner) | +10 | South bay. Holds the West **core socket** (22, 76). A door (y 80–83) leads into the Orchard Terrace, with a seed-crate stack behind it. The **band stair** (20.5–30, 64.5–67.5) runs down to the Lab Ring, under the terrace's inner wall. The **South-West Overlook** (y 60–63) is just north of it. |
+| **Overlooks** | x 29–30, y 37–40 and 60–63 (and East twins) | +10 | The only windows from the terraces into the bowl: 3 m wide, 2.2 m tall, with a 1 m rail. Below each, the Lab Ring roof has a **light well** (x 30–36, 3 m long) so the overlook sees down into the Lab Ring and across the atrium. |
+| **Vine walls** | x 30–31.5 under each overlook | +5 → +10 | A stepped planter wrapped in vines, standing on the Lab Ring floor inside the light well: steps at +6.5, +8 and +9.5. Up is three 1.5 m mantles (about 3 s); down is three short drops. Optional. |
+| **Inlet Terrace** | 30–70, 14–29 | +10 | The north terrace, around the Inlet pumps (44–56). Two 3 m **pump lanes** cross the centre line, north (y 17.5–20.5) and south (y 24.5–27.5) of the centre pump; a pipe manifold (35–36.5, 24.5–27) breaks the south lane's line. Stairs: down to the Lab Ring (x 38–41 and twin) and up to the North Crown Walk (32–41.5, 14–17 and twin, rising east, turning north at the top). The pumps have sloped tops: they are not perches. |
+| **Orchard Terrace** | 30–70, 71–86 | +10 | The south terrace: a tree tub, low planters and the **Orchard Pavilion** (46–54, 74–83), with 3 m lanes north (y 71–74) and south (y 83–86) of it. Stairs down to the Lab Ring (x 40–43 and twin) and up to the South Crown Walk (32–41.5, 83–86 and twin). |
+| **North / South Crown Walk** | 30–70, 8–14 and 86–92 | +15 | Narrow walks under the dome glass, with condenser fins and 1.1 m solid parapets. **Calm:** two 12 m stubs on each walk (x 30–42 and 58–70), closed by gates at their inner ends. **Mist:** the 16 m centre span extends and the gates open. Below the span is the dome's service void (out of bounds). |
+| **West Lab Ring** | 30–36, 30–70, plus the north and south arms (36–64, 30–36 and 64–70) | +5 | A roofed ring corridor (ceiling +9; the roof is sloped glass, not walkable), open to the atrium on its inner side behind a **1 m solid parapet** (gaps only at the atrium stairs). Lab pods stand against the outer wall, leaving 3 m to pass. |
+| **Atrium** | 36–64, 36–64 | 0 | The floor of the bowl. The **Moisture Column** (r 4) stands at the centre; two **vine pillars** (r 2) at x 42 and 58; hydroponic beds (low cover) and crates. Four stairs climb to the Lab Ring. Two **condensate downpipes** (x 48–52 at the north and south edges) run full height and break lines across the atrium. |
 | **Hanging gardens** | (39, 45), (39, 55) and twins | +9 to +13 | Planters hung from the condenser crown over the Lab Ring's inner edge. They break lines between the overlooks at terrace height without blocking anything below. |
+
+**Wall heights.** Terrace inner walls run from +10 to +15. The corner walls between each bay and the Inlet or Orchard Terrace run full height to the dome glass; their doors are 3 m tall. Bay walls and porch wing walls are 4 m tall (to +14). The airlock is roofed at +14. Frosted glass is opaque and stops bullets on every tier.
 
 ### 2.4 How the levels connect
 
 | From → To | Own-side link | Shared link |
 |---|---|---|
-| Airlock ↔ terrace | Three airlock doors | — |
-| Terrace ↔ Lab Ring | Stair in the South-West bay (y 59–62); overlook drop (down); vine wall (up) | Inlet and Orchard Terrace stairs |
-| Lab Ring ↔ atrium | Two stairs on the West side | Lifts (north and south) |
-| Terrace ↔ crown walk | — | Stairs from the Inlet and Orchard Terraces (x 31–34 and twins) |
-| West ↔ East at +10 | — | Pump Jog (Inlet Terrace); either lane past the Orchard Pavilion |
+| Airlock ↔ terrace | Two airlock doors | — |
+| Terrace ↔ Lab Ring | Band stair (Orchard bay); overlook and vine wall (optional) | Inlet and Orchard Terrace stairs |
+| Lab Ring ↔ atrium | Two stairs on the West side | — |
+| Terrace ↔ crown walk | — | Stairs from the Inlet and Orchard Terraces (x 32–41.5 and twins) |
+| West ↔ East at +10 | — | The two pump lanes (Inlet Terrace); either lane past the Orchard Pavilion |
 | West ↔ East at +15 | — | Crown walks (Mist only) |
 
-Every required route is a stair or a doorway; the lifts, vine walls and overlook drops are optional. Stairs are 3 m wide with a landing every 3.5 m of rise (5 m rises are two flights). Narrowest required points: the Pump Jog (2 m) and the terrace doors (3 m).
+Every required route is a stair or a doorway; vine walls are optional. Stairs are 3 m wide; a 5 m rise is two flights of 3.9 m with a 1.5 m landing (9.3 m in plan, drawn as 9.5 m). Narrowest required points are 3 m: the terrace doors, the pump lanes, the pavilion lanes, and the gaps beside the lab pods. The stair check (§3.1) confirms every stair's run and approaches are clear of solids.
 
 ---
 
@@ -83,30 +92,31 @@ Every required route is a stair or a doorway; the lifts, vine walls and overlook
 
 ### 3.1 Check results
 
-`glasshouse.py --check` (0.5 m grid, 720 rays per point, 0.42 m capsule inset). The terrace zone includes the open air over the bowl, so lines from terrace to terrace across the bowl are tested. The crown zone includes the air under the dome; the condenser crown blocks lines through the middle.
+`glasshouse.py --check` (0.5 m grid, 720 rays per point, 0.42 m capsule inset; a result within 1 m of the cap fails). The terrace zone includes the open air over the bowl, so lines from terrace to terrace across the bowl are tested. The crown zone includes the air under the dome; the condenser crown blocks lines through the middle.
 
 | Zone | Calm | Mist | Longest line |
 |---|---|---|---|
 | Atrium (0) | 29.9 m | 29.9 m | Atrium edge to the far corner, past the Column |
-| Lab Ring (+5), including lines across the atrium | 45.2 m | 45.2 m | North-West corner of the Lab Ring across the atrium to the East Lab Ring |
-| Terraces and airlocks (+10), including lines across the bowl | 51.8 m | 51.8 m | West Inlet Terrace corner, through the NW door, along the Inlet Terrace to its east end |
+| Lab Ring (+5), including lines across the atrium | 43.6 m | 43.6 m | West Lab Ring's north-west corner across the atrium to the East Lab Ring |
+| Terraces and airlocks (+10), including lines across the bowl | 46.9 m | 46.9 m | Along the north pump lane, between the seed crates behind the two Inlet doors (S1) |
 | Crown walks (+15) | 12.0 m | 39.1 m | Along a crown walk (span extended in Mist) |
-| Spawn screening | none | none | No clear line from outside an airlock's damage zone to its spawn points |
+| Spawn screening | none | none | No clear line from outside an airlock's damage zone to its spawn points **or to its baffle gap** |
+| Stairs | clear | clear | Every stair's run and both 1.5 m approaches are free of solids |
 
-In Mist, the 2D numbers for the atrium and Lab Ring are geometry only; the mist cuts visibility there to about 10 m (§6.3).
+In Mist, the 2D numbers for the atrium and Lab Ring are geometry only; the mist cuts visibility there to about 8 m (§6.3). Also checked by hand: no standable point inside the airlock has a clear line to the team's own socket.
 
 ### 3.2 Key sightlines
 
 | # | Sightline | Length | State | Notes and counters |
 |---|---|---|---|---|
-| S1 | Along the Inlet Terrace, west bay door to the east end | 40–52 m | Both | The longest line on the map. The Pump Jog's centre pump stops it at the centre for anyone standing in the jog. |
-| S2 | Lab Ring across the atrium | 25–45 m | Calm | The Column, vine pillars and lift shafts break it into pockets. In Mist it disappears. |
-| S3 | Overlook → far Lab Ring and atrium | 20–40 m, 5–10 m above | Calm; partly Mist | The overlooks are the only places the terraces see into the bowl. In Mist they see only the top of the mist (§6.3). |
-| S4 | Orchard Terrace lanes | up to 40 m | Both | The pavilion splits the terrace into a north lane and a south lane. |
+| S1 | Along the north pump lane, through both Inlet doors | up to 47 m | Both | The longest line on the map. The seed crates behind each door stop it reaching into the bays; the south lane is broken by the manifold. |
+| S2 | Lab Ring across the atrium | 25–44 m | Calm | The Column, vine pillars and downpipes break it into pockets. In Mist it disappears. |
+| S3 | Overlook → Lab Ring and atrium, through the light well | 5–35 m, 5–10 m above | Calm; partly Mist | Over the Lab Ring parapet, an overlook sees the atrium floor from about 5 m past the parapet (x ≈ 41) outwards. |
+| S4 | Orchard Terrace lanes | up to 35 m | Both | The pavilion splits the terrace into a north lane and a south lane. |
 | S5 | Crown walk end to end | 39 m | Mist | Exposed: anyone on the span is visible from both ends and from the terraces below. |
-| S6 | Crown walk → terrace below | 6–20 m, 5 m above | Both | The crown stubs are perches over the Inlet and Orchard Terraces in Calm. |
+| S6 | Crown walk → Inlet or Orchard Terrace below | 6–25 m, 5 m above | Both | The crown walks overlook only their own terrace: the full-height corner walls stop lines into the bays, the terrace inner walls and the condenser stop lines into the bowl. |
 
-The check is 2D; S3 and S6 are cross-level lines listed by hand.
+The check is 2D; S3 and S6 are cross-level lines measured by hand.
 
 ---
 
@@ -115,15 +125,14 @@ The check is 2D; S3 and S6 are cross-level lines listed by hand.
 ### 4.1 Relay and Core Rush (respawn)
 
 - **Home spawn:** 12 points in the airlock, behind the baffle and return screen. Always valid.
-- **Damage zone:** the airlock and a 3 m strip outside its doors. Enemies inside get a 3 s warning, then rising damage.
-- **Forward clusters** (scored as on Tidewall, TIDEWALL.md §4.1): **Inlet bay** (4 points at 16–24, 24–34) and **Orchard bay** (4 points at 16–24, 66–76). Never in the enemy half or on the Lab Ring.
-- **Relay:** owning your home-side relay adds a 4-point cluster beside it (Calm: on your Lab Ring side; Mist: in your Inlet bay).
-- **Core Rush:** forward clusters switch off while an enemy carrier is within 25 m of your socket, so defenders can't spawn on top of a delivery.
+- **Damage zone:** the airlock and a 3 m strip outside its doors (x 14–17), porches included. Enemies inside get a 3 s warning, then rising damage.
+- **Forward clusters** (scored as on Tidewall, TIDEWALL.md §4.1): **Inlet bay** (4 points at 15–19, 34–39) and **Orchard bay** (4 points at 16–22, 56–62). Never in the enemy half, and never within 18 m of a live relay.
+- **Core Rush:** forward clusters switch off while an enemy carrier is within 25 m of your socket. Your socket is 20 m from your airlock's south door, so defenders spawning at home still need about 3 s to reach it.
 
 ### 4.2 Groundstrike
 
 - **Attackers:** West airlock. One attacker spawns holding the storm core. **Defenders:** East airlock.
-- **Pre-round barrier:** 10 s, dropping for both teams at once.
+- **Pre-round barrier:** 10 s, dropping for both teams at once. The spawn damage zones are off in Groundstrike (one life; the barrier does their job).
 
 ---
 
@@ -133,30 +142,32 @@ The check is 2D; S3 and S6 are cross-level lines listed by hand.
 
 | Relay | Calm position | Mist position |
 |---|---|---|
-| **A** (West) | West Lab Ring, mid-side (33, 50), +5 | West Inlet bay (22, 26), +10 |
-| **B** (centre) | Atrium, north of the Column (50, 43.5), 0 | North Crown Walk centre span (50, 11), +15 |
-| **C** (East) | East Lab Ring (67, 50), +5 | East Inlet bay (78, 26), +10 |
+| **A** (West) | Orchard Terrace, west half (39, 76), +10 | Inlet Terrace, west half (35, 24), +10 |
+| **B** (centre) | Atrium, north of the Column (50, 43.5), 0 | South Crown Walk centre span (50, 89), +15 |
+| **C** (East) | Orchard Terrace, east half (61, 76), +10 | Inlet Terrace, east half (65, 24), +10 |
 
-- Every relay moves **up** at the Shift, out of the mist. The centre relay moves from the bottom of the bowl to the top, onto the span that only exists in Mist. Both teams reach it in about 11 s, by the crown stairs on their own side.
-- A and C move into each team's own Inlet bay: the owner arrives in about 6 s, the enemy in about 14 s (across the Pump Jog or the crown walk). They are close enough to the Inlet Terrace to be contested.
+- The relays use three levels in each state and both halves of the map. A and C sit on the shared terraces near the centre line, so they are contested: the owner arrives in about 10 s, the enemy in about 14 s (Tidewall's gap is 11 s against 17 s).
+- At the Shift, A and C move from the Orchard to the Inlet, and B climbs from the bottom of the bowl to the top, onto the span that only exists in Mist. Both teams reach B in about 12.5 s, by the Orchard crown stair on their own side.
 - Score, trigger and relocation timing are as on Tidewall (TIDEWALL.md §5.2): the warning at 100 points or half time, old relays lock at T 0, new relays live and neutral at T+10 s.
 
 ### 5.2 Core Rush (6v6)
 
 - **Core:** spawns at the foot of the Moisture Column (50, 45), on the atrium floor. A teammate's core marker is always visible; the carrier is marked to everyone, including through mist.
-- **Sockets:** each team's socket is on its own Porch (24, 50 and 76, 50), outside its airlock's middle door. A team scores by carrying the core into the **enemy** socket. The carrier climbs 10 m from the atrium to the enemy terraces: by the atrium stairs, the Lab Ring and the band stair, or by a lift and a vine wall.
+- **Sockets:** each team's socket is in its own Orchard bay (22, 76 and 78, 76), 20 m from the airlock's south door and out of line with both doors. A team scores by carrying the core into the **enemy** socket. The carry climbs 10 m: atrium stair, Lab Ring, then the enemy's band stair, which tops out 10 m from the socket.
+- **Carry:** the carrier moves at 90% speed and can't mantle (no vine walls). Column to the enemy socket is about 53 m of path: about 9 s.
 - **Shift trigger:** 20 s warning when either team reaches half the score limit or half the time passes. In Mist the core's climb runs through the mist, where the carrier is hard to see but always marked.
 - **Reset:** a dropped core returns to the Column after 15 s untouched. Tuning (score limit, carry speed) lives in mode data.
 
 ### 5.3 Groundstrike (5v5 ranked, one life, first to 7; defenders East)
 
-| Site | Where | Level | Attacker approaches | Defender rotation |
-|---|---|---|---|---|
-| **Seed Vault** | East Lab Ring, north-east corner (64–70, 30–42) | +5 | 1. Atrium → north-east stair. 2. Lab Ring north arm from the West side. 3. Inlet Terrace east half → stair down. | East airlock north door → North-East Overlook drop: about **7.5 s** |
-| **Orchard** | East Orchard Terrace (74–86, 72–82) | +10 | 1. Orchard Terrace past the pavilion. 2. Lab Ring south arm → stair up. 3. East band from the South-East Overlook vine wall. | East airlock south door: about **7 s** |
+| Site | Where | Level | Attacker approaches | Attacker arrival | Defender arrival |
+|---|---|---|---|---|---|
+| **Seed Vault** | East Lab Ring, north-east corner (64–70, 30–40) | +5 | 1. Atrium → north-east atrium stair. 2. Lab Ring north arm, after the NW overlook drop. 3. Inlet Terrace east half → Inlet stair down. | about **13.5 s** | about **8 s** (NE overlook vine wall) |
+| **Orchard** | East Orchard bay (72–84, 72–80) | +10 | 1. Orchard Terrace past the pavilion → SE door. 2. Lab Ring south arm → Orchard stair up → SE door. 3. Lab Ring → East band stair. | about **16 s** | about **7 s** (south door) |
 
-- **Grounding zone:** a 6 × 6 m pad at each site with one full and two low cover pieces.
-- **Rotations:** defenders rotate between sites by the vine wall at the North-East Overlook and the east terrace in about **10 s**; attackers rotate through the Lab Ring and the Orchard stair in about **11 s**. This is closer than Tidewall's 8 s gap.
+- **Grounding zone:** a 4 × 6 m pad at each site with one full and two low cover pieces. At the Seed Vault the pad sits against the ring's outer wall, leaving a 2 m lane.
+- **Rotations:** the fastest rotation for both teams is the East band stair (x 70–79.5, y 64.5–67.5): Seed Vault to Orchard in about **7 s**. Defenders can also go over the terrace (NE vine wall, then the East band) in about 7 s. Rotations are equal, so the defenders' edge comes from their spawn, not the map.
+- **The NE overlook** looks straight down onto the Seed Vault through its light well: a strong defensive spot in Calm, buried-but-shallow in Mist (§6.3).
 - **Calm** favours the Seed Vault attack through the atrium (short, many angles). **Mist** buries the Seed Vault in mist: attacks there become close-range and thermal sights matter, while the Orchard stays clear and long-range.
 - **Round schedule:** as on Tidewall (TIDEWALL.md §5.4): rounds 1–3 Calm, 4–6 Mist, side swap, 7–9 Calm, 10–12 Mist, decider in Mist.
 - **Balance target:** attack round win rate within 45–55% for each site in each state.
@@ -171,8 +182,8 @@ The check is 2D; S3 and S6 are cross-level lines listed by hand.
 |---|---|---|
 | T−20 s | Warning | The feeding tower to the north flares; the moisture line groans. HUD banner "CONDENSATION VENT IN 20". In Relay, new relay positions appear as ghost markers. |
 | T−10 s | Vents prime | Frost forms on the Column; the crown walks' span motors whine. |
-| T 0 | Vent | The Column's vents open and mist pours into the atrium. The crown spans start to extend. Old relays lock. |
-| T+6 s | Spans in place | The crown spans lock and are walkable. Nobody stands where a span moves (it slides out from under the stub's floor), so nothing can push or crush. |
+| T 0 | Vent | The Column's vents open and mist pours into the atrium. The crown spans start to extend; the stub gates stay shut. Old relays lock. |
+| T+6 s | Spans in place | The spans lock and the gates open. Nobody can stand on a moving span (the gates keep everyone off), so it needs no moving-platform support. |
 | T+8 s | Mist at full height | Mist rises from the atrium floor to +7.5 m over 8 s, covering the atrium and the Lab Ring. |
 | T+10 s | New relays live | Relay mode only. |
 
@@ -187,11 +198,15 @@ The check is 2D; S3 and S6 are cross-level lines listed by hand.
 
 ### 6.3 Mist rules (server-enforced)
 
-- **Visibility:** about 10 m inside the mist for normal sights. The mist renders the same on every tier.
-- **Server culling** (DESIGN.md §3.3): for each pair of players, the server measures how much of the line between their eyes passes through the mist volume (the bowl below +7.5 m). If more than 12 m of it does, the target is not replicated to the viewer. Hysteresis (cull above 12 m, restore below 11 m) prevents flicker.
-- **Thermal optic:** an attachment that sees through mist to 25 m. For a client with a thermal optic equipped (not only while aiming, to avoid churn), the cull distance is 25 m. Outside the mist it is a weaker 4× sight than the standard options, so it is a real trade-off in Calm.
-- **The mist surface:** a player on a terrace or a crown walk looking down sees the top of the mist. Enemies near the surface (for example at the Lab Ring's rail) can be visible from above while the mist path stays under 12 m; moving away from the rail or into the atrium hides them. This is intended: the high ground is the advantage in Mist.
-- **Sound** is unaffected; footsteps in the mist carry as usual.
+The mist is a gameplay volume first and a visual second (DESIGN.md §3.3).
+
+- **The volume:** the bowl inside the terrace walls, from the atrium floor up to +7.5 m. A Lab Ring player's eyes (+6.65) are 0.85 m under its surface; an atrium player's eyes are 5.85 m under it.
+- **Visual:** an analytic slab fog (a custom material that integrates the same slab the server uses), identical on every tier, opaque at **8 m** of path through the mist. No exponential height fog and no surface sheet meshes, so nothing drawn crosses a sightline.
+- **Server culling:** for each viewer and target, the server measures the path through the mist from the viewer's eye to three points on the target (head, chest, feet) and uses the **shortest**. If it is over 12 m, the target is not replicated to that viewer; it is restored below 11 m. To avoid pop-in, the server tests the target's position predicted ahead by the viewer's half round trip plus 100 ms, so a target is replicated before it can come into visual range (8 m), with at least a 4 m margin at two sprinters' closing speed.
+- **What hides whom:** players on the atrium floor are hidden from above unless the viewer looks down steeply and close. Players on the Lab Ring are shallow: the Lab Ring roof hides them from the terraces, but through a light well or across the open inner edge a viewer above can see them, since the line spends only a few metres in the mist. That is intended: the high ground is the advantage in Mist. The crown walks can't see into the bowl at all (the terrace inner walls and the condenser are in the way).
+- **Thermal optic:** an attachment that sees through mist to 25 m. A viewer's cull distance is 25 m **while aiming down a thermal sight and for 2 s after**; swapping weapons ends the grace. Outside the mist it is a weaker 4× sight than the standard options, so it is a real trade-off in Calm.
+- **Sound, shots and effects:** a culled target still makes sound. The server sends its footsteps, shots and reloads as positional sound events with no pawn attached. Tracers and muzzle flashes from a culled shooter are not drawn; a player hit by one gets the usual damage-direction indicator. Grenades, drones and deployables use the same rule as players. The killcam replays from the server's record, and spectators see what the player they are watching sees.
+- **Cost:** 12 players means at most 132 pairs per tick, which is cheap. Profile relevancy churn (targets entering and leaving) instead, with bots, in M2. An Iris filter or a Replication Graph node both work; pick the one that matches the M0 networking choice.
 - Minimum brightness is clamped as in every Shift, and no tier sees further into the mist than another.
 
 ### 6.4 Movement notes
@@ -200,24 +215,28 @@ Movement metrics are Tidewall's (TIDEWALL.md §6.3). Glasshouse adds:
 
 | Item | Value |
 |---|---|
-| Overlook drop | +10 → planter ledge at +7 → Lab Ring +5: two drops under 4 m, no fall damage |
-| Vine wall | +5 → +10 by three mantles of 1.6 m and a ledge; about 3 s. Optional. |
-| Lifts | 0 ↔ +5, 3 s ride, 6 s cycle, doors open on the atrium and the Lab Ring. Optional. If the M0 moving-platform spike fails, the lifts stay as solid shafts and the stairs carry all traffic. |
-| Crown walk edges | 1.1 m solid parapets on both sides; the dome glass on the outer side |
+| Overlook to Lab Ring | Down the vine wall: three drops of 1.5 m or less. Dropping straight from the overlook to the Lab Ring floor is 5 m and takes Tidewall's fall damage for drops over 4 m. |
+| Vine wall | +5 → +10 by three 1.5 m mantles; about 3 s. Optional. |
+| Lab Ring inner edge | 1 m solid parapet; no open drop to the atrium. |
+| Crown walk edges | 1.1 m solid parapets on both sides; the dome glass on the outer side. |
+
+There are no lifts: the two downpipes that stand where lifts were first drawn are solid. Every climb is a stair, with the vine walls as optional shortcuts.
 
 ### 6.5 Timings from spawn (sprint, ideal path)
 
 | Route (West spawn) | Time |
 |---|---|
-| Out of the airlock (spawn point → middle door) | 3 s |
-| To the West Lab Ring (band stair) | 6.5 s |
-| To the atrium floor | 9 s |
-| To relay A, Calm (33, 50) | 8 s |
-| To relay A, Mist (22, 26) | 6.5 s (West); about 14 s for East |
-| To relay B, Mist (crown span) | 11 s (both teams) |
-| To the enemy socket (Core Rush), from the Column | about 12 s |
+| Out of the airlock (spawn point → door) | about 4 s |
+| To the West Lab Ring (band stair) | 7.5 s |
+| To the atrium floor | 11 s |
+| To relay B, Calm (atrium), by the NW vine wall | 11 s |
+| To relay A, Calm (39, 76) | 10 s (West); about 14 s for East |
+| To relay A, Mist (35, 24) | 10 s (West); about 14 s for East |
+| To relay B, Mist (south crown span) | 12.5 s (both teams) |
+| To your own socket (Core Rush) | 7 s |
+| Carrying the core from the Column to the enemy socket | about 9 s |
 
-Path lengths at 6.6 m/s with stairs at 85%. The airlock's baffle and screen add about 2 s to every route.
+Path lengths at 6.6 m/s with stairs at 85%. The airlock's baffle and screen add about 3 s to every route, the price of a spawn whose exit can't be seen.
 
 ---
 
@@ -225,16 +244,16 @@ Path lengths at 6.6 m/s with stairs at 85%. The airlock's baffle and screen add 
 
 ### 7.1 Metrics
 
-Same as TIDEWALL.md §7.1. Map-specific: Lab Ring corridor 6 m wide with a 4 m ceiling (+9); terrace inner wall 5 m tall (+10 to +15) with overlooks 3 m wide and 2.2 m tall; crown walks 6 m wide; stairs of 5 m rise are two 2.5 m flights (3.9 m each) with a 1.5 m landing, 9.5 m in all.
+Same as TIDEWALL.md §7.1. Map-specific: Lab Ring corridor 6 m wide with a 4 m ceiling (+9); terrace inner wall 5 m tall (+10 to +15) with overlooks 3 m wide and 2.2 m tall; light wells 6 × 3 m; crown walks 6 m wide; stairs of 5 m rise are two 2.5 m flights (3.9 m each) with a 1.5 m landing, 9.3 m in all.
 
 ### 7.2 Build order (M2 graybox)
 
-1. **Skeleton:** the four levels, the dome shell, the Column and lift shafts. Walk every route in §6.5.
-2. **Sight blockers:** terrace inner walls and overlooks, bay walls, Inlet pumps, Orchard Pavilion, vine pillars, hanging gardens, lab pods. Check every line in §3 with a debug trace.
-3. **Shift actors:** crown spans, the mist volume (a replicated height value driving both the visual and the server's culling volume) and the vents, driven by the Shift controller (`ASGShiftDirector`).
-4. **Mist culling:** a server-side relevancy check (Iris filter or Replication Graph node, per the M0 networking choice) that measures each viewer–target line through the mist volume. Profile it at 12 players with bots.
+1. **Skeleton:** the four levels, the dome shell, the Column and downpipes. Walk every route in §6.5.
+2. **Sight blockers:** terrace inner walls, overlooks and light wells, bay and wing walls, Inlet pumps and manifold, Orchard Pavilion, seed crates, vine pillars, hanging gardens, lab pods. Check every line in §3 with a debug trace.
+3. **Shift actors:** crown spans and their gates, the mist volume (a replicated height value driving both the slab fog and the server's culling volume) and the vents, driven by the Shift controller (`ASGShiftDirector`).
+4. **Mist culling:** the server-side relevancy rule in §6.3, with sound events for culled targets.
 5. **Mode data:** relay positions per state, core and sockets, Groundstrike sites and round schedule in data assets.
-6. **Navigation:** nav links for the lifts, overlook drops and vine walls; bots treat mist as low visibility.
+6. **Navigation:** nav links for the vine walls; bots treat mist as low visibility.
 7. **Playtest, then art.** The Moisture Column, the condenser crown and the dome are original landmark assets (DESIGN.md §7).
 
 **Level structure:** one persistent level with One File Per Actor, plus Calm and Mist lighting scenarios. The dome's glass is mostly frosted below +15 to keep translucency cheap.
@@ -242,7 +261,7 @@ Same as TIDEWALL.md §7.1. Map-specific: Lab Ring corridor 6 m wide with a 4 m c
 ### 7.3 Readability
 
 - West is dressed in amber planting lights and bamboo; East in blue grow lights and ferns. The north (Inlet) is pipes and pumps; the south (Orchard) is fruit trees and the pavilion.
-- The Moisture Column is visible from every level and always marks the centre. The feeding tower is visible through the dome glass to the north.
+- The condenser crown hangs over the whole bowl and can be seen from everywhere under the dome, so it always marks the centre; the Column itself is seen from the atrium, the Lab Ring and the overlooks. The feeding tower is visible through the dome glass to the north.
 - Callouts are painted at each stair head and overlook.
 
 ---
@@ -253,13 +272,13 @@ Collision, cover, sightlines, mist culling and Shift timing are **identical on e
 
 | Topic | Mobile (A15+) and TV (Apple TV 4K) |
 |---|---|
-| **Mist** | Height fog with a fixed density, plus a few sheet meshes at the surface; no volumetric fog. The server's culling, not the visual, decides what is hidden, so a thinner-looking mist on any tier gives no advantage. Density is tuned per tier so the visual range matches 10 m. |
+| **Mist** | The same analytic slab fog on every tier (no volumetric fog, no sheet meshes), opaque at 8 m of path. The server's culling, not the visual, decides what is hidden. |
 | **Thermal optic** | A post-process mask over the scope only; cheap. |
-| **Glass** | Frosted opaque panels below +15; clear glass only in the dome's upper half (one translucent layer, sorted once). |
+| **Glass** | Frosted opaque panels below +15 (opaque and bullet-blocking on every tier); clear glass only in the dome's upper half (one translucent layer, sorted once). |
 | **Lighting** | Baked Calm and Mist scenarios; grow lights are emissive. |
 | **Plants** | Foliage cards with no wind animation on TV; vines and hanging gardens are static meshes with collision matching every tier. |
 | **Draw calls** | The bowl is open, so occlusion is weaker than on Tidewall. Use HLODs per terrace bay and the Lab Ring's roof as an occluder. Budget: ≤ 1,200 draw calls in view on A15, measured in M2. |
-| **Visibility-parity reference spots** | 1. A crown walk against the dome sky. 2. The Lab Ring rail in Mist seen from an overlook. 3. The atrium floor in Calm under the condenser crown (darkest spot). 4. A terrace bay against foliage. 5. A thermal-optic target in the mist. |
+| **Visibility-parity reference spots** | 1. A crown walk against the dome sky. 2. The Lab Ring through a light well in Mist, seen from an overlook. 3. The atrium floor in Calm under the condenser crown (darkest spot). 4. A terrace bay against foliage. 5. A thermal-optic target in the mist. 6. A player on the far crown stub at 39 m. |
 | **Touch** | Vine walls show an auto-mantle prompt; no required route needs one. Interaction areas for relays, core and sockets are 1.5 m wider for touch. |
 | **tvOS** | Controller only; no tvOS-specific geometry. |
 
@@ -267,17 +286,17 @@ Collision, cover, sightlines, mist culling and Shift timing are **identical on e
 
 ## 9. Telemetry and playtest questions
 
-Collect per state: kills and deaths by level, time per level, relay hold time, core carry routes and times, Groundstrike site picks and win rates, overlook drop and vine wall use, and thermal-optic pick rate.
+Collect per state: kills and deaths by level, time per level, relay hold time, core carry routes and times, Groundstrike site picks and win rates, vine wall use, and thermal-optic pick rate.
 
 1. In Mist, does anyone fight in the atrium outside Core Rush? If it's empty, move the core's spawn or relay B's Calm spot so the mist matters more.
 2. Is the thermal optic a must-pick in Mist? If its pick rate in Mist is over 40%, cut its range to 20 m.
-3. Do the overlooks get camped? If overlook kills dominate, narrow them to 2 m or add a hanging planter in front of each.
-4. Is S1 along the Inlet Terrace (up to 52 m) too strong? If so, add a pump housing in the west half of the terrace.
+3. Do the overlooks get camped? If overlook kills dominate, narrow all four to 2 m or hang a planter in front of each.
+4. Is S1 along the north pump lane (up to 47 m) too strong? If so, move both seed-crate stacks 2 m closer to their doors.
 5. Is relay B on the crown span too exposed to hold? If hold times are under 10 s, add low cover on the span.
-6. In Groundstrike, is the Seed Vault too easy to defend from the overlook drop? If attack win rate there is under 45%, move the North-East Overlook 3 m south.
+6. In Groundstrike, is the Seed Vault too easy to defend from the NE overlook? If attack win rate there is under 45%, move the site 4 m south, out from under the light well.
 
 ---
 
 ## 10. Originality
 
-Domes and greenhouses appear in other games, so Glasshouse's identity rests on what is specific to it: the stepped bowl around the Moisture Column, the condenser crown, mist that rises from the bottom while the crown walks extend at the top, and the Inlet and Orchard halves. Keep those prominent in art and marketing. Before public use, run the name check in DESIGN.md §5.
+Domes and greenhouses appear in other games, so Glasshouse's identity rests on what is specific to it: the stepped bowl around the Moisture Column, the condenser crown, mist that rises from the bottom while the crown walks extend at the top, and the Inlet and Orchard halves. The review found no map it copies. Keep those prominent in art and marketing. Before public use, run the name check in DESIGN.md §5.
