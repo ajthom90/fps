@@ -31,6 +31,7 @@ CAP = 55.0          # longest allowed clear line (DESIGN.md weapon classes: long
 CAPSULE = 0.42      # player capsule radius
 CELL = 0.25         # raster size for the check
 MARGIN = 1.0        # the check fails within this much of the cap, to cover grid and ray-spacing error
+OPEN_AT = 30.0      # informational: the check reports the share of sight rays at least this long ("openness")
 
 
 # ----------------------------------------------------------------------------- shapes
@@ -516,10 +517,12 @@ def longest_line(g, step, rays=720):
     U = np.stack([np.cos(ang), np.sin(ang)], 1)
     L = math.hypot(g.nx, g.ny) * CELL
     best = (0.0, None, None)
+    g.long_rays = 0; g.all_rays = 0
     for s0 in range(0, len(O), 150):
         o = O[s0:s0 + 150]
         OO = np.repeat(o, rays, 0); UU = np.tile(U, (len(o), 1))
         t = g.backoff(OO, UU, g.trace(OO, UU, L))
+        g.long_rays += int((t >= OPEN_AT).sum()); g.all_rays += len(t)
         k = int(np.argmax(t))
         if t[k] > best[0]:
             e = OO[k] + UU[k] * t[k]
@@ -596,6 +599,7 @@ def run_check(m, only=None):
             flag = "OK  " if d <= CAP - MARGIN else ("NEAR" if d <= CAP else "OVER")
             good &= d <= CAP - MARGIN
             print(f"{flag} {z['name']}: longest clear line {d:.1f} m  {a} -> {b}", flush=True)
+            print(f"     openness: {100.0 * g.long_rays / max(g.all_rays, 1):.1f}% of sight rays from standable points run {OPEN_AT:.0f} m or more", flush=True)
             if z["spawn"]:
                 exp = spawn_exposure(g)
                 good &= not exp
@@ -641,6 +645,7 @@ OVERLAY = {
     "track": 'fill="none" stroke="#7a5230" stroke-width="2" stroke-dasharray="1 3"',
     "core": 'fill="#e8a400" stroke="#7a5230" stroke-width="1.5"',
     "trench": 'fill="#86b9b5" fill-opacity="0.85" stroke="#4d7f7b" stroke-width="1.2"',
+    "glare": 'fill="#fff3b0" fill-opacity="0.55" stroke="#e0b000" stroke-width="1.2" stroke-dasharray="6 3"',
 }
 
 SOLID = {
