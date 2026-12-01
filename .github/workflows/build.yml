@@ -1,0 +1,132 @@
+# Compiles STORMGLASS against the pinned source engine on Andrew's own machines
+# (self-hosted runners). GitHub-hosted runners can't hold a ~200 GB source engine.
+# Setup, labels and the switches below are in docs/CI.md.
+#
+# SECURITY: a pull_request run uses the workflow files from the PR itself, so the
+# fork check in each job's `if:` is hygiene, not protection: a fork PR could edit
+# it away. The real control is the repo setting that makes fork PR runs wait for
+# approval (docs/CI.md, Security). Never approve a fork run without reading its
+# .github/ and ci/ changes.
+name: Build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Keep the two paths lists the same.
+    paths:
+      - 'Source/**'
+      - 'Config/**'
+      - 'Plugins/**'
+      - '*.uproject'
+      - 'docs/ENGINE.md'
+      - 'ci/build.sh'
+      - '.github/workflows/build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Source/**'
+      - 'Config/**'
+      - 'Plugins/**'
+      - '*.uproject'
+      - 'docs/ENGINE.md'
+      - 'ci/build.sh'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One build per PR (or branch) at a time; a new push cancels the older run.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Workspaces persist between runs so builds are incremental. The checkout keeps
+# ignored files (Binaries/, Intermediate/) and only removes stray untracked ones.
+env:
+  CHECKOUT: |
+    set -euo pipefail
+    if [ ! -d .git ]; then
+      git init -q --object-format=sha256 .
+      git config core.longpaths true   # Windows; harmless elsewhere
+    fi
+    # A cancelled run can leave these behind and block every later run.
+    rm -f .git/index.lock .git/shallow.lock
+    git remote remove origin 2>/dev/null || true
+    git remote add origin "$REMOTE"
+    # Token via environment, not the command line, so it stays out of `ps`.
+    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+    export GIT_CONFIG_VALUE_0
+    git fetch -q --no-tags --prune --depth=1 origin "+$SHA:refs/remotes/ci/head"
+    unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+    # Leave LFS files as pointers, even where git-lfs isn't on the service's PATH.
+    git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false \
+      checkout -q --force --detach refs/remotes/ci/head
+    git clean -ffdq
+    git log -1 --format='Checked out %H %s'
+
+jobs:
+  mac:
+    name: Mac (Editor, Client)
+    # Turn on with the repo variable CI_MAC=true once the Mac Studio runner exists.
+    if: >-
+      vars.CI_MAC == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS, ARM64, stormglass]
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: bash -c "$CHECKOUT"
+      - name: StormglassEditor Mac Development
+        run: ci/build.sh StormglassEditor Mac Development
+      - name: StormglassClient Mac Development
+        run: ci/build.sh StormglassClient Mac Development
+
+  linux-server:
+    name: Linux (Server)
+    # Turn on with the repo variable CI_LINUX=true once the Ubuntu iMac runner exists.
+    if: >-
+      vars.CI_LINUX == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, stormglass]
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: bash -c "$CHECKOUT"
+      - name: StormglassServer Linux Development
+        run: ci/build.sh StormglassServer Linux Development
+
+  windows:
+    name: Windows (Editor, Client)
+    # Turn on with the repo variable CI_WINDOWS=true once the ProBook runner exists.
+    if: >-
+      vars.CI_WINDOWS == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, X64, stormglass]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash   # Git Bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: bash -c "$CHECKOUT"
+      - name: StormglassEditor Win64 Development
+        run: ci/build.sh StormglassEditor Win64 Development
+      - name: StormglassClient Win64 Development
+        run: ci/build.sh StormglassClient Win64 Development
