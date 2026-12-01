@@ -1,0 +1,277 @@
+#include "SGCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
+#include "SGCharacterMovementComponent.h"
+#include "SGHealthComponent.h"
+#include "SGHitboxComponent.h"
+#include "SGHitscanWeaponComponent.h"
+#include "SGNetTimeline.h"
+#include "SGSnapshotInterpolationComponent.h"
+#include "SGTypes.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	// Capsule 34 x 88. Body and head volumes are shared by the visible meshes and the hitboxes,
+	// so what players see is what they can hit.
+	constexpr float BodyRadius = 30.f;
+	constexpr float BodyHalfHeight = 72.f;
+	constexpr float BodyCenterZ = -16.f;
+	constexpr float HeadRadius = 15.f;
+	constexpr float HeadCenterZ = 72.f;
+	constexpr float EyeHeight = 64.f;
+
+	UStaticMeshComponent* MakeVisual(ASGCharacter* Owner, FName Name, UStaticMesh* Mesh, UMaterialInterface* Material)
+	{
+		UStaticMeshComponent* Component = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Component->SetStaticMesh(Mesh);
+		Component->SetMaterial(0, Material);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetGenerateOverlapEvents(false);
+		Component->SetCanEverAffectNavigation(false);
+		return Component;
+	}
+}
+
+ASGCharacter::ASGCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<USGCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
+{
+	// Ticks only on the server, to force a snapshot every tick (see Tick).
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+
+	// Snapshot rate (DESIGN.md 3.3): every server tick. The frequency alone is not enough, because the
+	// engine adds a random delay of up to one tick to each update; Tick forces the update instead.
+	SetNetUpdateFrequency(SGCore::ServerTickRate * 2.f);
+	SetMinNetUpdateFrequency(SGCore::ServerTickRate);
+
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+	BaseEyeHeight = EyeHeight;
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+
+	// No skeletal mesh yet.
+	if (GetMesh())
+	{
+		GetMesh()->SetVisibility(false);
+		GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	// Has a "Color" parameter, used to tint graybox players.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(0, 0, EyeHeight));
+	Camera->bUsePawnControlRotation = true;
+	Camera->SetFieldOfView(95.f);
+
+	// Basic shapes are 100 cm across with the pivot at the centre.
+	BodyMesh = MakeVisual(this, TEXT("BodyMesh"), Cylinder.Object, ShapeMaterial.Object);
+	BodyMesh->SetupAttachment(GetCapsuleComponent());
+	BodyMesh->SetRelativeLocation(FVector(0, 0, BodyCenterZ));
+	BodyMesh->SetRelativeScale3D(FVector(BodyRadius * 2 / 100.f, BodyRadius * 2 / 100.f, BodyHalfHeight * 2 / 100.f));
+	BodyMesh->SetOwnerNoSee(true);
+
+	HeadMesh = MakeVisual(this, TEXT("HeadMesh"), Sphere.Object, ShapeMaterial.Object);
+	HeadMesh->SetupAttachment(GetCapsuleComponent());
+	HeadMesh->SetRelativeLocation(FVector(0, 0, HeadCenterZ));
+	HeadMesh->SetRelativeScale3D(FVector(HeadRadius * 2 / 100.f));
+	HeadMesh->SetOwnerNoSee(true);
+
+	GunMesh = MakeVisual(this, TEXT("GunMesh"), Cube.Object, ShapeMaterial.Object);
+	GunMesh->SetupAttachment(Camera);
+	GunMesh->SetRelativeLocation(FVector(40.f, 16.f, -17.f));
+	GunMesh->SetRelativeScale3D(FVector(0.4f, 0.04f, 0.06f));
+	GunMesh->SetOnlyOwnerSee(true);
+	GunMesh->SetCastShadow(false);
+
+	BodyHitbox = CreateDefaultSubobject<USGHitboxComponent>(TEXT("BodyHitbox"));
+	BodyHitbox->SetupAttachment(GetCapsuleComponent());
+	BodyHitbox->SetRelativeLocation(FVector(0, 0, BodyCenterZ));
+	BodyHitbox->Shape = ESGHitboxShape::Capsule;
+	BodyHitbox->Radius = BodyRadius;
+	BodyHitbox->HalfHeight = BodyHalfHeight;
+	BodyHitbox->DamageMultiplier = 1.f;
+
+	HeadHitbox = CreateDefaultSubobject<USGHitboxComponent>(TEXT("HeadHitbox"));
+	HeadHitbox->SetupAttachment(GetCapsuleComponent());
+	HeadHitbox->SetRelativeLocation(FVector(0, 0, HeadCenterZ));
+	HeadHitbox->Shape = ESGHitboxShape::Sphere;
+	HeadHitbox->Radius = HeadRadius;
+	HeadHitbox->DamageMultiplier = 2.f;
+
+	Health = CreateDefaultSubobject<USGHealthComponent>(TEXT("Health"));
+	Weapon = CreateDefaultSubobject<USGHitscanWeaponComponent>(TEXT("Weapon"));
+	Interpolation = CreateDefaultSubobject<USGSnapshotInterpolationComponent>(TEXT("Interpolation"));
+}
+
+USGCharacterMovementComponent* ASGCharacter::GetSGMovement() const
+{
+	return Cast<USGCharacterMovementComponent>(GetCharacterMovement());
+}
+
+void ASGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ASGCharacter, ServerFrame);
+	DOREPLIFETIME(ASGCharacter, bIsDead);
+}
+
+void ASGCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority() && GetNetMode() != NM_Standalone)
+	{
+		SetActorTickEnabled(true);
+	}
+
+	bSnapshotInterpolation = GetLocalRole() == ROLE_SimulatedProxy && USGSnapshotInterpolationComponent::IsEnabled();
+	if (bSnapshotInterpolation)
+	{
+		// Remote players are placed only by the interpolation component: no extrapolation, no
+		// engine smoothing, so the drawn position is always a real server state at a known frame.
+		GetCharacterMovement()->NetworkSmoothingMode = ENetworkSmoothingMode::Disabled;
+		GetCharacterMovement()->SetComponentTickEnabled(false);
+		if (ServerFrame != INDEX_NONE)
+		{
+			Interpolation->AddSnapshot(ServerFrame, GetReplicatedMovement().Location, GetReplicatedMovement().Rotation);
+		}
+	}
+
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		// Graybox colours: every other player is an enemy until teams exist.
+		const FLinearColor BodyColor = IsLocallyControlled() ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f);
+		BodyMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), BodyColor);
+		HeadMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), BodyColor * 1.3f);
+		GunMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.04f, 0.04f, 0.05f));
+	}
+
+	if (bIsDead)
+	{
+		ApplyDeadState();
+	}
+}
+
+void ASGCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (HasAuthority())
+	{
+		// One snapshot per server tick, so clients really interpolate two ticks behind.
+		ForceNetUpdate();
+	}
+}
+
+bool ASGCharacter::UsesSnapshotInterpolation() const
+{
+	return bSnapshotInterpolation && GetLocalRole() == ROLE_SimulatedProxy;
+}
+
+void ASGCharacter::PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker)
+{
+	// Stamp the state about to be captured with the frame it belongs to.
+	if (const USGNetTimeline* Timeline = GetWorld()->GetSubsystem<USGNetTimeline>())
+	{
+		ServerFrame = Timeline->GetCurrentFrame();
+	}
+	Super::PreReplication(ChangedPropertyTracker);
+}
+
+void ASGCharacter::PostNetReceiveLocationAndRotation()
+{
+	if (UsesSnapshotInterpolation())
+	{
+		// Handled in PostRepNotifies, once the frame stamp from the same update is known.
+		return;
+	}
+	Super::PostNetReceiveLocationAndRotation();
+}
+
+void ASGCharacter::PostRepNotifies()
+{
+	Super::PostRepNotifies();
+	if (UsesSnapshotInterpolation() && ServerFrame != INDEX_NONE)
+	{
+		const FRepMovement& Movement = GetReplicatedMovement();
+		Interpolation->AddSnapshot(ServerFrame, Movement.Location, Movement.Rotation);
+	}
+}
+
+void ASGCharacter::OnRep_ServerFrame()
+{
+	if (USGNetTimeline* Timeline = GetWorld()->GetSubsystem<USGNetTimeline>())
+	{
+		Timeline->NoteReceivedFrame(ServerFrame);
+	}
+}
+
+void ASGCharacter::Move(const FVector2D& Value)
+{
+	if (bIsDead || !Controller)
+	{
+		return;
+	}
+	const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value.X);
+}
+
+void ASGCharacter::Look(const FVector2D& Value)
+{
+	AddControllerYawInput(Value.X);
+	AddControllerPitchInput(Value.Y);
+}
+
+void ASGCharacter::SetSprinting(bool bSprint)
+{
+	if (USGCharacterMovementComponent* Movement = GetSGMovement())
+	{
+		Movement->SetWantsToSprint(bSprint);
+	}
+}
+
+void ASGCharacter::HandleDeath()
+{
+	if (!HasAuthority() || bIsDead)
+	{
+		return;
+	}
+	bIsDead = true;
+	ApplyDeadState();
+}
+
+void ASGCharacter::OnRep_IsDead()
+{
+	ApplyDeadState();
+}
+
+void ASGCharacter::ApplyDeadState()
+{
+	if (!bIsDead)
+	{
+		return;
+	}
+	BodyHitbox->Deactivate();
+	HeadHitbox->Deactivate();
+	Weapon->StopFire();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Graybox death: drop the body flat.
+	BodyMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+	BodyMesh->SetRelativeLocation(FVector(0, 0, -88.f + BodyRadius));
+	HeadMesh->SetVisibility(false);
+}

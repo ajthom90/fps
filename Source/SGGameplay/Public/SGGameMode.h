@@ -4,12 +4,34 @@
 #include "GameFramework/GameModeBase.h"
 #include "SGGameMode.generated.h"
 
-/** Base server-authoritative game mode. Modes (Skirmish, Uplink, Stormfront...) derive from this. */
-UCLASS()
+/** Base server-authoritative game mode. Modes (Skirmish, Relay, Groundstrike...) derive from this. */
+UCLASS(Config = Game)
 class SGGAMEPLAY_API ASGGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
 	ASGGameMode();
+
+	/** Total lag-compensation rewind allowed (latency + interpolation), DESIGN.md 3.3. */
+	float GetMaxRewindSeconds() const { return MaxRewindSeconds; }
+
+	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+protected:
+	/** 0.2 s casual; ranked modes set 0.15 s. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Netcode")
+	float MaxRewindSeconds = 0.2f;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Rules")
+	float RespawnDelaySeconds = 3.f;
+
+private:
+	/** Join-order slot per player; graybox spawning gives each player its own start. */
+	TMap<TWeakObjectPtr<AController>, int32> SpawnSlots;
+	int32 NextSpawnSlot = 0;
+
+	void HandlePawnDeath(AActor* Victim, AController* Killer);
+	void Respawn(TWeakObjectPtr<AController> Controller);
 };

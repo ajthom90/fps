@@ -1,0 +1,95 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "SGCharacter.generated.h"
+
+class UCameraComponent;
+class USGCharacterMovementComponent;
+class USGHealthComponent;
+class USGHitboxComponent;
+class USGHitscanWeaponComponent;
+class USGSnapshotInterpolationComponent;
+class UStaticMeshComponent;
+
+/**
+ * Graybox player character. The local player's own movement is predicted by Character Movement;
+ * remote players are drawn by snapshot interpolation at a known delay so the server can rewind
+ * to exactly what a shooter saw.
+ */
+UCLASS()
+class SGGAMEPLAY_API ASGCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ASGCharacter(const FObjectInitializer& ObjectInitializer);
+
+	USGCharacterMovementComponent* GetSGMovement() const;
+	USGHealthComponent* GetHealth() const { return Health; }
+	USGHitscanWeaponComponent* GetWeapon() const { return Weapon; }
+	USGSnapshotInterpolationComponent* GetInterpolation() const { return Interpolation; }
+	bool IsDead() const { return bIsDead; }
+
+	// Input (owning client)
+	void Move(const FVector2D& Value);
+	void Look(const FVector2D& Value);
+	void SetSprinting(bool bSprint);
+
+	/** Server: kill effects; the game mode handles respawn. */
+	void HandleDeath();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
+	virtual void PostNetReceiveLocationAndRotation() override;
+	virtual void PostRepNotifies() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> BodyMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HeadMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> GunMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGHitboxComponent> BodyHitbox;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGHitboxComponent> HeadHitbox;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGHealthComponent> Health;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGHitscanWeaponComponent> Weapon;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGSnapshotInterpolationComponent> Interpolation;
+
+	/** Server frame the replicated state was captured on; sent with every update. */
+	UPROPERTY(ReplicatedUsing = OnRep_ServerFrame)
+	int32 ServerFrame = INDEX_NONE;
+
+	UPROPERTY(ReplicatedUsing = OnRep_IsDead)
+	bool bIsDead = false;
+
+	UFUNCTION()
+	void OnRep_ServerFrame();
+
+	UFUNCTION()
+	void OnRep_IsDead();
+
+private:
+	bool UsesSnapshotInterpolation() const;
+	void ApplyDeadState();
+
+	bool bSnapshotInterpolation = false;
+};

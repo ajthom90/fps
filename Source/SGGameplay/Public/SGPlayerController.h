@@ -1,0 +1,60 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+#include "SGPlayerController.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+
+/**
+ * Player controller. Builds its Enhanced Input actions in code (no input assets yet), picks the
+ * client HUD class from config so gameplay never depends on SGUI, and hosts the scripted test
+ * bots used for netcode verification (sg.Bot.*, non-shipping builds only).
+ */
+UCLASS(Config = Game)
+class SGGAMEPLAY_API ASGPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	ASGPlayerController();
+
+	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
+	virtual void PlayerTick(float DeltaTime) override;
+	virtual void ClientSetHUD_Implementation(TSubclassOf<AHUD> NewHUDClass) override;
+
+protected:
+	/** HUD class to spawn on clients, e.g. /Script/SGUI.SGHUD. Resolved locally; the server never loads it. */
+	UPROPERTY(Config)
+	FSoftClassPath ClientHUDClass;
+
+private:
+	void BuildInput();
+	void OnMove(const FInputActionValue& Value);
+	void OnLook(const FInputActionValue& Value);
+	void OnJump();
+	void OnSprintStart();
+	void OnSprintStop();
+	void OnFireStart();
+	void OnFireStop();
+	void OnReload();
+	void TickTestBots(float DeltaTime);
+
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> JumpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> FireAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ReloadAction;
+
+	double BotStrafeTimer = 0.0;
+	float BotStrafeDirection = 1.f;
+	double BotNextReportTime = 0.0;
+	double BotNextScreenshotTime = 5.0;
+	bool bBotFiring = false;
+	double BotFireStartTime = 0.0;
+};

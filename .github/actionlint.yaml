@@ -1,0 +1,4 @@
+# Custom labels on our self-hosted runners (docs/CI.md).
+self-hosted-runner:
+  labels:
+    - stormglass

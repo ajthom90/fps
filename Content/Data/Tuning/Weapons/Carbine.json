@@ -1,0 +1,9 @@
+{
+	"Damage": 24,
+	"RoundsPerMinute": 720,
+	"MagazineSize": 30,
+	"ReloadSeconds": 2.0,
+	"RangeCm": 10000,
+	"BurstAllowance": 1.5,
+	"MaxOriginErrorCm": 50
+}
