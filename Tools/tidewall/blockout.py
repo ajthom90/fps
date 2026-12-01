@@ -458,7 +458,7 @@ views = [
     ("spillway_ledge", 16, 71, -0.8, -4, 0, False),
     ("basin_and_bridge", 60, 54.5, 1.7, -16, 55, False),
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
-    ("east_annex_dock_door_from_dock", 100, 18.5, -0.3, 2, 4, False),
+    ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
     ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
 ]
 

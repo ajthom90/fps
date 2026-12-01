@@ -7149,11 +7149,11 @@
   },
   {
    "name": "east_annex_dock_door_from_dock",
-   "x": 100,
-   "y": 18.5,
-   "z": -0.3,
-   "pitch": 2,
-   "yaw": 4,
+   "x": 119,
+   "y": 9.8,
+   "z": 0.2,
+   "pitch": -4,
+   "yaw": 100,
    "top": false
   },
   {
