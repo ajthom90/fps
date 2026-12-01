@@ -530,7 +530,7 @@ def longest_line(g, step, rays=720):
 def spawn_exposure(g, step=0.5):
     np = g.np
     if g.spawn is None: return []
-    inner = g.points(g.spawn, step)
+    inner = g.points(g.spawn, 0.25)                      # targets at full raster resolution, so no sliver is missed
     outer = g.points(g.stand & ~g.damage, step)
     out = []
     for s0 in range(0, len(outer), 200):
