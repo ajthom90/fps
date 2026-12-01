@@ -148,10 +148,12 @@ floor(22, 22, 18, 12, G, "G", name="Mezz")
 floor(10, 9, 52, 3, U, "U", name="Catwalk")
 floor(34, 3, 8, 6, U, "U", name="WinchHouse")
 floor(34, 12, 10, 6, U, "U", name="Apron")
-floor(42, 1, 6, 1.6, 1.0, "U")                                        # Winch Stair landings
-floor(42, 7.3, 6, 1.7, 4.0, "U")
-floor(42, 1, 6, 1.6, U, "U")
-floor(42, 2.6, 3, 1.9, U, "U")
+# Winch Stair landings. The tower is 8.5 m deep (y 0.5-9) so each landing is 1.65 m clear of the walls;
+# at 8 m they were 1.35 m and the player-sized navmesh could not turn on them.
+floor(42, 0.5, 6, 1.9, 1.0, "U")
+floor(42, 7.1, 6, 1.9, 4.0, "U")
+floor(42, 0.5, 6, 1.9, U, "U")
+floor(42, 2.4, 3, 3.1, U, "U")                                        # top landing to the Winch House door
 floor(61, 17, 2, 7, G, "G")                                           # North Stairs +3.5 landing
 floor(28, 52, 14, 10, S, "S", name="SluiceRoom")
 floor(14, 62, 18, 10, T, "T")                                         # tunnel segment 1
@@ -189,9 +191,9 @@ ramp(45.5, 70.4, 3, 2.6, T, L, "+y")                                  # segment 
 ramp(54, 56, 3, 3.1, DOCK, F, "-y")                                   # basin stair, upper flight
 ramp(54, 60.9, 3, 3.1, T, DOCK, "-y")                                 # basin stair, lower flight
 ramp(42, 53, 10, 3, S, F, "+x")                                       # Rim Passage
-ramp(45, 2.6, 3, 4.7, DOCK, 1.0, "-y")                                # Winch Stair flight 1 (from the dock)
-ramp(42, 2.6, 3, 4.7, 1.0, 4.0, "+y")                                 #   flight 2
-ramp(45, 2.6, 3, 4.7, 4.0, U, "-y")                                   #   flight 3, to the Winch House
+ramp(45, 2.4, 3, 4.7, DOCK, 1.0, "-y")                                # Winch Stair flight 1 (from the dock)
+ramp(42, 2.4, 3, 4.7, 1.0, 4.0, "+y")                                 #   flight 2
+ramp(45, 2.4, 3, 4.7, 4.0, U, "-y")                                   #   flight 3, to the Winch House
 ramp(63, 17, 5.5, 3, G, U, "+x")                                      # North Stairs upper flight
 ramp(63, 20.5, 5.5, 3, F, G, "-x")                                    # North Stairs lower flight
 ramp(66.5, 30, 3.5, 5.5, F, G, "-y")                                  # gallery stairs, Plaza -> Booth
@@ -240,14 +242,14 @@ wall_y(18, 34, 44, U, U + PARAPET)
 wall_y(3, 34, 42, U, 10)
 wall_x(34, 3, 9, U, 10)
 wall_y(9, 34, 42, U, 10, gaps=[(37.5, 39.5, U, 9.5), (35, 37, 8.0, 9.3)])
-wall_x(42, 1, 9, DOCK, 10, gaps=[(3, 4.5, U, 9.5)])
+wall_x(42, 0.5, 9, DOCK, 10, gaps=[(3.25, 5.25, U, 9.5)])             # 2 m door, clear of the house's north wall
 floor(34, 3, 8, 6, 10.3, "roof")
 # Winch Stair tower (switchback, three flights).
-wall_x(48, 1, 9, DOCK, 10)
-wall_y(1, 42, 48, DOCK, 10)
+wall_x(48, 0.5, 9, DOCK, 10)
+wall_y(0.5, 42, 48, DOCK, 10)
 wall_y(9, 42, 48, DOCK, 10, gaps=[(45, 48, DOCK, 1.0)])
-wall_x(45, 2.6, 7.3, DOCK, 10)
-floor(42, 1, 6, 8, 10.3, "roof")
+wall_x(45, 2.4, 7.1, DOCK, 10)
+floor(42, 0.5, 6, 8.5, 10.3, "roof")
 # North Stairs.
 wall_y(20.25, 63, 68.5, F, 8)                                       # between the North Stairs flights
 wall_y(17, 61, 63, G, U)
