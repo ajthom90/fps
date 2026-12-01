@@ -140,65 +140,65 @@ void ASGPlayerController::SetupInputComponent()
 
 void ASGPlayerController::OnMove(const FInputActionValue& Value)
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->Move(Value.Get<FVector2D>());
+		SGCharacter->Move(Value.Get<FVector2D>());
 	}
 }
 
 void ASGPlayerController::OnLook(const FInputActionValue& Value)
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->Look(Value.Get<FVector2D>());
+		SGCharacter->Look(Value.Get<FVector2D>());
 	}
 }
 
 void ASGPlayerController::OnJump()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->Jump();
+		SGCharacter->Jump();
 	}
 }
 
 void ASGPlayerController::OnSprintStart()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->SetSprinting(true);
+		SGCharacter->SetSprinting(true);
 	}
 }
 
 void ASGPlayerController::OnSprintStop()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->SetSprinting(false);
+		SGCharacter->SetSprinting(false);
 	}
 }
 
 void ASGPlayerController::OnFireStart()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->GetWeapon()->StartFire();
+		SGCharacter->GetWeapon()->StartFire();
 	}
 }
 
 void ASGPlayerController::OnFireStop()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->GetWeapon()->StopFire();
+		SGCharacter->GetWeapon()->StopFire();
 	}
 }
 
 void ASGPlayerController::OnReload()
 {
-	if (ASGCharacter* Character = GetPawn<ASGCharacter>())
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
-		Character->GetWeapon()->RequestReload();
+		SGCharacter->GetWeapon()->RequestReload();
 	}
 }
 

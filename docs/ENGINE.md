@@ -51,7 +51,16 @@ their engine under the **same fixed GUID** above. Until a setup script exists, a
 
 **Windows:** add a REG_SZ value named `{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}` with the engine root path
 under `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Builds`, and remove older values for the same
-directory.
+directory. `Setup.bat` registers the engine under a random GUID with a forward-slash path (`C:/UE`);
+delete that value. Run this after `Setup.bat` (it creates the `Builds` key):
+
+```powershell
+$k = 'HKCU:\Software\Epic Games\Unreal Engine\Builds'
+$id = '{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}'
+New-ItemProperty $k -Name $id -Value 'C:\UE' -PropertyType String -Force
+(Get-Item $k).Property | Where-Object { $_ -ne $id -and ((Get-ItemPropertyValue $k $_) -replace '/', '\') -eq 'C:\UE' } |
+  ForEach-Object { Remove-ItemProperty $k -Name $_ }
+```
 
 **Linux: the fixed ID does not resolve.** The Linux editor rewrites `Install.ini` keys without braces,
 so `{D8CF…}` in the `.uproject` never matches. On Linux, build with `-Project=` and open the editor
@@ -104,6 +113,121 @@ Leave `Resources/` untracked until we customise signing, hardened runtime and en
 
 Linux targets (including the `StormglassServer` Linux build) can't be built from macOS (DESIGN.md §3.2).
 They build on a Linux x64 host.
+
+## Windows workstation
+
+Verified on the HP ProBook (`JOEHPLT1124`), 2026-12-01:
+
+- Windows 11 Pro 26300, Intel Core Ultra 7 155H (16 cores / 22 threads), 31 GB RAM,
+  Intel Arc + RTX 2050
+- Git 2.56.1 for Windows, which bundles git-lfs 3.8.1 (the separate `GitHub.GitLFS` winget package
+  fails to install when Git isn't on the installer's PATH yet; it isn't needed), GitHub CLI 2.106
+- Visual Studio 2022 Community 17.14.45, MSVC toolset folder `14.44.35207` (cl.exe 19.44.35230),
+  Windows SDK 10.0.22621.0, bundled clang 19.1.5
+
+### Prerequisites
+
+```powershell
+winget install --id Git.Git -e
+winget install --id GitHub.cli -e
+gh auth login            # the GitHub account must be linked to Epic
+gh auth setup-git        # lets git clone the private engine repo over HTTPS
+git config --global core.longpaths true
+```
+
+Enable Win32 long paths (admin PowerShell):
+
+```powershell
+Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
+```
+
+Install Visual Studio 2022 with the components from the engine's
+`Engine/Config/Windows/Windows_SDK.json` (`VisualStudioSuggestedComponents`, minus `CoreEditor`,
+which the workloads pull in, plus the `VisualStudio2022SuggestedComponents` LTSC toolset):
+
+```powershell
+$c = 'Microsoft.VisualStudio.Workload.NativeGame','Microsoft.VisualStudio.Workload.NativeDesktop',
+     'Microsoft.VisualStudio.Workload.ManagedDesktop','Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+     'Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64','Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL',
+     'Microsoft.VisualStudio.Component.Windows11SDK.22621','Microsoft.Net.Component.4.6.2.TargetingPack',
+     'Microsoft.VisualStudio.Component.VC.Llvm.Clang','Component.Unreal.Ide','Component.Unreal.Debugger'
+winget install --id Microsoft.VisualStudio.2022.Community -e --override ("--quiet --wait --norestart " + (($c | % { "--add $_" }) -join ' '))
+```
+
+`Windows_SDK.json` bans MSVC 14.44.0–14.44.35210. UBT checks the **cl.exe** version, not the toolset
+folder name: 17.14 keeps the folder at `14.44.35207` while cl.exe is 19.44.35230, which is allowed.
+
+### Memory: raise the pagefile first
+
+UBT runs one compile per physical core (16 here), capped at start by free RAM, and each engine
+compile commits about 2.8 GB.
+UBA kills and retries jobs once committed memory nears the commit limit (RAM + pagefile). The
+ProBook's default 2 GB pagefile gave a 33.5 GB limit, and the build crawled at about 7 actions a
+minute with constant `Low on memory` kills. Set a fixed 32 GB pagefile on C: (needs 32 GB free; admin
+PowerShell, then **reboot**; the new size didn't apply until then):
+
+```powershell
+$cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false}
+$pf = Get-CimInstance Win32_PageFileSetting
+if ($pf) { $pf | Set-CimInstance -Property @{InitialSize=[uint32]32768; MaximumSize=[uint32]32768} }
+else { New-CimInstance Win32_PageFileSetting -Property @{Name='C:\pagefile.sys'; InitialSize=[uint32]32768; MaximumSize=[uint32]32768} }
+Get-CimInstance Win32_PageFileSetting   # should show 32768 / 32768
+```
+
+With a 63.5 GB commit limit, 14 parallel actions ran with no kills. Set the cap in
+`%APPDATA%\Unreal Engine\UnrealBuildTool\BuildConfiguration.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<Configuration xmlns="https://www.unrealengine.com/BuildConfiguration">
+	<BuildConfiguration>
+		<MaxParallelActions>14</MaxParallelActions>
+	</BuildConfiguration>
+</Configuration>
+```
+
+### Building the engine and STORMGLASS
+
+```powershell
+git clone --depth 1 -b 5.8.4-release https://github.com/EpicGames/UnrealEngine.git C:\UE
+C:\UE\Setup.bat                 # ~31 GB of dependencies; also installs the VC++ and GameInput redistributables
+C:\UE\GenerateProjectFiles.bat
+$B = 'C:\UE\Engine\Build\BatchFiles\Build.bat'
+& $B UnrealEditor        Win64 Development -WaitMutex
+& $B ShaderCompileWorker Win64 Development -WaitMutex
+$P = '-Project=C:\projects\fps\Stormglass.uproject'
+& $B StormglassEditor Win64 Development $P -WaitMutex
+& $B StormglassServer Win64 Development $P -WaitMutex
+& $B StormglassClient Win64 Development $P -WaitMutex
+```
+
+From PowerShell, call the batch files by full path (or `.\Setup.bat`); a bare `Setup.bat` is not
+found. `Setup.bat` raises a UAC prompt for the prerequisites installer. After `Setup.bat`, register
+the engine ID (see [Engine ID](#engine-id)).
+
+UBT builds are incremental: a stopped build resumes where it left off. All three Stormglass targets
+built with no warnings in our modules.
+
+MSVC is stricter than clang about shadowing: a local named `Character` in any `AController`
+subclass is error C4458 (it hides the inherited `AController::Character`). The Mac and Linux builds
+don't catch this, so Windows is the check for it.
+
+Measured on the ProBook, 2026-12-01:
+
+| Step | Time |
+|---|---|
+| `Setup.bat` (31 GB download) | 43 min |
+| `GenerateProjectFiles.bat` | 1.5 min |
+| UnrealEditor | ~4 h 20 min over four runs, 1 h 45 min of it memory-starved; ~45 actions/min after the pagefile fix |
+| ShaderCompileWorker | 5 min |
+| StormglassEditor | 37 s |
+| StormglassServer Win64 | 39 min |
+| StormglassClient Win64 | 39 min |
+
+Disk use: the engine folder is 233 GB after the editor build (`Binaries/Win64` 27.6 GB,
+`Intermediate/Build/Win64` 26 GB). Outputs land in `C:\projects\fps\Binaries\Win64`
+(`StormglassServer.exe`, `StormglassClient.exe`, editor DLLs). The repo's ignored build products
+(`Binaries/` and `Intermediate/`) take about 45 GB.
 
 ## Linux build host (dedicated server)
 
