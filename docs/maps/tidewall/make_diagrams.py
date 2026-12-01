@@ -95,11 +95,13 @@ DRUMS_WEST = [(50, 38), (60, 38)]                     # turbine drums r = 3
 STAIRS_WEST = [  # (x, y, w, h, label)  3 m flights
     (12, 12, 3, 12.5, "0>+7"), (16, 20, 3, 6, "0>-2"), (28, 12, 3, 10, "+3.5>+7"),
     (23, 34, 3, 6, "0>+3.5"), (32, 48, 4, 4, "0>-1.5"), (36, 62, 4, 3, "-1.5>-2.5"),
-    (10, 58, 4, 4, "0>-2.5"), (42, 1, 6, 8, "-2>+7"), (54, 56, 3, 8, "0>-4"),
+    (10, 58, 4, 4, "0>-2.5"), (42, 0.5, 6, 8.5, "-2>+7"), (54, 56, 3, 8, "0>-4"),
     (63, 17, 5.5, 3, "+7>+3.5"), (63, 20.5, 5.5, 3, "+3.5>0"), (66.5, 30, 3.5, 5.5, "0>+3.5"),
+    (20.5, 16.5, 4, 3.5, "-2>0"),                     # Annex dock door steps (dock -> Annex ground floor)
 ]
 # doors: (x, y, w, h, kind)  kind: main (closes in Surge), door, shutter (opens in Surge)
-DOORS_WEST = [(39.5, 35, 1, 6, "main"), (39.5, 24, 1, 3, "shutter"), (61, 23.5, 2, 1, "shutter")]
+DOORS_WEST = [(39.5, 35, 1, 6, "main"), (39.5, 24, 1, 3, "shutter"), (61, 23.5, 2, 1, "shutter"),
+              (20.5, 19.5, 4, 1, "door")]               # Annex dock door: dock steps -> Annex ground floor
 DOORS_CENTRE = [(68, 23.5, 4, 1, "door"), (68, 51.5, 4, 1, "door")]
 
 RELAYS = {
@@ -143,9 +145,10 @@ def zones():
         walk=up_walk, region=[(10, 0, 120, 20)],
         solids=zone_solids("U") + both(WINCH_HOUSES_WEST), circles=[])
     z["dock -2"] = dict(walk=[(16, 0, 108, 20)], region=[(16, 0, 108, 20)],
-                        solids=zone_solids("D") + both([(42, 1, 6, 8)]), circles=[])
+                        solids=zone_solids("D") + both([(42, 0.5, 6, 8.5)]), circles=[])
     hall = [(40, 24, 60, 28)] + both([(20, 20, 20, 32), (39.5, 35, 1, 6), (16, 36, 4, 6), (0, 22, 16, 36),
-                                      (16, 26, 3, 2), (12, 12, 3, 12.5), (10, 58, 4, 4)])
+                                      (16, 26, 3, 2), (12, 12, 3, 12.5), (10, 58, 4, 4),
+                                      (20.5, 16.5, 4, 3.5)])   # Annex dock door steps
     z["ground 0 (spawn, Annex, hall; Calm doors open)"] = dict(
         walk=hall, region=hall, solids=zone_solids("F"),
         circles=[(x, y, 3) for (x, y) in DRUMS_WEST] + [(W - x, y, 3) for (x, y) in DRUMS_WEST],

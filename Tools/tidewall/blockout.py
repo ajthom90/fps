@@ -148,10 +148,13 @@ floor(22, 22, 18, 12, G, "G", name="Mezz")
 floor(10, 9, 52, 3, U, "U", name="Catwalk")
 floor(34, 3, 8, 6, U, "U", name="WinchHouse")
 floor(34, 12, 10, 6, U, "U", name="Apron")
-floor(42, 1, 6, 1.6, 1.0, "U")                                        # Winch Stair landings
-floor(42, 7.3, 6, 1.7, 4.0, "U")
-floor(42, 1, 6, 1.6, U, "U")
-floor(42, 2.6, 3, 1.9, U, "U")
+# Winch Stair landings. The tower is 8.5 m deep (y 0.5-9) so each landing is 1.65 m clear of the walls;
+# at 8 m they were 1.35 m and the player-sized navmesh could not turn on them.
+floor(42, 0.5, 6, 1.9, 1.0, "U")
+floor(42, 7.1, 6, 1.9, 4.0, "U")
+floor(42, 0.5, 6, 1.9, U, "U")
+floor(42, 2.4, 3, 3.1, U, "U")                                        # top landing to the Winch House door
+wall_y(5.5, 42, 44.75, U, U + PARAPET)                                # its open edge over flight 2
 floor(61, 17, 2, 7, G, "G")                                           # North Stairs +3.5 landing
 floor(28, 52, 14, 10, S, "S", name="SluiceRoom")
 floor(14, 62, 18, 10, T, "T")                                         # tunnel segment 1
@@ -177,6 +180,10 @@ ramp(12, 19, 3, 5.5, F, 3.5, "-y")                                    # Gatehous
 floor(12, 17.5, 3, 1.5, 3.5, "U")                                     #   landing
 ramp(12, 12, 3, 5.5, 3.5, U, "-y")                                    #   flight 2, onto the catwalk
 ramp(16, 20, 3, 6, DOCK, F, "+y")                                     # dock steps
+ramp(20.5, 16.5, 4, 3.5, DOCK, F, "+y")                               # Annex dock door steps (doc 9, Q5)
+# Fill under those steps (tops just below the ramp surface) so nobody can crawl beneath them.
+for (fy, fh, ftop) in [(17.5, 1.0, -1.5), (18.5, 1.0, -0.9), (19.5, 0.5, -0.35)]:
+    block(20.5, fy, 4, fh, DOCK, ftop, COLOR["stair"])
 ramp(28, 12, 3, 10, G, U, "-y")                                       # Mezz Stair
 ramp(23, 34, 3, 6, F, G, "-y")                                        # Annex stair up to the Mezz
 ramp(32, 48, 4, 4, S, F, "-y")                                        # Annex stair down to the Sluice Room
@@ -188,9 +195,9 @@ ramp(45.5, 70.4, 3, 2.6, T, L, "+y")                                  # segment 
 ramp(54, 56, 3, 3.1, DOCK, F, "-y")                                   # basin stair, upper flight
 ramp(54, 60.9, 3, 3.1, T, DOCK, "-y")                                 # basin stair, lower flight
 ramp(42, 53, 10, 3, S, F, "+x")                                       # Rim Passage
-ramp(45, 2.6, 3, 4.7, DOCK, 1.0, "-y")                                # Winch Stair flight 1 (from the dock)
-ramp(42, 2.6, 3, 4.7, 1.0, 4.0, "+y")                                 #   flight 2
-ramp(45, 2.6, 3, 4.7, 4.0, U, "-y")                                   #   flight 3, to the Winch House
+ramp(45, 2.4, 3, 4.7, DOCK, 1.0, "-y")                                # Winch Stair flight 1 (from the dock)
+ramp(42, 2.4, 3, 4.7, 1.0, 4.0, "+y")                                 #   flight 2
+ramp(45, 2.4, 3, 4.7, 4.0, U, "-y")                                   #   flight 3, to the Winch House
 ramp(63, 17, 5.5, 3, G, U, "+x")                                      # North Stairs upper flight
 ramp(63, 20.5, 5.5, 3, F, G, "-x")                                    # North Stairs lower flight
 ramp(66.5, 30, 3.5, 5.5, F, G, "-y")                                  # gallery stairs, Plaza -> Booth
@@ -216,7 +223,7 @@ wall_x(19, 20, 28, DOCK, 3)
 wall_x(16, 20, 26, DOCK, F)
 wall_x(16, 20, 22, F, 3)
 # Annex (two storeys, roof at +7.5).
-wall_y(20, 20, 40, F, 7.5, gaps=[(28, 31, G, 7.5)])                   # Mezz Stair leaves here
+wall_y(20, 20, 40, F, 7.5, gaps=[(28, 31, G, 7.5), (20.5, 24.5, F, 3)])   # Mezz Stair leaves here; Annex dock door
 wall_x(20, 20, 52, F, 7.5, gaps=[(36, 42, F, 3)])
 wall_y(52, 20, 40, F, 7.5, gaps=[(32, 36, F, 2.5)])
 floor(20, 20, 20, 32, 7.8, "roof")
@@ -239,14 +246,14 @@ wall_y(18, 34, 44, U, U + PARAPET)
 wall_y(3, 34, 42, U, 10)
 wall_x(34, 3, 9, U, 10)
 wall_y(9, 34, 42, U, 10, gaps=[(37.5, 39.5, U, 9.5), (35, 37, 8.0, 9.3)])
-wall_x(42, 1, 9, DOCK, 10, gaps=[(3, 4.5, U, 9.5)])
+wall_x(42, 0.5, 9, DOCK, 10, gaps=[(3.25, 5.25, U, 9.5)])             # 2 m door, clear of the house's north wall
 floor(34, 3, 8, 6, 10.3, "roof")
 # Winch Stair tower (switchback, three flights).
-wall_x(48, 1, 9, DOCK, 10)
-wall_y(1, 42, 48, DOCK, 10)
+wall_x(48, 0.5, 9, DOCK, 10)
+wall_y(0.5, 42, 48, DOCK, 10)
 wall_y(9, 42, 48, DOCK, 10, gaps=[(45, 48, DOCK, 1.0)])
-wall_x(45, 2.6, 7.3, DOCK, 10)
-floor(42, 1, 6, 8, 10.3, "roof")
+wall_x(45, 2.4, 7.1, DOCK, 10)
+floor(42, 0.5, 6, 8.5, 10.3, "roof")
 # North Stairs.
 wall_y(20.25, 63, 68.5, F, 8)                                       # between the North Stairs flights
 wall_y(17, 61, 63, G, U)
@@ -285,7 +292,8 @@ wall_x(52, 75, 80, T, F)
 wall_x(16, 0, 20, DOCK, 6.7)
 # Centre walls.
 wall_y(0, 16, 124, DOCK, DOCK + 1.2, mirror=False)                    # sea-wall parapet
-wall_y(20, 16, 124, DOCK, 0.5, mirror=False, gaps=[(16, 19, DOCK, 0.5), (121, 124, DOCK, 0.5)])
+wall_y(20, 16, 124, DOCK, 0.5, mirror=False, gaps=[(16, 19, DOCK, 0.5), (121, 124, DOCK, 0.5),
+                                                     (20.5, 24.5, -0.5, 0.5), (115.5, 119.5, -0.5, 0.5)])   # Annex dock doors
 wall_y(20, 68, 72, F, G, mirror=False)                                # foyer walled off from the dock
 wall_y(20, 68.5, 71.5, U, U + PARAPET, mirror=False)                  # top landing parapet
 wall_y(23.75, 40, 100, F, 12, mirror=False,  # outside the hall line so the gallery keeps its full 3.4 m
@@ -413,7 +421,8 @@ points.update({
     "Plaza": (70, 38, F), "CraneDeck": (70, 15, U), "Booth": (70, 26, G),
     "WestMouth": (51.5, 74, L), "EastMouth": (88.5, 74, L),
     "EastWinch": (101, 15, U), "EastSluice": (105, 57, S),
-    "NorthFoyer": (70, 22, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
+    "NorthFoyer": (70, 22, F),
+    "EastWinchStairFoot": (93.5, 10.5, DOCK), "EastAnnexDockDoor": (117.5, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
 })
 routes = [
     # (name, waypoints, doc time Calm, doc time Surge, note)
@@ -429,6 +438,10 @@ routes = [
     ("Rotation Sluice -> Winch, shortest", ["EastSluice", "EastWinch"], 9, 9, "doc 5.3"),
     ("Rotation Winch -> Sluice, through the centre", ["EastWinch", "CraneDeck", "NorthFoyer", "HallSouthDoor", "Rim", "EastSluice"], 17, 17, "doc 5.3"),
     ("Rotation Sluice -> Winch, through the centre", ["EastSluice", "Rim", "HallSouthDoor", "NorthFoyer", "CraneDeck", "EastWinch"], 17, 17, "doc 5.3"),
+    # Attackers' rotation through the Annex dock door: Winch House, Winch Stair, dock, door, Annex ground floor,
+    # Annex stair. It avoids the defenders' Mezz and Mezz Stair (doc 9, Q5).
+    ("Rotation Winch -> Sluice, Winch Stair and Annex dock door", ["EastWinch", "EastWinchStairFoot", "EastAnnexDockDoor", "EastSluice"], None, None, "doc 9 Q5"),
+    ("Rotation Sluice -> Winch, Annex dock door and Winch Stair", ["EastSluice", "EastAnnexDockDoor", "EastWinchStairFoot", "EastWinch"], None, None, "doc 9 Q5"),
 ]
 
 lights = [  # interior fill lights (clients only): x, y, z, radius m
@@ -449,6 +462,8 @@ views = [
     ("spillway_ledge", 16, 71, -0.8, -4, 0, False),
     ("basin_and_bridge", 60, 54.5, 1.7, -16, 55, False),
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
+    ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
+    ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
 ]
 
 
