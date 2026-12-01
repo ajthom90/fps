@@ -47,6 +47,9 @@ public:
 
 	virtual void InitializeComponent() override;
 	virtual float GetMaxSpeed() const override;
+
+	/** Water depth (cm) where the character stands, from the map's blockout; 0 when dry. */
+	float GetWaterDepth() const;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
 	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 	virtual bool ClientUpdatePositionAfterServerUpdate() override;

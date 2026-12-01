@@ -286,6 +286,8 @@ Times are path lengths measured on the tables at sprint speed, with stairs at 85
 5. **Navigation:** a dynamic nav mesh with runtime modifiers for the water depth, the sealed doors and shutters, and the bridge. Bot hints for the Ledge, Bridge and gallery stairs.
 6. **Playtest, then art.** Marketplace kits are re-textured to the Stormglass palette; the crane, the Valve Tower and the offshore tower are original landmark assets (DESIGN.md §7).
 
+**Status:** a generated graybox covers most of steps 1 and 3 and part of 5 (route times not yet all within ±1 s; Shift parts are driven from one replicated clock; no bots yet). Measured route times and the rotation result are in [tidewall/GRAYBOX.md](tidewall/GRAYBOX.md).
+
 **Level structure.** A 140 × 80 m map doesn't need World Partition. Plan: one non-World-Partition persistent level with One File Per Actor (DESIGN.md §3.6), plus two **lighting-scenario sublevels** (Calm, Surge) for the baked lighting each state needs (DESIGN.md §3.4). **M1 spike:** swapping lighting scenarios mid-match. Measure the hitch and the extra lightmap memory on A15 and A12. If the swap is too costly, the fallback is one baked scenario with the Surge differences carried by emissives and a few movable lights.
 
 ### 7.3 Readability and orientation

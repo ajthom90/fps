@@ -64,7 +64,7 @@ void USGTestRangeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (InWorld.GetNetMode() != NM_DedicatedServer)
 	{
-		SpawnLighting(InWorld);
+		SpawnGrayboxLighting(InWorld);
 	}
 }
 
@@ -119,7 +119,7 @@ void USGTestRangeSubsystem::SpawnPlayerStarts(UWorld& World)
 	}
 }
 
-void USGTestRangeSubsystem::SpawnLighting(UWorld& World)
+void USGTestRangeSubsystem::SpawnGrayboxLighting(UWorld& World)
 {
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

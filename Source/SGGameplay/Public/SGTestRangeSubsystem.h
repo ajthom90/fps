@@ -18,6 +18,9 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
+	/** Sun, sky and fog for runtime-built graybox maps (clients and standalone only). */
+	static void SpawnGrayboxLighting(UWorld& World);
+
 protected:
 	/** Long package names of maps that get the test range, e.g. /Engine/Maps/Entry. */
 	UPROPERTY(Config)
@@ -25,7 +28,6 @@ protected:
 
 private:
 	void SpawnBlock(UWorld& World, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation = FRotator::ZeroRotator);
-	void SpawnLighting(UWorld& World);
 	void SpawnPlayerStarts(UWorld& World);
 
 	int32 NextBlockIndex = 0;
