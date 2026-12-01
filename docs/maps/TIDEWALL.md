@@ -55,7 +55,7 @@ Callouts are named so a player can say them in one breath. West names are listed
 | **Gatehouse Stair** | 12–15, 12–24.5 | 0 → +7 | Straight stair, two 5.5 m flights with a landing, starting 2.5 m inside the spawn hall and arriving on the catwalk. |
 | **Catwalk** | 10–62, 9–12 | +7 | 3 m walkway along the ocean face. Opaque steel floor that blocks bullets; 1.0 m solid parapets. |
 | **Winch House** | 34–42, 3–9 | +7 | Room on the seaward side of the catwalk, with a door to the catwalk and a window facing the Apron. |
-| **Winch Stair** | 42–48, 0.5–9 | −2 → +7 | Stair tower from the dock to the Winch House: three 3 m flights of 3 m rise, switching back, with 1.65 m landings. A 2 m door (y 3.25–5.25) joins the top landing to the Winch House. |
+| **Winch Stair** | 42–48, 0.5–9 | −2 → +7 | Stair tower from the dock to the Winch House: three 3 m flights of 3 m rise, switching back, with 1.65 m landings. A 2 m door (y 3.25–5.25) joins the top landing to the Winch House; a parapet guards the landing's open edge over flight 2. |
 | **Apron** | 34–44, 12–18 | +7 | Platform on the landward side of the catwalk opposite the Winch House: one 2 m crate stack and one low-cover piece. Holds the Calm relay and, in the East, the Groundstrike Winch site. |
 | **Mezz Stair** | 28–31, 12–22 | +3.5 → +7 | Outdoor stair from the Annex Mezz up to the catwalk beside the Apron. |
 | **Dock** | 16–124, 0–20 | −2 | Container yard under the catwalks: one-high (2.6 m) and two-high (5.2 m) stacks, none tall enough to see over a parapet. |
