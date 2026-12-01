@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="454" viewBox="0 0 960 454">
+<rect width="960" height="454" fill="#fff"/>
+<defs><pattern id="st" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3 H6" stroke="#555"/></pattern></defs>
+<text x="20.0" y="29.3" font-size="16" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">TIDEWALL — cross-section through the centre (x = 70), north/ocean on the left</text>
+<rect x="0" y="351.6" width="60" height="32.4" fill="#5b86b0"/>
+<text x="30.0" y="372.9" font-size="10" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">ocean</text>
+<rect x="60" y="330" width="200" height="10.799999999999999" fill="#b9d3a8" stroke="#444"/>
+<text x="160.0" y="324.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">dock -2</text>
+<rect x="80" y="168" width="150" height="10.799999999999999" fill="#9cc0e6" stroke="#444"/>
+<text x="210.0" y="162.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">crane deck +7</text>
+<rect x="130" y="96" width="60" height="61.199999999999996" fill="#3c3c3c"/>
+<text x="160.0" y="126.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">crane mach.</text>
+<rect x="230" y="168" width="70" height="126" fill="url(#st)" stroke="#333"/>
+<rect x="230" y="231.0" width="70" height="5.3999999999999995" fill="#333"/>
+<text x="265.0" y="203.4" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">North</text>
+<text x="265.0" y="264.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Stairs</text>
+<text x="265.0" y="247.7" font-size="8" font-weight="normal" fill="#333" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">landing +3.5</text>
+<rect x="300" y="294" width="280" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
+<text x="520.0" y="288.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">pump hall floor 0</text>
+<rect x="300" y="78" width="280" height="216" fill="none" stroke="#666" stroke-width="2"/>
+<text x="440.0" y="99.0" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">hall roof 12 m</text>
+<rect x="300" y="231.0" width="30" height="10.799999999999999" fill="#c3aee6" stroke="#444"/>
+<text x="350.0" y="225.3" font-size="10" font-weight="normal" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">gallery +3.5</text>
+<rect x="410" y="204" width="60" height="90" fill="none" stroke="#888" stroke-dasharray="4 3"/>
+<text x="440.0" y="246.5" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">drums behind</text>
+<text x="440.0" y="257.5" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">(x 60 / 80)</text>
+<rect x="580" y="294" width="40" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
+<text x="600.0" y="288.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">rim 0</text>
+<rect x="620" y="366" width="240" height="10.799999999999999" fill="#86b9b5" stroke="#444"/>
+<text x="740.0" y="389.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">outfall basin floor -4 (tower stands y 60-80)</text>
+<rect x="620" y="346.2" width="240" height="19.8" fill="#3f7fbf" fill-opacity="0.35"/>
+<text x="623.0" y="340.9" font-size="8" font-weight="normal" fill="#123" text-anchor="start" font-family="Helvetica,Arial,sans-serif">water -2.9 (Surge)</text>
+<rect x="785.0" y="312" width="30" height="5.3999999999999995" fill="#e0a040" stroke="#7a4d00"/>
+<rect x="785.0" y="132" width="30" height="5.3999999999999995" fill="none" stroke="#b07020" stroke-dasharray="4 3"/>
+<text x="800.0" y="127.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">bridge stowed (Calm)</text>
+<rect x="660" y="186" width="200" height="180" fill="#2b2b2b"/>
+<rect x="785.0" y="267.0" width="30" height="50.4" fill="#fff" stroke="#2b2b2b"/>
+<text x="720.0" y="243.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Valve Tower (x 68-72)</text>
+<text x="720.0" y="269.7" font-size="8" font-weight="normal" fill="#ddd" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">bridge passes through a gate</text>
+<rect x="785.0" y="312" width="30" height="5.3999999999999995" fill="#e0a040" stroke="#7a4d00"/>
+<text x="800.0" y="329.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">bridge -1 (Surge)</text>
+<line x1="0" y1="366" x2="870" y2="366" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="369.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">-4 m</text>
+<line x1="0" y1="339.0" x2="870" y2="339.0" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="342.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">-2.5 m</text>
+<line x1="0" y1="330" x2="870" y2="330" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="333.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">-2 m</text>
+<line x1="0" y1="312" x2="870" y2="312" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="315.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">-1 m</text>
+<line x1="0" y1="294" x2="870" y2="294" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="297.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+0 m</text>
+<line x1="0" y1="231.0" x2="870" y2="231.0" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="234.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+3.5 m</text>
+<line x1="0" y1="168" x2="870" y2="168" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="171.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+7 m</text>
+<line x1="0" y1="78" x2="870" y2="78" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="876.0" y="81.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+12 m</text>
+<text x="60.0" y="427.7" font-size="11" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">N (ocean)</text>
+<text x="860.0" y="427.7" font-size="11" font-weight="bold" fill="#222" text-anchor="end" font-family="Helvetica,Arial,sans-serif">S (city)</text>
+</svg>
