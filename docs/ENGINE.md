@@ -229,6 +229,40 @@ Disk use: the engine folder is 233 GB after the editor build (`Binaries/Win64` 2
 (`StormglassServer.exe`, `StormglassClient.exe`, editor DLLs). The repo's ignored build products
 (`Binaries/` and `Intermediate/`) take about 45 GB.
 
+### Packaging the Windows client
+
+BuildCookRun takes about 30 minutes, so start it as a detached process. Then a restarted shell or
+session doesn't kill it:
+
+```powershell
+$log = 'C:\projects\fps\Saved\Logs\BCR-Win64Client.log'
+$a = '/c C:\UE\Engine\Build\BatchFiles\RunUAT.bat BuildCookRun -project=C:\projects\fps\Stormglass.uproject ' +
+     '-platform=Win64 -client -clientconfig=Development -noserver -build -cook -stage -pak -prereqs ' +
+     '-archive -archivedirectory=C:\projects\fps\Saved\Packaged ' +
+     '-map=/Game/Maps/Dev_Empty+/Game/Maps/Tidewall+/Engine/Maps/Entry -unattended -utf8output -nop4 > ' + $log + ' 2>&1'
+Start-Process cmd.exe -ArgumentList $a -WindowStyle Hidden
+```
+
+The package is `Saved\Packaged\WindowsClient\StormglassClient.exe`. To play on another PC, copy the
+whole `WindowsClient` folder (3.0 GB, of which 2.55 GB is `StormglassClient.pdb`, needed only for crash
+symbols). That PC needs a DX12 GPU and the VC++ runtime; if it is missing, run
+`Engine\Extras\Redist\en-us\vc_redist.x64.exe` from the package once. Join a server by passing its
+address: `StormglassClient.exe <host>:7777 -windowed -ResX=1280 -ResY=720`, or type `open <host>:7777`
+in the console (backtick key). Without an address it loads `Dev_Empty` offline with a pawn and HUD.
+
+Package the client from the same commit as the server. Both sides read the blockout and tuning JSON
+locally, and source builds don't reject a mismatched build, so a stale client gets wrong geometry or
+weapon numbers with no error. Repackage whenever the server is rebuilt.
+
+`-map` lists all three maps; `Entry` and `Tidewall` are also in `MapsToCook`, so the server command's
+`-map=/Game/Maps/Dev_Empty` cooks the same set.
+
+The cook rewrites `Config/DefaultEngine.ini` like any editor run (see the Linux section). Don't commit
+that change.
+
+Measured on the ProBook, 2026-12-01 (first run): 30 min in all. The cook took 22 min, most of it
+compiling SM5 and SM6 shaders. Staging took 45 s.
+
 ## Linux build host (dedicated server)
 
 Verified on the Ubuntu iMac (`ajghrunners3`), 2026-11-30:
