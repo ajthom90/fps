@@ -9,7 +9,7 @@ this file is what is built. Code lives in `Source/SGNet` (generic) and `Source/S
 |---|---|---|
 | Movement system | **Character Movement** (CMC). Mover not evaluated yet. | M0 movement spike |
 | Replication | **Legacy replication** (the engine default in 5.8.4), no Replication Graph yet. | M0 spike (Iris) |
-| Snapshot rate | Characters update every server tick (60 Hz). Adaptive 30 Hz is not built. | M1 bandwidth work |
+| Snapshot rate | Characters are forced to replicate every server tick (60 Hz; `ForceNetUpdate` each tick, because the engine otherwise adds a random delay of up to a tick). Adaptive 30 Hz is not built. | M1 bandwidth work |
 
 ## Frames
 
@@ -40,8 +40,11 @@ client claim.
 1. The client fires on its own clock, traces the world and the hitboxes of remote players **where it
    draws them**, draws the tracer and impact at once, and sends `ServerFire` with its newest received
    frame and its render frame.
-2. The server checks fire rate (token bucket refilled at the weapon's rate, burst of 3), ammo, reload
-   state, and that the origin is within 120 cm of the server's view of the shooter's eyes.
+2. The server checks fire rate (token bucket refilled at the weapon's rate, capacity 1.25 shots), ammo,
+   reload state (a shot within two ticks of the server's reload end counts as after it), that the
+   origin is within 75 cm of the server's view of the shooter's eyes, and that no geometry lies between
+   those eyes and the claimed origin. `ServerFire` is unreliable: a resent shot would carry newer acks
+   and fail the view-time check anyway.
 3. **View time** (`USGLagCompensationSubsystem::ResolveViewTime`):
    - the claimed newest frame must be within one tick of the newest frame the server saw acked;
    - the claimed render frame must be within one tick of `acked frame − interpolation frames`;
@@ -58,6 +61,22 @@ client claim.
 
 Hitboxes (`USGHitboxComponent`) are analytic spheres and capsules. Graybox players have a body capsule
 and a head sphere that match their visible meshes exactly.
+
+## Known limitations
+
+- A remote player whose snapshots are late is held at its newest snapshot, while the shot claims the
+  global render frame; the server rewinds to where that player really was. Per-target drawn frames
+  would close this gap.
+- The render clock is "newest stamp plus at most one frame", so it stalls and jumps with arrival
+  jitter rather than playing out a smoothed buffer.
+- The packet-ack to frame mapping can be a frame ahead of the newest stamp the client saw when the
+  newest acked packet carried no character state; the one-tick tolerance absorbs it, but loss can
+  push it to two ticks and an honest shot is rejected.
+- A client can delay its acks to buy more rewind, up to the cap. The cap holds; ranked should watch
+  RTT consistency.
+- Whether a target can be hit is decided by its state now, not at the rewind frame, so a player who
+  died after the shooter's view time cannot be hit (no trades).
+- `sg.Net.SnapshotRate` is read separately on client and server and must match.
 
 ## Not built yet
 
@@ -81,4 +100,10 @@ Client A strafes (`sg.Bot.Strafe 1`). Client B aims at the nearest enemy as it d
 (`sg.Bot.Fire 1`) and saves a screenshot every 10 s. `Net PktLag` on both sides sets the round trip.
 The server logs one `SHOT` line per shot: view-time verdict, rewind, whether it hit, whether the same
 shot would have hit **without** rewind, and the distance between the rewound hitbox and where the
-client drew it (`seenErrCm`, diagnostics only). `Tools/netcheck-summary.sh` totals a run.
+client drew it (`seenErrCm`, diagnostics only). Rejected shots get a `SHOT` line with their reason.
+`PKT_JITTER=<ms>` and `PKT_LOSS=<percent>` add lag variance and loss. `Tools/netcheck-summary.sh`
+totals a run, including server corrections the client had to ignore.
+
+Caveats when reading the numbers: the shooter never moves and the target never fires; the target
+spends much of a run dead or respawning at rest; the uncooked editor server runs a little under
+60 Hz; and the 10 s screenshots cause short stalls on the shooting client (the clamped shots).

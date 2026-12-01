@@ -76,6 +76,16 @@ void USGCharacterMovementComponent::OnClientCorrectionReceived(FNetworkPredictio
 	Super::OnClientCorrectionReceived(ClientData, TimeStamp, NewLocation, NewVelocity, NewMovementBaseInterfaceData, NewBaseBoneName, bHasBase, bBaseRelativePosition, ServerMovementMode, ServerGravityDirection);
 }
 
+bool USGCharacterMovementComponent::ClientUpdatePositionAfterServerUpdate()
+{
+	// Replaying saved moves overwrites bWantsToSprint through PrepMoveFor; the engine restores
+	// jump and crouch afterwards but not custom flags, so restore the live input here.
+	const bool bRealWantsToSprint = bWantsToSprint;
+	const bool bResult = Super::ClientUpdatePositionAfterServerUpdate();
+	bWantsToSprint = bRealWantsToSprint;
+	return bResult;
+}
+
 // ---- Saved move ----
 
 void FSGSavedMove::Clear()

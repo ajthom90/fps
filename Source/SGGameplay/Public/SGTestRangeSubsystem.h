@@ -27,4 +27,6 @@ private:
 	void SpawnBlock(UWorld& World, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation = FRotator::ZeroRotator);
 	void SpawnLighting(UWorld& World);
 	void SpawnPlayerStarts(UWorld& World);
+
+	int32 NextBlockIndex = 0;
 };
