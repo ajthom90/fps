@@ -255,6 +255,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Size / modes:** Large · Relay, Core Rush (future Landfall)
 - **Place:** A blinding white salt flat with a half-dismantled solar farm and a fallen Stormglass tower lying across the middle.
 - **Layout:** Long-range map. The fallen tower forms a hollow central structure for close fighting; solar panel rows give low cover.
+- **Layout detail:** `docs/maps/SALTREACH.md`.
 - **Shift — Mirror Flash:** the fallen tower's surviving mirrors re-align and sweep a band of blinding glare across the flat in a fixed pattern. Sightlines through the band are washed out and the panels inside it retract, removing low cover.
 
 ### 6. Hollow Peak
