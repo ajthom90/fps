@@ -640,6 +640,7 @@ OVERLAY = {
     "ice": 'fill="#dff3ff" stroke="#6aa9d8" stroke-width="1.2"',
     "track": 'fill="none" stroke="#7a5230" stroke-width="2" stroke-dasharray="1 3"',
     "core": 'fill="#e8a400" stroke="#7a5230" stroke-width="1.5"',
+    "trench": 'fill="#86b9b5" fill-opacity="0.85" stroke="#4d7f7b" stroke-width="1.2"',
 }
 
 SOLID = {
