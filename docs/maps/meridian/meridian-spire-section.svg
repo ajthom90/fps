@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="399" viewBox="0 0 1040 399">
+<defs><pattern id="stairs" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3 H6" stroke="#555" stroke-width="1.2"/></pattern><pattern id="water" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 5 H10" stroke="#1d5fa8" stroke-width="1.4" opacity="0.55"/></pattern><pattern id="mist" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#8aa0b0" opacity="0.6"/><circle cx="6" cy="6" r="1.3" fill="#8aa0b0" opacity="0.6"/></pattern><pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 5 H10" stroke="#f2b600" stroke-width="3" opacity="0.8"/></pattern><pattern id="spawn" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 3 H6" stroke="#2e7d32" stroke-width="1.2" opacity="0.7"/></pattern><pattern id="low" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 2.5 H5" stroke="#333" stroke-width="1.5"/></pattern></defs>
+<rect width="1040" height="399" fill="#fff"/>
+<text x="20.0" y="29.3" font-size="16" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">MERIDIAN SPIRE — section west to east through the tower (y = 60)</text>
+<line x1="60" y1="294" x2="900" y2="294" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="297.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+0 m</text>
+<line x1="60" y1="210" x2="900" y2="210" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="213.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+6 m</text>
+<rect x="60" y="294" width="840" height="8.4" fill="#e6e2da" stroke="#444"/>
+<rect x="60" y="238" width="98" height="56" fill="#a59c8e" stroke="#333"/>
+<text x="109.0" y="269.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">West Gate</text>
+<rect x="802" y="238" width="98" height="56" fill="#a59c8e" stroke="#333"/>
+<text x="851.0" y="269.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">East Gate</text>
+<rect x="249" y="210" width="14" height="84" fill="#8c8577" stroke="#333"/>
+<rect x="697" y="210" width="14" height="84" fill="#8c8577" stroke="#333"/>
+<text x="256.0" y="313.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">plinth</text>
+<text x="704.0" y="313.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">plinth</text>
+<rect x="242" y="210" width="28" height="8.4" fill="#c3aee6" stroke="#444"/>
+<rect x="690" y="210" width="28" height="8.4" fill="#c3aee6" stroke="#444"/>
+<text x="256.0" y="193.4" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">ring +6</text>
+<text x="704.0" y="193.4" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">ring +6</text>
+<polygon points="347,294 270,210 270,215 347,299" fill="url(#stairs)" stroke="#333"/>
+<polygon points="613,294 690,210 690,215 613,299" fill="url(#stairs)" stroke="#333"/>
+<rect x="389" y="182" width="14" height="112" fill="#666" stroke="#333"/>
+<rect x="557" y="182" width="14" height="112" fill="#666" stroke="#333"/>
+<rect x="389" y="84" width="182" height="98" fill="#4a4f57" stroke="#333"/>
+<text x="480.0" y="136.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">the tower (rises far above)</text>
+<rect x="452" y="182" width="56" height="112" fill="#2b2b2b" stroke="#333"/>
+<text x="480.0" y="241.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">core</text>
+<text x="427.5" y="241.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">chamber</text>
+<text x="532.5" y="241.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">chamber</text>
+<text x="396.0" y="313.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">shutter</text>
+<text x="564.0" y="313.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">shutter</text>
+<text x="60.0" y="378.7" font-size="11" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">W</text>
+<text x="900.0" y="378.7" font-size="11" font-weight="bold" fill="#222" text-anchor="end" font-family="Helvetica,Arial,sans-serif">E</text>
+</svg>
