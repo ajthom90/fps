@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from maplib import Map, R, C, P
 
 LIT, DARK = "lit", "blackout"
-m = Map("LANTERNFALL", 72, 60, sym="rot", scale=12,
+m = Map("LANTERNFALL", 72, 60, sym="rot", scale=12, out=os.path.dirname(os.path.abspath(__file__)),
         note="Metres (ticks every 10 m). Point-symmetric about the centre (36, 30). West team spawns west, East team east. Stair labels give from>to.")
 m.level("C", "-3 m", "#86b9b5", "canals")
 m.level("F", "0 m", "#dcdcdc", "streets / halls")
@@ -26,8 +26,8 @@ m.band("N", "#5d6f7a", "monsoon city: tower blocks (out of bounds); the Stormgla
 m.band("S", "#5d6f7a", "monsoon city: tower blocks (out of bounds)")
 
 # ---------------------------------------------------------------- out of bounds blocks (drawn only)
-for s in (R(0, 0, 10, 23), R(0, 27, 1, 7), R(4, 27, 6, 7), R(0, 54, 6, 6), R(10, 40, 20, 7), R(27, 39, 3, 1),
-          R(10, 53, 26, 1), R(20, 6, 0.01, 0.01)):
+for s in (R(0, 0, 10, 21), R(0, 27, 1, 7), R(4, 27, 6, 7), R(0, 54, 6, 6), R(10, 40, 20, 7), R(27, 39, 3, 1),
+          R(10, 53, 10, 1), R(25, 53, 11, 1)):
     m.solid(s, "-", kind="bldg", lvl="C")
 m.solid(R(11, 24, 16, 12), "F", kind="bldg", lvl="C", states={LIT})          # Karaoke House, locked in Lit
 m.label(20, 43.5, "Pawnshop", 9)
@@ -36,9 +36,9 @@ m.label(20, 43.5, "Pawnshop", 9)
 CANAL_W = [R(6, 54, 30, 6), R(20, 0, 16, 6)]            # south canal west part; north canal west part
 for s in CANAL_W: m.area(s, "C")
 m.label(14, 57, "West Canal", 10, bold=False)
-CANAL_SOLIDS = [R(28, 56, 5, 2.5), R(34, 54, 1, 3.5), R(16, 58, 1.5, 2), R(24, 2, 2, 2)]
+CANAL_SOLIDS = [R(28, 56, 5, 2.5), R(34, 54, 1, 3.5), R(16, 58, 1.5, 2), R(24, 2, 2, 2)]   # sampan, lock wall, mooring post, crates
 for s in CANAL_SOLIDS: m.solid(s, "C", kind="box")
-STAIRS_IN_CANAL = [R(6, 54, 3, 5), R(20, 54, 5, 2.5), R(29, 3.5, 5, 2.5)]
+STAIRS_IN_CANAL = [R(6.5, 54, 5, 3), R(20, 54, 5, 3), R(29, 3, 5, 3)]
 for s in STAIRS_IN_CANAL: m.solid(s, "C", kind="none")   # a stair is a solid ramp seen from the canal floor
 
 # ---------------------------------------------------------------- street level (0 m)
@@ -64,13 +64,16 @@ m.label(36, 24.5, "LANTERN COURT", 11, bold=True, twin=False)
 
 F_WALLS = [
     R(9.5, 34, 1, 3), R(9.5, 40, 1, 9), R(9.5, 52, 1, 2),        # spawn east wall; doors y 37-40 and 49-52
-    R(7, 34, 1, 9), R(7, 46, 1, 8),                              # spawn baffle wall, gap y 43-46
-    R(4, 40, 1, 10),                                             # return screen in front of the spawn points
+    R(6, 34, 1, 9), R(6, 46, 1, 7.5),                            # spawn baffle wall, gap y 43-46; 2.5 m corridor east of it
+    R(3, 40, 1, 10),                                             # return screen in front of the spawn points
+    R(0, 35.5, 4, 1), R(0, 52.5, 6, 1),                          # inner screens behind the north (Tea Steps) and south (canal) doors
+    R(17, 36, 1.5, 1.8),                                         # Lantern Lane: shrine niche (full height)
+    R(16, 47, 2, 2.5), R(22, 49, 2, 4),                          # Noodle Row: stacked stall crates, staggered
     R(35.5, 6, 1, 3), R(35.5, 12, 1, 9),                         # Fish Market / East Gate wall, opening y 9-12
     R(30, 20.5, 6, 1),                                           # Fish Market / court wall, Fish Door x 27-30
     R(26.5, 6, 1, 10), R(26.5, 19, 1, 5),                        # Yard / Fish Market wall, opening y 16-19
     R(30, 41, 1, 1), R(35, 41, 1, 1),                            # gate arch pillars
-    R(27, 26, 4, 1.5),                                           # stacked stall crates by the Fish Door
+    R(27, 26, 4, 1.5),                                           # stacked stall crates by the Fish Door (3 m clear of the Lantern's end)
     R(22, 12, 2, 2), R(33, 14, 2, 1.5),                          # yard crate stack, fish-market ice chest
 ]
 for s in F_WALLS: m.solid(s, "F")
@@ -82,7 +85,7 @@ m.door(R(20, 35.2, 3, 0.8), open_in={DARK}, kind="fire")
 CLOTH = [R(12, 11, 7, 0.3), R(17, 16.5, 8, 0.3), R(13, 37.7, 0.3, 2.3)]  # laundry: blocks sight, not bullets
 for s in CLOTH: m.solid(s, "F", kind="cloth")
 m.solid(R(34.5, 28.5, 3, 3), "F", twin=False, states={LIT})               # shrine plinth under the lantern
-m.solid(R(30, 28.5, 12, 3), "F", twin=False, states={DARK}, kind="machine")  # the fallen Great Lantern
+m.solid(R(31.5, 28.5, 9, 3), "F", twin=False, states={DARK}, kind="machine")  # the lowered Great Lantern
 m.label(36, 30, "Great\nLantern", 8, twin=False, states={DARK}, fill="#fff")
 m.label(36, 30, "shrine", 7, twin=False, states={LIT}, fill="#fff")
 for s in (R(13, 47.2, 2.5, 1.2), R(19, 51.6, 2.5, 1.2), R(25, 47.2, 2.5, 1.2),     # noodle stalls
@@ -90,16 +93,16 @@ for s in (R(13, 47.2, 2.5, 1.2), R(19, 51.6, 2.5, 1.2), R(25, 47.2, 2.5, 1.2),  
           R(29, 9, 5, 1.2), R(29, 16.5, 4, 1.2), R(15, 20, 3, 1.2)):                # fish counters, yard cart
     m.low(s, "F")
 m.door(R(9.6, 37, 0.8, 3)); m.door(R(9.6, 49, 0.8, 3))                   # spawn doors
-m.door(R(1, 33.6, 3, 0.8)); m.door(R(6, 53.6, 3, 0.8))                   # spawn north (Tea Steps) and south (canal) doors
+m.door(R(1, 33.6, 3, 0.8)); m.door(R(6.5, 53.6, 3, 0.8))                   # spawn north (Tea Steps) and south (canal) doors
 
 # ---------------------------------------------------------------- balconies (+3.5 m)
-TEA = R(0, 23, 10, 4)
+TEA = R(0, 21, 10, 6)
 GALLERY = R(10, 21, 17, 3)
-CBALC = R(27, 21, 2.5, 9)
+CBALC = R(27, 21, 3, 9)
 m.area(TEA, "M", "Tea Balcony", at=(5, 25), size=8)
 m.area(GALLERY, "M", "Karaoke Gallery", at=(18, 22.5), size=8)
 m.area(CBALC, "M")
-m.label(28.25, 27, "bal.", 7)
+m.label(28.5, 27, "bal.", 7)
 
 # ---------------------------------------------------------------- rooftops (+7 m)
 ROOF = R(11, 24, 16, 12)
@@ -109,44 +112,53 @@ m.area(ROOF, "R", "West Signal Roof", at=(15, 34.6), size=8)
 m.area(GANTRY_STUB, "R")
 m.area(GANTRY_MID, "R", states={LIT})
 m.solid(R(16, 30, 3, 3), "R")                                            # water tank
-m.solid(R(32.5, 28, 2, 2.4), "R", states={LIT}, kind="machine")          # hoist housings: chicane, 1.6 m lanes
+m.solid(R(28.5, 28, 1.5, 2.4), "R", kind="machine")                      # hoist housings on the stubs: chicane, 1.6 m lanes
+m.solid(R(25.5, 24, 1.5, 4), "R", kind="machine")                      # neon sign frames on the roof's square edge
+m.solid(R(25.5, 30, 1.5, 6), "R", kind="machine")
 m.overlay(R(31, 28, 5, 4), "void", states={DARK}, lvl="R")
-m.label(36, 27.4, "Lantern Gantry +7 (hoist chicane)", 8, twin=False, states={LIT})
-m.label(36, 27.4, "gantry centre span fallen", 8, twin=False, states={DARK})
+m.label(36, 27.4, "Lantern Gantry +7", 8, twin=False, states={LIT})
+m.label(36, 27.4, "centre span lowered", 8, twin=False, states={DARK})
 
 # ---------------------------------------------------------------- stairs
 m.stair(R(1, 27, 3, 7), "0>+3.5")          # Tea Steps
 m.stair(R(11, 14, 3, 7), "+3.5>0")         # gallery down to the yard
-m.stair(R(23, 24, 3, 5.5), "+3.5>+7")      # gallery up to the roof
-m.stair(R(6, 54, 3, 5), "0>-3")            # spawn to canal
-m.stair(R(20, 54, 5, 2.5), "0>-3")         # Noodle Row to canal
-m.stair(R(29, 3.5, 5, 2.5), "-3>0")        # canal to Fish Market
+m.stair(R(20, 24, 3, 5.5), "+3.5>+7")      # gallery up to the roof
+m.stair(R(6.5, 54, 5, 3), "0>-3")          # spawn to canal, along the canal
+m.stair(R(20, 54, 5, 3), "0>-3")           # Noodle Row to canal
+m.stair(R(29, 3, 5, 3), "-3>0")            # canal to Fish Market
 m.stair(R(15, 1, 5, 4), "0>-3")            # Yard Steps
 
 # ---------------------------------------------------------------- spawn points, lights, sightlines
-m.spawnpts(R(0.5, 35, 3, 18))
-for s in (R(30.5, 37.5, 5, 3), R(25, 36, 2.5, 4), R(23, 24.2, 3, 2), R(27, 19.5, 3, 2.5), R(20, 52.5, 5, 2)):
+m.spawnpts(R(0.5, 37, 2, 15))
+for s in (R(30.5, 37.5, 5, 3), R(25, 36, 2.5, 4), R(20, 29.5, 3, 2), R(27, 19.5, 3, 2.5), R(20, 52.5, 5, 2)):
     m.overlay(s, "light", states={DARK})
 m.legend('<rect x="{x}" y="{y}" width="18" height="14" fill="#c9a0d8" stroke="#7a4b8c"/>', "laundry: blocks sight only")
 m.legend('<rect x="{x}" y="{y}" width="18" height="14" fill="#a59c8e"/>', "buildings (out of bounds)")
 m.legend('<rect x="{x}" y="{y}" width="18" height="14" fill="#ffe680" stroke="#d4a900"/>', "emergency light pool")
 
 # Key sightlines (S1-S5 in LANTERNFALL.md), each confirmed clear by the check's ray tracer.
-m.sight((10.5, 36.8), (44.5, 36.8), "S1 34 m", at=(17, 36.7))
-m.sight((11, 50), (44.5, 50), "S2 34 m", at=(24, 50))
-m.sight((47.1, 20.6), (26.4, 52.5), "S3 38 m", states={LIT}, at=(31, 45.5))
-m.sight((17.8, 59.5), (45.5, 59.5), "S4 28 m", at=(39, 59.4))
-m.sight((35.1, 28.6), (60.5, 33.8), "S5 26 m", states={LIT}, at=(52, 31.8))
+m.sight((18.8, 37), (44.5, 37), "S1 26 m", at=(24, 36.9))
+m.sight((24.5, 48), (44.5, 50), "S2 20 m", at=(40, 49.6))
+m.sight((24.9, 39.4), (45.6, 7.5), "S3 38 m", states={LIT}, at=(39, 17.2))
+m.sight((11.1, 57.6), (46.8, 59.5), "S4 36 m", at=(40, 59.2))
+m.sight((32.9, 31.9), (11.5, 25.1), "S5 22 m", at=(14, 26.2), states={LIT})
 
 # ---------------------------------------------------------------- sight zones for --check
 STREET = [SPAWN, LANE, ROW, GATE, COURT, FISH, YARD, NOOK]
-DAMAGE = [SPAWN, R(10, 36, 3, 4), R(10, 47, 3, 6)]
-m.zone("street 0 (Lit)", STREET, states={LIT}, tags="F", spawn=[R(0.5, 35, 3, 18)], damage=DAMAGE)
+# A separate spawn-test zone holds the Tea Steps and Tea Balcony, so lines down the stair into the spawn are tested.
+TEA_STEPS = R(1, 27, 3, 7)
+SPAWN_PTS = [R(0.5, 37, 2, 15)]
+DAMAGE = [SPAWN, TEA_STEPS, R(10, 36, 3, 4), R(10, 47, 3, 6)]
+AIR = [R(27, 21, 9, 18)]                                   # open air over the square (twinned)
+m.zone("spawn test: Tea Balcony and Tea Steps into the Tea House", [SPAWN, TEA_STEPS, TEA], tags="F",
+       spawn=SPAWN_PTS, damage=DAMAGE)
+m.zone("street 0 (Lit)", STREET, states={LIT}, tags="F", spawn=SPAWN_PTS, damage=DAMAGE)
 m.zone("street 0 (Blackout, Karaoke open)", STREET + [KARAOKE, R(17, 24, 3, 1), R(20, 35, 3, 1)],
-       states={DARK}, tags="F", spawn=[R(0.5, 35, 3, 18)], damage=DAMAGE)
-m.zone("balconies +3.5", [TEA, GALLERY, CBALC], tags="M")
-m.zone("rooftops +7 (Lit, gantry up)", [ROOF, GANTRY_STUB, GANTRY_MID], states={LIT}, tags="R")
-m.zone("rooftops +7 (Blackout, gantry down)", [ROOF, GANTRY_STUB], states={DARK}, tags="R")
+       states={DARK}, tags="F", spawn=SPAWN_PTS, damage=DAMAGE)
+m.zone("balconies +3.5", [TEA, GALLERY, CBALC], region=[TEA, GALLERY, CBALC] + AIR, tags="M")
+m.zone("rooftops +7 (Lit, gantry up)", [ROOF, GANTRY_STUB, GANTRY_MID], region=[ROOF, GANTRY_STUB, GANTRY_MID] + AIR,
+       states={LIT}, tags="R")
+m.zone("rooftops +7 (Blackout, gantry down)", [ROOF, GANTRY_STUB], region=[ROOF, GANTRY_STUB] + AIR, states={DARK}, tags="R")
 m.zone("canals -3", CANAL_W, tags="C")
 
 # ---------------------------------------------------------------- cross-section at x = 36, north on the left
@@ -163,8 +175,8 @@ SEC = [
     ("slab", 28, 32, 7, "#9cc0e6", ""),
     ("text", 30, 8.3, "gantry +7 (centre span: Lit only)"),
     ("outline", 28.5, 31.5, 4, 6.8, "lantern hangs (Lit)"),
-    ("block", 28.5, 31.5, 0, 3, "#4a4f57", "fallen", "#fff"),
-    ("text", 30, -1.4, "fallen Great Lantern (Blackout): 12 x 3 x 3 m, lies E-W"),
+    ("block", 28.5, 31.5, 0, 3, "#4a4f57", "lowered", "#fff"),
+    ("text", 30, -1.4, "lowered Great Lantern (Blackout): 9 x 3 x 3 m, lies E-W"),
     ("text", 3, -4.6, "water 0.4 m"),
     ("block", 6, 7, 0, 9, "#a59c8e", "", "#222"), ("block", 53, 54, 0, 9, "#a59c8e", "", "#222"),
 ]

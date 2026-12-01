@@ -20,7 +20,8 @@ walkable shapes on one level (plus any open air a line can cross). The zone is
 rasterised at 0.25 m; everything outside the zone and inside its solids blocks
 sight. From every standable point on a 0.5 m grid (at least one capsule radius,
 0.42 m, from any wall) it casts 720 rays and reports the longest clear line that
-ends on standable ground. It also traces every line from outside each spawn's
+ends on standable ground (the check fails within 1 m of the cap, to cover grid
+error). It also traces every line from outside each spawn's
 damage zone to its spawn points. It needs only Python 3 and numpy, and is a
 guide: graybox line traces in the editor are the real test.
 """
@@ -29,6 +30,7 @@ import math, os, sys
 CAP = 55.0          # longest allowed clear line (DESIGN.md weapon classes: long range ends at 55 m)
 CAPSULE = 0.42      # player capsule radius
 CELL = 0.25         # raster size for the check
+MARGIN = 1.0        # the check fails within this much of the cap, to cover grid and ray-spacing error
 
 
 # ----------------------------------------------------------------------------- shapes
@@ -55,7 +57,7 @@ class Map:
         self.name, self.W, self.H, self.sym, self.S = name, W, H, sym, scale
         self.note = note
         self.twin_words = twin_words or [("West", "East")]
-        self.out = out or os.path.dirname(os.path.abspath(sys.argv[0]))
+        self.out = out or os.path.dirname(os.path.abspath(sys.argv[0]))   # map scripts pass out=their own folder
         self.levels = {}          # key: (elevation label, fill, legend text)
         self.level_order = []
         self.states = []          # [(key, title)]
@@ -117,7 +119,8 @@ class Map:
         self._add(dict(t="area", shape=shape, lvl=lvl, text=text, states=states, ghost=ghost, at=at, size=size), twin)
 
     def solid(self, shape, tags, twin=True, states=None, kind="wall", lvl=None):
-        """Full-height sight blocker. `tags`: the sight zones it blocks. `kind`: wall, box, glass (drawn lighter), void."""
+        """Full-height sight blocker. `tags`: the sight zones it blocks. `kind` sets only the drawing: wall, box, glass, cloth, machine, bldg, or none (not drawn).
+        Level keys and tags are single characters."""
         self._add(dict(t="solid", shape=shape, tags=tags, states=states, kind=kind, lvl=lvl or tags[0]), twin)
 
     def low(self, shape, lvl, twin=True, states=None):
@@ -126,9 +129,10 @@ class Map:
     def stair(self, shape, text, twin=True, states=None):
         self._add(dict(t="stair", shape=shape, text=text, states=states), twin)
 
-    def door(self, shape, open_in=None, twin=True, kind="door"):
-        """A door or shutter. `open_in`: the states it is open in (None = always open)."""
-        self._add(dict(t="door", shape=shape, open_in=open_in, kind=kind), twin)
+    def door(self, shape, open_in=None, twin=True, kind="door", tags=""):
+        """A door or shutter. `open_in`: the states it is open in (None = always open). With `tags`,
+        a closed door blocks those sight zones in the check, like a solid."""
+        self._add(dict(t="door", shape=shape, open_in=open_in, kind=kind, tags=tags), twin)
 
     def overlay(self, shape, kind, states=None, twin=True, lvl=None):
         """water, mist, hazard, light (emergency light pool), void (open drop)."""
@@ -294,8 +298,9 @@ class Map:
                  ('<rect x="{x}" y="{y}" width="18" height="14" fill="#2e9e44"/>', "open door"),
                  ('<rect x="{x}" y="{y}" width="18" height="14" fill="#d32f2f"/><path d="M{x} {y} l18 14 M{x} {y14} l18 -14" stroke="#fff" stroke-width="1.5"/>', "closed / sealed"),
                  ('<rect x="{x}" y="{y}" width="18" height="14" fill="url(#spawn)" stroke="#2e7d32"/>', "spawn points"),
-                 ('<circle cx="{x9}" cy="{y7}" r="8" fill="#1565c0"/>', "relay point"),
                  ('<line x1="{x}" y1="{y7}" x2="{x18}" y2="{y7}" stroke="#e8590c" stroke-width="2" stroke-dasharray="7 4"/>', "key sightline")]
+        if any(it["t"] == "relay" for it in self.items):
+            items.append(('<circle cx="{x9}" cy="{y7}" r="8" fill="#1565c0"/>', "relay point"))
         items += self.legend_extra
         for i, (shape, lab) in enumerate(items):
             x0 = 40 + (i % per_row) * 175; y0 = ly + (i // per_row) * 22
@@ -364,7 +369,8 @@ class Map:
 
     def main(self):
         if "--check" in sys.argv:
-            sys.exit(0 if run_check(self) else 1)
+            only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+            sys.exit(0 if run_check(self, only) else 1)
         self.write()
 
 
@@ -382,7 +388,7 @@ def _raster(shapes, nx, ny, np, touch=False):
 
 def _raster_at(shapes, nx, ny, np, ox, oy):
     m = np.zeros((ny, nx), bool)
-    ys = (np.arange(ny) + 0.5 + oy) * CELL; xs = (np.arange(nx) + 0.5 + ox) * CELL
+    ys = (np.arange(ny) - 0.5 + oy) * CELL; xs = (np.arange(nx) - 0.5 + ox) * CELL   # cell i covers [(i-1), i) * CELL: one pad cell each side
     for s in shapes:
         x0, y0, x1, y1 = bbox(s)
         c0, c1 = max(0, int(x0 / CELL) - 1), min(nx, int(x1 / CELL) + 2)
@@ -424,27 +430,29 @@ def _chebyshev(blocked, np, kmax=60):
 class _Grid:
     def __init__(self, m, zone, state, np):
         self.np = np
-        nx, ny = int(math.ceil(m.W / CELL)) + 2, int(math.ceil(m.H / CELL)) + 2
+        nx, ny = int(math.ceil(m.W / CELL)) + 2, int(math.ceil(m.H / CELL)) + 2   # plus one pad cell on each side
         self.nx, self.ny = nx, ny
         solids = [it["shape"] for it in m.items if it["t"] == "solid" and m.live(it, state)
                   and any(c in it["tags"] for c in zone["tags"])] + zone["extra"]
+        solids += [it["shape"] for it in m.items if it["t"] == "door" and it["open_in"] is not None
+                   and state not in it["open_in"] and any(c in it["tags"] for c in zone["tags"])]
         region = _raster(zone["region"], nx, ny, np)
         sol = _raster(solids, nx, ny, np, touch=True)
         blocked = ~region | sol
-        blocked[0, :] = blocked[-1, :] = True; blocked[:, 0] = blocked[:, -1] = True
+        blocked[0, :] = blocked[-1, :] = True; blocked[:, 0] = blocked[:, -1] = True   # pad cells only
         self.dist = _chebyshev(blocked, np) * CELL                 # metres, conservative
         walk = _raster(zone["walk"], nx, ny, np) & ~sol
-        self.stand = walk & (self.dist >= CAPSULE + CELL)
+        self.stand = walk & (self.dist >= CAPSULE + 0.5 * CELL)   # cell centre at least one capsule radius from a blocked cell
         self.dstand = _chebyshev(self.stand, np) * CELL            # distance to the nearest standable cell
         self.spawn = _raster(zone["spawn"], nx, ny, np) & self.stand if zone["spawn"] else None
-        self.damage = _raster(zone["damage"], nx, ny, np) if zone["damage"] else None
+        self.damage = _raster(zone["damage"], nx, ny, np) if zone["damage"] else np.zeros((ny, nx), bool)
 
     def points(self, mask, step):
         np = self.np
         k = max(1, int(round(step / CELL)))
         r, c = np.nonzero(mask)
         keep = (r % k == 0) & (c % k == 0)
-        return np.stack([(c[keep] + 0.5) * CELL, (r[keep] + 0.5) * CELL], 1)
+        return np.stack([(c[keep] - 0.5) * CELL, (r[keep] - 0.5) * CELL], 1)
 
     def trace(self, O, Dv, maxlen):
         """March rays from O along unit directions Dv. Returns the distance to the first blocked cell
@@ -456,8 +464,8 @@ class _Grid:
         for _ in range(4000):
             if len(idx) == 0: break
             p = O[idx] + Dv[idx] * t[idx, None]
-            c = np.clip((p[:, 0] / CELL).astype(int), 0, self.nx - 1)
-            r = np.clip((p[:, 1] / CELL).astype(int), 0, self.ny - 1)
+            c = np.clip(np.floor(p[:, 0] / CELL).astype(int) + 1, 0, self.nx - 1)
+            r = np.clip(np.floor(p[:, 1] / CELL).astype(int) + 1, 0, self.ny - 1)
             dd = self.dist[r, c]
             hit = dd <= 0
             t[idx] += np.where(hit, 0, np.maximum(dd - 1.5 * CELL, 0.5 * CELL))
@@ -473,8 +481,8 @@ class _Grid:
         for _ in range(4000):
             if len(idx) == 0: break
             p = O[idx] + Dv[idx] * t[idx, None]
-            c = np.clip((p[:, 0] / CELL).astype(int), 0, self.nx - 1)
-            r = np.clip((p[:, 1] / CELL).astype(int), 0, self.ny - 1)
+            c = np.clip(np.floor(p[:, 0] / CELL).astype(int) + 1, 0, self.nx - 1)
+            r = np.clip(np.floor(p[:, 1] / CELL).astype(int) + 1, 0, self.ny - 1)
             dd = self.dstand[r, c]
             ok = dd <= 0
             t[idx] -= np.where(ok, 0, np.maximum(dd - 1.5 * CELL, 0.5 * CELL))
@@ -485,8 +493,8 @@ class _Grid:
 
     def standable_at(self, p):
         np = self.np
-        c = np.clip((p[:, 0] / CELL).astype(int), 0, self.nx - 1)
-        r = np.clip((p[:, 1] / CELL).astype(int), 0, self.ny - 1)
+        c = np.clip(np.floor(p[:, 0] / CELL).astype(int) + 1, 0, self.nx - 1)
+        r = np.clip(np.floor(p[:, 1] / CELL).astype(int) + 1, 0, self.ny - 1)
         return self.stand[r, c]
 
 
@@ -512,7 +520,7 @@ def longest_line(g, step, rays=720):
     return best
 
 
-def spawn_exposure(g, step=1.0):
+def spawn_exposure(g, step=0.5):
     np = g.np
     if g.spawn is None: return []
     inner = g.points(g.spawn, step)
@@ -539,8 +547,8 @@ def run_check(m, only=None):
             if only and only not in z["name"]: continue
             g = _Grid(m, z, key, np)
             d, a, b = longest_line(g, z["step"])
-            flag = "OK  " if d <= CAP else "OVER"
-            good &= d <= CAP
+            flag = "OK  " if d <= CAP - MARGIN else ("NEAR" if d <= CAP else "OVER")
+            good &= d <= CAP - MARGIN
             print(f"{flag} {z['name']}: longest clear line {d:.1f} m  {a} -> {b}", flush=True)
             if z["spawn"]:
                 exp = spawn_exposure(g)

@@ -246,8 +246,8 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 ### 4. Lanternfall
 - **Size / modes:** Small · Skirmish, FFA, Duel
 - **Place:** A stacked night-market district in a monsoon city: neon signs, food stalls, laundry lines, flooded alleys, stairwells.
-- **Layout:** Tight close-quarters grid on three levels, many short routes, few long sightlines.
-- **Shift — Blackout:** a tower draws the district's power. Neon dies, emergency lights flicker, weapon lights matter, and lit areas become dangerous to hold. Minimum brightness is clamped.
+- **Layout:** Tight, point-symmetric district on four levels (canals, streets, balconies, rooftops) around a lantern-hung square; many short routes, few long sightlines. Detailed layout: `docs/maps/LANTERNFALL.md`.
+- **Shift — Blackout:** a tower draws the district's power. Neon dies and fixed emergency light pools come on; the Great Lantern is lowered into the square, splitting it, and its gantry closes; maglocked fire doors open a covered route. Weapon lights matter and lit areas become dangerous to hold. Darkness is a server rule, not just a look: exposure is fixed, and unlit enemies beyond 25 m are not replicated (§3.3).
 - **Notes:** Cheap to render; a good early mobile/tvOS map.
 
 ### 5. Saltreach
