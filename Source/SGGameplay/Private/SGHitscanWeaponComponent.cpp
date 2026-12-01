@@ -159,8 +159,8 @@ void USGHitscanWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		return;
 	}
 
-	// At most one shot per frame, and no catch-up burst after a hitch: the server's fire-rate check
-	// allows only a quarter shot of slack, so bunched shots would be rejected.
+	// At most one shot per frame, and no catch-up burst after a hitch: the server's fire-rate bucket
+	// holds one and a half shots, so bunched shots would be rejected.
 	if (Now >= NextShotTime)
 	{
 		if (LocalAmmo <= 0)
@@ -169,7 +169,7 @@ void USGHitscanWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 			return;
 		}
 		FireLocalShot();
-		NextShotTime = FMath::Max(NextShotTime + Interval, Now + Interval * 0.75);
+		NextShotTime = FMath::Max(NextShotTime + Interval, Now + Interval - 1.0 / 60.0);
 	}
 }
 

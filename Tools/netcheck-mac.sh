@@ -5,6 +5,8 @@
 # Usage: Tools/netcheck-mac.sh [seconds=60] [lag_ms_each_way=50] [lagcomp=1] [mode=editor|cooked]
 #   env PKT_LOSS=<percent> and PKT_JITTER=<ms> add loss and lag variance on both sides;
 #   env SHOT_INTERVAL=<s> sets client screenshot spacing (default 10).
+#   env CLIENT_MAX_FPS=<n> caps client frame rate (default 120, both modes);
+#   env SERVER_PREFIX="<cmd> <args>" runs the server under a wrapper command.
 #   editor: runs uncooked through UnrealEditor (-server / -game)
 #   cooked: runs the staged StormglassServer / StormglassClient from Saved/StagedBuilds
 set -euo pipefail
@@ -42,7 +44,7 @@ else
 fi
 
 PIDS=()
-cleanup() { kill "${PIDS[@]}" 2>/dev/null || true; }
+cleanup() { if [[ ${#PIDS[@]} -gt 0 ]]; then kill "${PIDS[@]}" 2>/dev/null || true; fi; }
 trap cleanup EXIT INT TERM
 
 if pgrep -f -- "-port=7777" >/dev/null; then
@@ -56,19 +58,19 @@ launch() {  # launch <log name> <command...>
   if [[ "$MODE" == "editor" ]]; then
     "$@" -abslog="$RUN/$name.log" >/dev/null 2>&1 &
   else
-    "$@" -stdout >"$RUN/$name.log" 2>&1 &
+    "$@" -stdout -FullStdOutLogOutput >"$RUN/$name.log" 2>&1 &
   fi
 }
 
-launch server "${SERVER[@]}" "${COMMON[@]}" -ExecCmds="${SERVER_CMDS}"
+launch server ${SERVER_PREFIX:-} "${SERVER[@]}" "${COMMON[@]}" -ExecCmds="${SERVER_CMDS}"
 SERVER_PID=$!; PIDS+=("$SERVER_PID")
 sleep 12
 launch clientA "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=0 -WinY=40 \
-  -ExecCmds="sg.Bot.Strafe 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Strafe 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
 A_PID=$!; PIDS+=("$A_PID")
 sleep 6
 launch clientB "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=1300 -WinY=40 \
-  -ExecCmds="sg.Bot.Fire 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Fire 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
 B_PID=$!; PIDS+=("$B_PID")
 
 sleep "$SECONDS_TO_RUN"

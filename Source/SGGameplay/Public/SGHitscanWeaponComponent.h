@@ -19,9 +19,9 @@ struct FSGHitscanWeaponStats
 	UPROPERTY() float ReloadSeconds = 2.0f;
 	UPROPERTY() float RangeCm = 10000.f;
 	/** Shots the server accepts back to back after a network stall (token bucket size). */
-	UPROPERTY() float BurstAllowance = 1.25f;
+	UPROPERTY() float BurstAllowance = 1.5f;
 	/** How far the claimed muzzle origin may be from the server's eye position. */
-	UPROPERTY() float MaxOriginErrorCm = 75.f;
+	UPROPERTY() float MaxOriginErrorCm = 50.f;
 };
 
 /** One shot as the client sends it. The server checks every field. */
