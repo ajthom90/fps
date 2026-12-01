@@ -2,6 +2,7 @@
 
 #include "EngineLogs.h"
 #include "GameFramework/Character.h"
+#include "SGBlockoutSubsystem.h"
 #include "SGTuning.h"
 
 USGCharacterMovementComponent::USGCharacterMovementComponent()
@@ -44,11 +45,30 @@ bool USGCharacterMovementComponent::IsSprinting() const
 
 float USGCharacterMovementComponent::GetMaxSpeed() const
 {
+	// Wading (docs/maps/TIDEWALL.md 6.3): no sprint in water over 0.5 m; 4 m/s to 0.9 m, 3 m/s deeper.
+	// The depth comes from the Shift clock, so client prediction and the server agree.
+	const float WaterDepth = GetWaterDepth();
+	if (MovementMode == MOVE_Walking && WaterDepth > 50.f)
+	{
+		return FMath::Min(Super::GetMaxSpeed(), WaterDepth > 90.f ? 300.f : 400.f);
+	}
 	if (MovementMode == MOVE_Walking && !IsCrouching() && IsSprinting())
 	{
 		return Tuning.SprintSpeed;
 	}
 	return Super::GetMaxSpeed();
+}
+
+float USGCharacterMovementComponent::GetWaterDepth() const
+{
+	const UWorld* World = GetWorld();
+	const USGBlockoutSubsystem* Blockout = World ? World->GetSubsystem<USGBlockoutSubsystem>() : nullptr;
+	if (!Blockout || !UpdatedComponent || !CharacterOwner)
+	{
+		return 0.f;
+	}
+	const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector(0, 0, CharacterOwner->GetSimpleCollisionHalfHeight());
+	return Blockout->GetWaterDepthAt(Feet);
 }
 
 void USGCharacterMovementComponent::UpdateFromCompressedFlags(uint8 Flags)

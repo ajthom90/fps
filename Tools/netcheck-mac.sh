@@ -8,7 +8,9 @@
 #   env CLIENT_MAX_FPS=<n> caps client frame rate (default 120, both modes);
 #   env SERVER_PREFIX="<cmd> <args>" runs the server under a wrapper command;
 #   env SERVER_ARGS="<args>" adds server command-line arguments (e.g. -NoLatencyCriticalTimers);
-#   env SERVER_CMDS_EXTRA="<cmd>,<cmd>" adds server console commands (e.g. sg.Server.TickPacer 0).
+#   env SERVER_CMDS_EXTRA="<cmd>,<cmd>" adds server console commands (e.g. sg.Server.TickPacer 0);
+#   env MAP=<long package name> picks the server map (default /Engine/Maps/Entry, the test range;
+#   /Game/Maps/Tidewall is the Tidewall graybox).
 #   editor: runs uncooked through UnrealEditor (-server / -game)
 #   cooked: runs the staged StormglassServer / StormglassClient from Saved/StagedBuilds
 set -euo pipefail
@@ -37,11 +39,11 @@ SERVER_CMDS="${SERVER_CMDS}${LAG_CMD}"
 
 if [[ "$MODE" == "editor" ]]; then
   BIN="$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
-  SERVER=("$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PROJECT" /Engine/Maps/Entry -server -port=7777)
+  SERVER=("$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PROJECT" "${MAP:-/Engine/Maps/Entry}" -server -port=7777)
   CLIENT=("$BIN" "$PROJECT" 127.0.0.1:7777 -game)
 else
   STAGE="$ROOT/Saved/StagedBuilds"
-  SERVER=("$STAGE/MacServer/StormglassServer.app/Contents/MacOS/StormglassServer" /Engine/Maps/Entry -port=7777)
+  SERVER=("$STAGE/MacServer/StormglassServer.app/Contents/MacOS/StormglassServer" "${MAP:-/Engine/Maps/Entry}" -port=7777)
   CLIENT=("$STAGE/MacClient/StormglassClient.app/Contents/MacOS/StormglassClient" 127.0.0.1:7777)
 fi
 

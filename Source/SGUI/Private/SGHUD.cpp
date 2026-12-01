@@ -10,6 +10,7 @@
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
+#include "SGShiftDirector.h"
 #include "SGTypes.h"
 
 void ASGHUD::DrawHUD()
@@ -27,6 +28,17 @@ void ASGHUD::DrawHUD()
 	const float Scale = H / 1080.f;
 	const FVector2D Center(W * 0.5f, H * 0.5f);
 	UFont* Font = GEngine->GetMediumFont();
+
+	// Shift warning banner (docs/maps/TIDEWALL.md 6.1), from the replicated Shift clock.
+	if (const ASGShiftDirector* Shift = ASGShiftDirector::Find(GetWorld()))
+	{
+		const TOptional<double> Since = Shift->GetSecondsSinceShift();
+		if (Since.IsSet() && Since.GetValue() < 0.0)
+		{
+			const FString Banner = FString::Printf(TEXT("TURBINE SURGE IN %d"), FMath::CeilToInt(-Since.GetValue()));
+			DrawText(Banner, FLinearColor(1.f, 0.65f, 0.15f), Center.X - 170.f * Scale, 120.f * Scale, Font, 1.8f * Scale);
+		}
+	}
 
 	// Crosshair.
 	const float Gap = 6.f * Scale, Len = 10.f * Scale;
