@@ -52,11 +52,14 @@ their engine under the **same fixed GUID** above. Until a setup script exists, a
 **Windows:** add a REG_SZ value named `{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}` with the engine root path
 under `HKEY_CURRENT_USER\Software\Epic Games\Unreal Engine\Builds`, and remove older values for the same
 directory. `Setup.bat` registers the engine under a random GUID with a forward-slash path (`C:/UE`);
-delete that value.
+delete that value. Run this after `Setup.bat` (it creates the `Builds` key):
 
 ```powershell
 $k = 'HKCU:\Software\Epic Games\Unreal Engine\Builds'
-New-ItemProperty $k -Name '{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}' -Value 'C:\UE' -PropertyType String -Force
+$id = '{D8CFFDC1-6B07-4838-868C-108BB7AF6A8D}'
+New-ItemProperty $k -Name $id -Value 'C:\UE' -PropertyType String -Force
+(Get-Item $k).Property | Where-Object { $_ -ne $id -and ((Get-ItemPropertyValue $k $_) -replace '/', '\') -eq 'C:\UE' } |
+  ForEach-Object { Remove-ItemProperty $k -Name $_ }
 ```
 
 **Linux: the fixed ID does not resolve.** The Linux editor rewrites `Install.ini` keys without braces,
@@ -139,8 +142,8 @@ Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongP
 ```
 
 Install Visual Studio 2022 with the components from the engine's
-`Engine/Config/Windows/Windows_SDK.json` (`VisualStudioSuggestedComponents` plus the
-`VisualStudio2022SuggestedComponents` LTSC toolset):
+`Engine/Config/Windows/Windows_SDK.json` (`VisualStudioSuggestedComponents`, minus `CoreEditor`,
+which the workloads pull in, plus the `VisualStudio2022SuggestedComponents` LTSC toolset):
 
 ```powershell
 $c = 'Microsoft.VisualStudio.Workload.NativeGame','Microsoft.VisualStudio.Workload.NativeDesktop',
@@ -156,15 +159,19 @@ folder name: 17.14 keeps the folder at `14.44.35207` while cl.exe is 19.44.35230
 
 ### Memory: raise the pagefile first
 
-UBA runs one compile per physical core (16 here), and each engine compile commits about 2.8 GB.
+UBT runs one compile per physical core (16 here), capped at start by free RAM, and each engine
+compile commits about 2.8 GB.
 UBA kills and retries jobs once committed memory nears the commit limit (RAM + pagefile). The
 ProBook's default 2 GB pagefile gave a 33.5 GB limit, and the build crawled at about 7 actions a
-minute with constant `Low on memory` kills. Set a fixed 32 GB pagefile (admin PowerShell, then
-**reboot**; the new size didn't apply until then):
+minute with constant `Low on memory` kills. Set a fixed 32 GB pagefile on C: (needs 32 GB free; admin
+PowerShell, then **reboot**; the new size didn't apply until then):
 
 ```powershell
 $cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false}
-Get-CimInstance Win32_PageFileSetting | Set-CimInstance -Property @{InitialSize=32768; MaximumSize=32768}
+$pf = Get-CimInstance Win32_PageFileSetting
+if ($pf) { $pf | Set-CimInstance -Property @{InitialSize=[uint32]32768; MaximumSize=[uint32]32768} }
+else { New-CimInstance Win32_PageFileSetting -Property @{Name='C:\pagefile.sys'; InitialSize=[uint32]32768; MaximumSize=[uint32]32768} }
+Get-CimInstance Win32_PageFileSetting   # should show 32768 / 32768
 ```
 
 With a 63.5 GB commit limit, 14 parallel actions ran with no kills. Set the cap in
@@ -194,14 +201,16 @@ $P = '-Project=C:\projects\fps\Stormglass.uproject'
 & $B StormglassClient Win64 Development $P -WaitMutex
 ```
 
-Call `Setup.bat` and `GenerateProjectFiles.bat` by full path. Under `cmd /c` from PowerShell on this
-machine, a bare `Setup.bat` was "not recognized" even with `C:\UE` as the current directory.
+From PowerShell, call the batch files by full path (or `.\Setup.bat`); a bare `Setup.bat` is not
+found. `Setup.bat` raises a UAC prompt for the prerequisites installer. After `Setup.bat`, register
+the engine ID (see [Engine ID](#engine-id)).
 
-UBT builds are incremental: a stopped build resumes where it left off. All three Stormglass targets built with no warnings in our modules.
+UBT builds are incremental: a stopped build resumes where it left off. All three Stormglass targets
+built with no warnings in our modules.
 
-MSVC is stricter than clang about shadowing: a local named `Character` inside an
-`APlayerController` method is error C4458 (it hides `APlayerController::Character`). The Mac and
-Linux builds don't catch this, so Windows is the check for it.
+MSVC is stricter than clang about shadowing: a local named `Character` in any `AController`
+subclass is error C4458 (it hides the inherited `AController::Character`). The Mac and Linux builds
+don't catch this, so Windows is the check for it.
 
 Measured on the ProBook, 2026-12-01:
 
@@ -209,7 +218,7 @@ Measured on the ProBook, 2026-12-01:
 |---|---|
 | `Setup.bat` (31 GB download) | 43 min |
 | `GenerateProjectFiles.bat` | 1.5 min |
-| UnrealEditor | about 4 h 20 min over four runs; 1 h 45 min of that was memory-starved before the pagefile fix. At 14 actions with the 32 GB pagefile it averaged about 45 actions a minute. |
+| UnrealEditor | ~4 h 20 min over four runs, 1 h 45 min of it memory-starved; ~45 actions/min after the pagefile fix |
 | ShaderCompileWorker | 5 min |
 | StormglassEditor | 37 s |
 | StormglassServer Win64 | 39 min |
@@ -217,7 +226,8 @@ Measured on the ProBook, 2026-12-01:
 
 Disk use: the engine folder is 233 GB after the editor build (`Binaries/Win64` 27.6 GB,
 `Intermediate/Build/Win64` 26 GB). Outputs land in `C:\projects\fps\Binaries\Win64`
-(`StormglassServer.exe`, `StormglassClient.exe`, editor DLLs). The repo's ignored build products (`Binaries/` and `Intermediate/`) take about 45 GB.
+(`StormglassServer.exe`, `StormglassClient.exe`, editor DLLs). The repo's ignored build products
+(`Binaries/` and `Intermediate/`) take about 45 GB.
 
 ## Linux build host (dedicated server)
 
