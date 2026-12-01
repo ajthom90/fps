@@ -1,8 +1,8 @@
 # Tidewall graybox
 
-A playable blockout of Tidewall ([TIDEWALL.md](../TIDEWALL.md) v0.3), with the Turbine Surge, built to answer one question first: **can defenders rotate between the Groundstrike sites too fast?**
+A playable blockout of Tidewall ([TIDEWALL.md](../TIDEWALL.md) v0.4), with the Turbine Surge, built to answer one question first: **can defenders rotate between the Groundstrike sites too fast?**
 
-Short answer from measured routes (not yet a playtest): the defenders' advantage is a little larger than the layout doc assumed, about 9.4 s against its 8 s. See [Rotation result](#rotation-result).
+Short answer from measured routes (not yet a playtest): without help the defenders' advantage was about 9.4 s against the doc's 8 s. The Annex dock doors bring it back to 8.3 s. See [Rotation result](#rotation-result).
 
 ## How it is built
 
@@ -71,7 +71,8 @@ Navmesh path length in the built level, timed two ways. The **doc model** uses s
 | Attacker spawn → Winch | 21.0 s | 19.7 s | 19.2 s | 18.0 s |
 | Attacker spawn → Sluice | 18.2 s (20) | 17.0 s | 18.2 s (22) | 17.0 s |
 | **Rotation Winch ↔ Sluice, defenders (East Annex)**, 62.6 m | **10.1 s (9)** | 8.9 s | 10.1 s (9) | 8.9 s |
-| **Rotation Winch ↔ Sluice, attackers (centre)**, 124.6 m | **19.5 s (17)** | 18.0 s | 19.5 s (17) | 18.0 s |
+| Rotation Winch ↔ Sluice, attackers (centre), 124.6 m | 19.5 s (17) | 18.0 s | 19.5 s (17) | 18.0 s |
+| **Rotation Winch ↔ Sluice, attackers (Winch Stair, dock, Annex dock door)**, 116.3 m | **18.4 s** | 16.6 s | 18.4 s | 16.6 s |
 
 Notes on the misses:
 
@@ -81,14 +82,24 @@ Notes on the misses:
 
 ## Rotation result
 
-**The gap between the two sides' rotations is about 9.4 s in the doc's model (9.1 s at game speed), against the doc's 8 s.** Both rotations come out longer than the doc estimated: defenders by 1.1 s, attackers by 2.5 s. The gap is the same in Calm and Surge, since neither path uses anything the Shift moves. The attackers' centre path goes Winch, Crane Deck, North Stairs, hall, South Door, Rim, then the Rim Passage to the Sluice.
+**With the Annex dock doors, the gap between the two sides' rotations is 8.3 s in the doc's model (7.7 s at game speed), on the doc's 8 s.** Without them it was 9.4 s (9.1 s).
 
-So the doc's §9 question 5 (do defenders win too often?) leans further towards yes, but this is route arithmetic, not a playtest. Two things could move it:
+- **Defenders** rotate through their Annex and Mezz: Apron, Mezz Stair, Mezz, Annex stair, Annex ground floor, Sluice stair. 62.6 m, 10.1 s.
+- **Attackers** used to have only the centre: Winch, Crane Deck, North Stairs, hall, South Door, Rim, Rim Passage. 124.6 m, 19.5 s.
+- **Attackers now** go through the Winch House, down the East Winch Stair, west along the dock, up the steps and in through the East Annex dock door, then across the Annex ground floor and down the Sluice stair. 116.3 m, 18.4 s. They never touch the Mezz or the Mezz Stair, the defenders' own rotation.
+
+None of these paths uses anything the Shift moves, so Calm and Surge are the same.
+
+**Where the door is.** The door (4 m, x 115.5–119.5 in the East Annex's north wall, mirrored in the West) sits at the Annex's spawn end, with 3.5 m of steps down to the dock. A door at the Winch Stair end of the same wall (x 101–105) was measured first: 94.3 m, 15.1 s, a gap of only 5.0 s, which overshoots the doc's 8 s by 3 s. Placing it at the far end makes attackers run the length of the dock, which is what lands the gap on 8 s. If playtests show defenders still winning too often, sliding the door east along the wall is a small change in `blockout.py` (the steps, the two wall gaps and the route point) that tunes the gap anywhere between about 5 and 8 s.
+
+**Winch Stair fix.** Measuring the door route showed that the Winch Stair did not work for the player-sized navmesh at all: in an 8 m tower each landing was 1.35 m clear between the walls, too tight to turn on, and the door from the Winch House was 1.5 m with only 1.25 m clear of the house's north wall. The tower is now 8.5 m deep (y 0.5 to 9, landings 1.65 m clear) with a 2 m door, so the doc's Winch approach 2 (Dock → East Winch Stair) also works now. No other route changed.
+
+The door does not change any other route: attackers still reach the Sluice fastest by the Rim Passage (115.9 m), and defender and spawn times are unchanged. The sightline check (`make_diagrams.py --check`) still passes, with no line from outside a spawn hall reaching its spawn points. Screenshot views `east_annex_dock_door_from_dock` and `east_annex_dock_door_inside` show the door.
+
+So the doc's §9 question 5 (do defenders win too often?) is back to where the doc started, but this is route arithmetic, not a playtest. Two things could still move it:
 
 - The navmesh does not use drops or jumps. Jump height is about 1.15 m, enough to clear the 1.0 m parapets, so a defender dropping from the East Mezz may cut more off their rotation.
 - These are ideal single-runner times. They say how fast players can move between sites, not what teams will do.
-
-The doc's first fixes to try are still the right ones, and the graybox can now measure them before anyone plays: a dock-level door from the East Winch Stair into the East Annex for attackers, then a shorter attacker hall crossing or a direct dock-to-Sluice route. Add the door or route in `blockout.py`, regenerate and run `sg.Blockout.Routes`.
 
 ## What the graybox leaves out
 
