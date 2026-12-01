@@ -154,6 +154,7 @@ floor(42, 0.5, 6, 1.9, 1.0, "U")
 floor(42, 7.1, 6, 1.9, 4.0, "U")
 floor(42, 0.5, 6, 1.9, U, "U")
 floor(42, 2.4, 3, 3.1, U, "U")                                        # top landing to the Winch House door
+wall_y(5.5, 42, 44.75, U, U + PARAPET)                                # its open edge over flight 2
 floor(61, 17, 2, 7, G, "G")                                           # North Stairs +3.5 landing
 floor(28, 52, 14, 10, S, "S", name="SluiceRoom")
 floor(14, 62, 18, 10, T, "T")                                         # tunnel segment 1
@@ -180,6 +181,9 @@ floor(12, 17.5, 3, 1.5, 3.5, "U")                                     #   landin
 ramp(12, 12, 3, 5.5, 3.5, U, "-y")                                    #   flight 2, onto the catwalk
 ramp(16, 20, 3, 6, DOCK, F, "+y")                                     # dock steps
 ramp(20.5, 16.5, 4, 3.5, DOCK, F, "+y")                               # Annex dock door steps (doc 9, Q5)
+# Fill under those steps (tops just below the ramp surface) so nobody can crawl beneath them.
+for (fy, fh, ftop) in [(17.5, 1.0, -1.5), (18.5, 1.0, -0.9), (19.5, 0.5, -0.35)]:
+    block(20.5, fy, 4, fh, DOCK, ftop, COLOR["stair"])
 ramp(28, 12, 3, 10, G, U, "-y")                                       # Mezz Stair
 ramp(23, 34, 3, 6, F, G, "-y")                                        # Annex stair up to the Mezz
 ramp(32, 48, 4, 4, S, F, "-y")                                        # Annex stair down to the Sluice Room
@@ -289,7 +293,7 @@ wall_x(16, 0, 20, DOCK, 6.7)
 # Centre walls.
 wall_y(0, 16, 124, DOCK, DOCK + 1.2, mirror=False)                    # sea-wall parapet
 wall_y(20, 16, 124, DOCK, 0.5, mirror=False, gaps=[(16, 19, DOCK, 0.5), (121, 124, DOCK, 0.5),
-                                                     (20.5, 24.5, DOCK, 0.5), (115.5, 119.5, DOCK, 0.5)])   # Annex dock doors
+                                                     (20.5, 24.5, -0.5, 0.5), (115.5, 119.5, -0.5, 0.5)])   # Annex dock doors
 wall_y(20, 68, 72, F, G, mirror=False)                                # foyer walled off from the dock
 wall_y(20, 68.5, 71.5, U, U + PARAPET, mirror=False)                  # top landing parapet
 wall_y(23.75, 40, 100, F, 12, mirror=False,  # outside the hall line so the gallery keeps its full 3.4 m

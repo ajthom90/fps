@@ -125,6 +125,8 @@ The check is 2D: it ignores lines between levels (for example from the Rim down 
 | S7 | Gallery and Booth → hall floor | 5–36 m, 3.5 m above | Surge | Height advantage over the floor. The two gallery stairs let Plaza players push straight up into the Booth. |
 | S8 | Ledge → Bridge → Valve Tower gate | 36–40 m | Surge | Fast but exposed, and exposed again to the Rim from above. |
 
+**Annex dock door.** The 2D check tests each level on its own, so it misses lines from the dock up through the Annex dock door. Checked separately (dock, door and Annex as one zone): the longest is about 51 m, from the sea wall to the Annex's south wall. It is under the cap but runs into a team's Annex, so watch it in playtests.
+
 **Spawns are blind:** no line from any enemy-reachable spot sees into a spawn hall (§4.1).
 
 **Peek side.** On a mirrored map one team gets right-hand corners where the other gets left-hand ones, and a right-handed weapon model favours one side slightly. The key corners (Main Doors, Mezz exits, the tunnel jog, the gallery chicanes) are therefore built as **double-sided** doorways or jogs that can be taken from either side.
@@ -137,6 +139,7 @@ The check is 2D: it ignores lines between levels (for example from the Rim down 
 
 - **Home spawn** (Gatehouse / Intake): 12 spawn points inside a **roofed loading hall**, behind a baffle wall and return screen (x < 6). The **damage zone** (below) covers the hall and its exit stairs and passages. The sightline check confirms that no line from outside the damage zone reaches the spawn points. The home spawn is always valid.
 - **Enemies in the damage zone** (spawn hall, Annex passage, dock-steps landing, Gatehouse Stair, Culvert Stair) get a 3 s warning, then take rising damage. This stops spawn camping without one-way doors, which would trap the home team.
+- **Annex dock door** (v0.4): deliberately outside the damage zone, though its steps start 1.5 m from the dock steps. It is an enemy way into the Annex in both states (the only ground-level one in Surge), so the Annex and Dock forward clusters rely on the scoring rules below to switch off when enemies come through it.
 - **Forward clusters**, used only when they score as safe: **Annex** (6 points on the Annex ground floor) and **Dock** (4 points at x 18–28, under the opaque catwalk).
 - **Scoring** (per point): no enemy within 18 m; no enemy line of sight; no teammate killed within 10 m in the last 5 s; bonus for being near living teammates. Ties go to Home.
 - **No spawn flip in Skirmish.** Spawns never move into the enemy half (x > 70 for West). If both forward clusters fail, everyone uses Home.
@@ -186,7 +189,7 @@ The sites are named, not lettered, so they don't clash with Relay's A/B/C.
 | **Sluice** | East Sluice Room (98–112, 52–62) | −1.5 | 1. Tunnel stair from the Spillway. 2. Rim Passage from the Rim or South Door. 3. Surge: Bridge → East Ledge → a 6 m wade across the channel → Sluice Landing. 4. Dock → East Annex dock door → Annex stair. | Annex stair |
 
 - **Grounding zone:** a 6 × 6 m pad at each site with three pieces of cover (one full, two low). The Winch pad sits on the Apron, which has room for it. Grounding and defuse times are set in mode tuning, not here.
-- **Rotations:** defenders rotate between sites through their Annex and Mezz in about **10 s**. Attackers can rotate without touching the Mezz in about **18 s**: down the East Winch Stair, along the dock, in through the East Annex dock door and down the Annex stair. The centre route (Crane Deck, North Stairs, hall, Rim) takes about 19.5 s. This 8 s gap is the main balance lever. Moving the dock door to the Winch Stair end of the Annex wall would cut it to about 5 s; shortening the attackers' hall crossing is the other lever (§9). Times are measured in the graybox ([tidewall/GRAYBOX.md](tidewall/GRAYBOX.md)).
+- **Rotations:** defenders rotate between sites through their Annex and Mezz in about **10 s**. Attackers can rotate without touching the Mezz in about **18 s**: down the East Winch Stair, along the dock, in through the East Annex dock door and down the Annex stair. Its last 30 m, across the Annex ground floor and down the single Annex stair, is the defenders' rotation too, so it is a race to the same choke that defenders reach first and from above. The centre route (Crane Deck, North Stairs, hall, Rim) takes about 19.5 s. This 8 s gap is the main balance lever. Moving the dock door along the Annex wall towards the Winch Stair (East x 101–105, West x 35–39) would cut it to about 5 s; shortening the attackers' hall crossing is the other lever (§9). Times are measured in the graybox ([tidewall/GRAYBOX.md](tidewall/GRAYBOX.md)).
 - **Calm** favours the hall: the Main Doors give attackers a fast mid route that splits to both sites, and the Spillway is the fast Sluice flank.
 - **Surge** shifts pressure to the gallery: its east end comes out in the defenders' Mezz, between the two sites. The Sluice gets slower from the tunnel (wading) but gains the Bridge.
 - **Balance target:** attack round win rate within 45–55% for each site in each state, from telemetry (§9).
@@ -333,7 +336,7 @@ Questions for the first playtests:
 2. Does anyone use the dock? If it's dead space, shrink it to the area around the Winch Stairs and the buffer passage.
 3. In Surge, is the hall floor worth entering? If not, move the gallery stairs closer to the Plaza.
 4. Are players trapped in the flooded tunnel? If deaths there are much higher than elsewhere, shorten the wading segments.
-5. In Groundstrike, do defenders win too often? The 8 s rotation gap and the single 3 m catwalk gap toward the Winch site both favour them. The Annex dock door (v0.4) is the first fix and was placed to bring the measured gap from 9.4 s back to 8 s. If defenders still win too often, move the door east along the Annex wall towards the Winch Stair (about 5 s at x 35–39), then shorten the attackers' hall crossing.
+5. In Groundstrike, do defenders win too often? The 8 s rotation gap and the single 3 m catwalk gap toward the Winch site both favour them. The Annex dock door (v0.4) is the first fix and was placed to bring the measured gap from 9.4 s back to 8 s. If defenders still win too often, move the door along the Annex wall towards the Winch Stair (about 5 s at East x 101–105, West x 35–39), then shorten the attackers' hall crossing.
 6. In Groundstrike, is the gallery's exit into the defenders' Mezz too strong in Surge? Fallback: give defenders a shutter they can close once per round.
 7. Are the 10 s for new relays fair to the team that was farther away?
 
