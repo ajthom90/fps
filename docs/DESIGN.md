@@ -277,6 +277,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Size / modes:** Medium · Core Rush, Relay, Skirmish
 - **Place:** The base of an intact Stormglass tower: turbines, lightning rods, control rooms, wrapped by an elevated maintenance ring.
 - **Layout:** Circular map around a central core chamber; the ring above gives height but is exposed.
+- **Layout detail:** `docs/maps/MERIDIANSPIRE.md`.
 - **Shift — Discharge:** the tower vents. Metal walkways become hazardous for a few seconds in a visible pattern, and the core chamber doors open, revealing a shortcut.
 
 **Duel arenas** reuse kit pieces from Lanternfall, Undertow and Meridian Spire.
