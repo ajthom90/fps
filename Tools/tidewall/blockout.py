@@ -416,7 +416,7 @@ points.update({
     "WestMouth": (51.5, 74, L), "EastMouth": (88.5, 74, L),
     "EastWinch": (101, 15, U), "EastSluice": (105, 57, S),
     "NorthFoyer": (70, 22, F),
-    "EastWinchStairTop": (96.5, 1.8, U), "EastAnnexDockDoor": (103, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
+    "EastWinchStairFoot": (93.5, 10.5, DOCK), "EastAnnexDockDoor": (103, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
 })
 routes = [
     # (name, waypoints, doc time Calm, doc time Surge, note)
@@ -434,8 +434,8 @@ routes = [
     ("Rotation Sluice -> Winch, through the centre", ["EastSluice", "Rim", "HallSouthDoor", "NorthFoyer", "CraneDeck", "EastWinch"], 17, 17, "doc 5.3"),
     # Attackers' rotation through the Annex dock door: Winch House, Winch Stair, dock, door, Annex ground floor,
     # Annex stair. It avoids the defenders' Mezz and Mezz Stair (doc 9, Q5).
-    ("Rotation Winch -> Sluice, Winch Stair and Annex dock door", ["EastWinch", "EastWinchStairTop", "EastAnnexDockDoor", "EastSluice"], None, None, "doc 9 Q5"),
-    ("Rotation Sluice -> Winch, Annex dock door and Winch Stair", ["EastSluice", "EastAnnexDockDoor", "EastWinchStairTop", "EastWinch"], None, None, "doc 9 Q5"),
+    ("Rotation Winch -> Sluice, Winch Stair and Annex dock door", ["EastWinch", "EastWinchStairFoot", "EastAnnexDockDoor", "EastSluice"], None, None, "doc 9 Q5"),
+    ("Rotation Sluice -> Winch, Annex dock door and Winch Stair", ["EastSluice", "EastAnnexDockDoor", "EastWinchStairFoot", "EastWinch"], None, None, "doc 9 Q5"),
 ]
 
 lights = [  # interior fill lights (clients only): x, y, z, radius m

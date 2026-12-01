@@ -6656,10 +6656,10 @@
    22,
    0.0
   ],
-  "EastWinchStairTop": [
-   96.5,
-   1.8,
-   7.0
+  "EastWinchStairFoot": [
+   93.5,
+   10.5,
+   -2.0
   ],
   "EastAnnexDockDoor": [
    103,
@@ -6820,7 +6820,7 @@
    "name": "Rotation Winch -> Sluice, Winch Stair and Annex dock door",
    "via": [
     "EastWinch",
-    "EastWinchStairTop",
+    "EastWinchStairFoot",
     "EastAnnexDockDoor",
     "EastSluice"
    ],
@@ -6833,7 +6833,7 @@
    "via": [
     "EastSluice",
     "EastAnnexDockDoor",
-    "EastWinchStairTop",
+    "EastWinchStairFoot",
     "EastWinch"
    ],
    "docCalm": null,
