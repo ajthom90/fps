@@ -40,9 +40,9 @@ client claim.
 1. The client fires on its own clock, traces the world and the hitboxes of remote players **where it
    draws them**, draws the tracer and impact at once, and sends `ServerFire` with its newest received
    frame and its render frame.
-2. The server checks fire rate (token bucket refilled at the weapon's rate, capacity 1.25 shots), ammo,
+2. The server checks fire rate (token bucket of 1.5 shots refilled at the weapon's rate), ammo,
    reload state (a shot within two ticks of the server's reload end counts as after it), that the
-   origin is within 75 cm of the server's view of the shooter's eyes, and that no geometry lies between
+   origin is within 50 cm of the server's view of the shooter's eyes, and that no geometry lies between
    those eyes and the claimed origin. `ServerFire` is unreliable: a resent shot would carry newer acks
    and fail the view-time check anyway.
 3. **View time** (`USGLagCompensationSubsystem::ResolveViewTime`):
@@ -77,6 +77,12 @@ and a head sphere that match their visible meshes exactly.
 - Whether a target can be hit is decided by its state now, not at the rewind frame, so a player who
   died after the shooter's view time cannot be hit (no trades).
 - `sg.Net.SnapshotRate` is read separately on client and server and must match.
+- A character's frame stamp and its movement are separate replicated properties. After a lost
+  packet a newer stamp can briefly pair with an older position until the resend arrives.
+- Fire rate is a wall-clock token bucket on the server (1.5 shots, refilled at the weapon's rate, a
+  shot needs 0.75). A modified client can fire its first two shots about 21 ms apart (a quarter
+  shot) instead of 83 ms; after that it is held to the weapon's rate. Checking spacing in validated view frames was tried and rejected honest shots whenever
+  snapshots stalled (the render clock freezes while the client keeps firing).
 
 ## Not built yet
 
@@ -107,3 +113,9 @@ totals a run, including server corrections the client had to ignore.
 Caveats when reading the numbers: the shooter never moves and the target never fires; the target
 spends much of a run dead or respawning at rest; the uncooked editor server runs a little under
 60 Hz; and the 10 s screenshots cause short stalls on the shooting client (the clamped shots).
+
+Cooked Mac server: it ticks at about 54 Hz idle but only 17 to 25 Hz while two clients run on the
+same Mac, at about 1% CPU (it sleeps in `UpdateTimeAndHandleMaxTickRate`; frame-rate smoothing is
+off for dedicated servers and `NetServerMaxTickRate=60` is in the pak). The low tick rate inflates
+rewind and causes some fire-rate rejections in cooked runs. Not yet explained; check on the Linux
+server before reading cooked Mac numbers as representative.

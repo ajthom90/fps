@@ -267,10 +267,11 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 			SetControlRotation((Aim - Self->GetPawnViewLocation()).Rotation());
 			if (!bBotFiring)
 			{
-				Self->GetWeapon()->StartFire();
 				bBotFiring = true;
 				BotFireStartTime = GetWorld()->GetTimeSeconds();
 			}
+			// Every tick: the weapon drops the trigger when its owner dies, and this pawn may be new.
+			Self->GetWeapon()->StartFire();
 		}
 		else if (bBotFiring)
 		{
