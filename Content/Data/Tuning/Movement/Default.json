@@ -1,0 +1,11 @@
+{
+	"WalkSpeed": 450,
+	"SprintSpeed": 680,
+	"SprintMaxAngleDegrees": 50,
+	"MaxAcceleration": 3000,
+	"BrakingDecelerationWalking": 2400,
+	"GroundFriction": 8,
+	"JumpZVelocity": 520,
+	"AirControl": 0.35,
+	"GravityScale": 1.2
+}
