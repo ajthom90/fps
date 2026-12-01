@@ -65,7 +65,7 @@ West names are listed. The East twin uses the same name with "East"; the square,
 | **West Karaoke House** | 11–27, 24–36 | 0 | Building between the Yard and Lantern Lane. **Locked in Lit** (solid). **Open in Blackout**: maglocked fire doors at the north (x 17–20) and south (x 20–23) fail open; inside are booths and a full-height booth partition (x 15–21) that blocks the straight line between the doors. Ceiling 3.2 m. |
 | **West Signal Roof** | 11–27, 24–36 | +7 | The Karaoke House roof, with a water tank. Two neon sign frames stand on its square edge (x 25.5–27, y 24–28 and 30–36); the 2 m gap between them (y 28–30) is the way onto the gantry. Reached by the gallery stair; anyone can drop 3.5 m from its north edge to the Karaoke Gallery (no fall damage). A 0.5 m lip on that edge stops a sprint carrying a player over the 3 m gallery into the yard. |
 | **Lantern Gantry** | 27–45, 28–32 | +7 | Hoist gantry joining the two Signal Roofs over the square, 4 m wide. A hoist housing on each 4 m stub (x 28.5–30, y 28–30.4, and its twin) makes a chicane with a 1.6 m lane. **The centre span (x 31–41) exists only in Lit**; in Blackout it has been lowered and two stubs remain. |
-| **West Canal** | 6–52, 54–60 | −3 | Sunken canal along the south edge, 0.4 m of water. A sampan moored against the south quay, a lock wall and a mooring post give cover; all three reach street level, so they also block lines from the stairs. Entrances: the spawn stair (west end), the Noodle Row stair, the East Fish Market stair, and at the east end the **East Yard Steps** into the East Laundry Yard. Street edges over the canal have 1 m railings; the canal is entered only by stairs. The **East Canal** (20–66, 0–6) is its twin. |
+| **West Canal** | 6–52, 54–60 | −3 | Sunken canal along the south edge, 0.4 m of water. A sampan moored against the south quay, a lock wall (x 35.5–36.5, leaving a 2.5 m passage beside the sampan) and a mooring post give cover. The sampan cabin and the post reach street level and the lock wall stands 0.5 m above it, so they also block lines from the stairs. Entrances: the spawn stair (west end), the Noodle Row stair, the East Fish Market stair, and at the east end the **East Yard Steps** into the East Laundry Yard. Street edges over the canal have 1 m railings; the canal is entered only by stairs. The **East Canal** (20–66, 0–6) is its twin. |
 
 ### 2.4 How the routes connect
 
@@ -81,7 +81,7 @@ Each team's canal runs from its own spawn to the enemy's Laundry Yard. Each team
 
 Lantern Lane and the West Gate both enter the square's south-west corner, about 3 m apart. That is deliberate: it is each team's main push corner. The court stall at (28.3, 34.5) sits between the two mouths, so a defender can't hold both from one spot at close range (playtest question 4).
 
-No route needs a jump. Standard doors and corridors are **3 m wide on this map** (Tidewall uses 4 m; Lanternfall is a close-quarters map). The narrowest points are the gantry chicane lane (1.6 m), the Tea House's north-door pocket (1.5 m deep), the roof's sign-frame gap (2 m), the gap between the Fish Door crates and the wall (2 m), and the lanes beside the court stall at the Lane mouth (2.5 m). Mantles are optional shortcuts only (crate stacks, stalls).
+No route needs a jump. Standard doors and corridors are **3 m wide on this map** (Tidewall uses 4 m; Lanternfall is a close-quarters map). The narrowest points are the gantry chicane lane (1.6 m), the Tea House's north-door pocket (1.5 m deep), the roof's sign-frame gap (2 m), the gap between the Fish Door crates and the wall (2 m), the lane between the court stall and the West Gate's corner (2 m), and the canal passage beside the sampan (2.5 m). Mantles are optional shortcuts only (crate stacks, stalls).
 
 ---
 
@@ -99,8 +99,8 @@ Ranges use the DESIGN.md weapon classes: CQ < 10 m, mid 10–30 m, long 30–55 
 | Spawn test (Tea House, Tea Steps, Tea Balcony) | 18.9 m | 18.9 m | From the Tea Balcony down the Tea Steps; this zone exists to test lines down the steps into the hall |
 | Balconies (+3.5) | 30.1 m | 30.1 m | Square balcony to the far end of the other team's Karaoke Gallery, across the square |
 | Rooftops and gantry (+7) | 22.4 m | 20.5 m | Lit: gantry centre to the far corner of the Signal Roof (S5). Blackout: gantry stub to the same corner. |
-| Canals (−3) | 23.0 m | 23.0 m | Along the canal past the sampan (S4) |
-| Canal, Yard Steps and yard (across levels) | 32.9 m | 32.9 m | From the East Canal up the Yard Steps into the nook (X5). A 2D upper bound: it ignores the quay wall. |
+| Canals (−3) | 28.4 m | 28.4 m | Along a canal past the lock wall (S4) |
+| Canal, Yard Steps and yard (across levels) | 33.0 m | 33.0 m | From the East Canal up the Yard Steps into the nook (X5). A 2D upper bound: it ignores the quay wall. |
 | Spawn screening | none | none | No clear line from outside a damage zone to **any point in the hall west of the baffle** (not only the spawn points), in either the street zone or the spawn-test zone |
 
 The check is 2D per level, and the balcony and roof zones include the open air over the square. Lines between levels are listed in §3.2 and were measured by hand.
@@ -114,7 +114,7 @@ Same level (checked):
 | S1 | Lantern Lane, from the shrine niche to the square's east wall | 26 m | Both | The main mid-range lane. The niche and the sheet break the lane before it; stalls in the square give cover at the far end. |
 | S2 | Noodle Row through the West Gate into the East Fish Market | 20 m | Both | Lets the Row see the East team's flank arriving through the market opening. |
 | S3 | West Lane mouth → across the square past the shrine → East Gate → East Noodle Row | 37 m | Lit | The longest line on the map. **The lowered Lantern cuts it in Blackout.** |
-| S4 | Along the West Canal past the sampan | 23 m | Both | The sampan, lock wall and mooring post break the canal into short pockets. |
+| S4 | Along a canal, past the lock wall (drawn on the East Canal) | 28 m | Both | The canal stairs, sampan, lock wall and mooring post make the canal a weave of short pockets. |
 | S5 | Gantry centre to the far corner of the West Signal Roof | 22 m | Lit | Whoever holds the gantry pressures both roofs. The hoist housings and sign frames stop a roof-to-roof line. |
 
 Between levels (by hand, eye height 1.65 m):
@@ -125,7 +125,7 @@ Between levels (by hand, eye height 1.65 m):
 | X2 | Square balcony → square floor, the far gate mouth, and down the East Lantern Lane | 3–33 m, 3.5 m above | Both | A short perch; anyone on it can drop 3.5 m to the floor. |
 | X3 | Signal Roof north edge → Laundry Yard | up to about 27 m, 7 m above | Both | From that height the laundry hides only a player standing right behind a sheet; the roof sees most of the yard. |
 | X4 | Karaoke Gallery → Laundry Yard | up to about 25 m, 3.5 m above | Both | Covers the Yard Steps, where the enemy's canal flank arrives. |
-| X5 | East Canal → Yard Steps → nook | up to 33 m (2D) | Both | The canal props reach street level, so the line is limited to the Steps' own run. |
+| X5 | Canal → Yard Steps → nook | up to 33 m (2D) | Both | The canal props reach street level, so the line is limited to the Steps' own run. |
 
 The Signal Roof sees essentially none of Lantern Lane (1 m parapet, 4 m lane). No line between levels reaches the spawn points: the Tea House is roofed and the Tea Balcony is in the spawn-test zone above.
 
@@ -163,9 +163,9 @@ No line from any enemy-reachable spot sees the spawn points (§3.1): the doors a
 
 ### 4.3 Duel (1v1 / 2v2, best of 9 rounds)
 
-The Duel arena is the heart of the map: **Lantern Court, both Lantern Lanes and both gate passages**, on the street level only. Shutters close the Fish Doors, the market openings, Noodle Row at x 26 (and its twin) and the Lanes at x 16 (and twin). The balconies, roofs, gantry, canals and markets are out (the stairs up are shuttered). The Karaoke fire doors stay locked in Duel, even in Blackout rounds.
+The Duel arena is the heart of the map: **Lantern Court, both Lantern Lanes and both gate passages**, on the street level only. Shutters close the Fish Doors, the market openings, Noodle Row at x 26 (and its twin) and the Lanes at x 13.5 (and twin), just east of the Lane's laundry sheet. The balconies, roofs, gantry, canals and markets are out (the stairs up are shuttered). The Karaoke fire doors stay locked in Duel, even in Blackout rounds.
 
-- Spawns: West at the Lane shutter (x 14–16, y 37–39), East at its twin. Both are about 21 m from the square's centre.
+- Spawns: West at the Lane shutter (x 14–16, y 37–39), East at its twin. Both are about 22 m from the square's centre.
 - Round state schedule (Duel is a round mode; DESIGN.md §4.2): **rounds 1–4 Lit, 5–9 Blackout.** The state is set before the round starts. No side swap: the two sides are identical by rotation.
 - First to 5 wins, so the shortest match (5–0) ends in round 5, the first Blackout round. Every Duel therefore plays at least one round in each state.
 
@@ -204,7 +204,7 @@ Fallback if moving-platform replication proves unreliable in the M1 spike (as on
 | Route | Lit | Blackout | Net effect |
 |---|---|---|---|
 | Gantry (+7) | Open: the only high crossing; roofs and gantry dominate the square | Centre span lowered; each roof keeps a 4 m stub | High ground loses reach. Roofs now cover only their own side of the square. |
-| Lantern Court (0) | Open square around a small shrine; long diagonals (S3) | The lowered Lantern (9 × 3 × 3 m) splits it north and south, with 3.5 m passages at each end | Each team's entrances face its own half; the fight moves to the Lantern's two ends. |
+| Lantern Court (0) | Open square around a small shrine; long diagonals (S3) | The lowered Lantern (9 × 3 × 3 m) splits it north and south; each end is 4.5 m from the court wall and at least 3.5 m past the crates | Each team's entrances face its own half; the fight moves to the Lantern's two ends. |
 | Karaoke Houses (0) | Locked | Open: a covered route from Lantern Lane to the Laundry Yard | A dark, fast flank that avoids the square, and a short path to defend the yard from the canal. |
 | Lighting | Bright neon; the square is lit by the Lantern | Dark, with fixed emergency light pools | Standing in a pool is a risk; weapon lights matter (§6.3). |
 
@@ -255,7 +255,7 @@ Path lengths at 6.6 m/s with stairs at 85%. The Tea House's baffle adds about 1.
 
 Same as TIDEWALL.md §7.1, except that standard doors and corridors are 3 m here: 0.42 m capsule, 1.0 m solid parapets, 1.0–1.2 m low cover, 2.0 m+ full cover, 0.18 / 0.28 m stair risers and treads. Stair check: Tea Steps 3.5 m rise = 5.4 m flight + landing in 7 m; canal stairs 3 m = a 3 m top landing (where the door or opening meets it from the side) + a 4.7 m flight, in 8 m; roof stair 3.5 m = 5.4 m in 5.5 m. `--check` confirms every stair's run and approaches are clear.
 
-**Heights that the 2D check relies on:** sign frames and hoist housings opaque to +9.5 (2.5 m above the roof); out-of-bounds blocks at least 12 m and the Pawnshop at least 9 m, so a roof eye can't see over them; canal props (sampan cabin, lock wall, mooring post) up to street level; laundry 0.1–2.4 m. Ceilings: halls 4.5 m, the Karaoke House 3.2 m, the Tea House 4 m.
+**Heights that the 2D check relies on:** sign frames and hoist housings opaque to +9.5 (2.5 m above the roof); out-of-bounds blocks at least 12 m and the Pawnshop at least 9 m, so a roof eye can't see over them; canal props: sampan cabin and mooring post up to street level, the lock wall to +0.5 m; laundry 0.1–2.4 m. Ceilings: halls 4.5 m, the Karaoke House 3.2 m, the Tea House 4 m.
 
 ### 7.2 Build order (M2 graybox)
 
