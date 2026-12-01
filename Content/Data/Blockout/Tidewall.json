@@ -1014,6 +1014,42 @@
   },
   {
    "kind": "ramp",
+   "x": 35,
+   "y": 16,
+   "w": 4,
+   "h": 4,
+   "z0": -2.0,
+   "z1": 0.0,
+   "color": "#e0e0d4",
+   "shape": "box",
+   "collide": true,
+   "side": "W",
+   "ramp": {
+    "rise": "+y",
+    "thickness": 0.3,
+    "slopeDeg": 26.57
+   }
+  },
+  {
+   "kind": "ramp",
+   "x": 101.0,
+   "y": 16,
+   "w": 4,
+   "h": 4,
+   "z0": -2.0,
+   "z1": 0.0,
+   "color": "#e0e0d4",
+   "shape": "box",
+   "collide": true,
+   "side": "E",
+   "ramp": {
+    "rise": "+y",
+    "thickness": 0.3,
+    "slopeDeg": 26.57
+   }
+  },
+  {
+   "kind": "ramp",
    "x": 28,
    "y": 12,
    "w": 3,
@@ -2150,7 +2186,7 @@
    "y": 19.75,
    "w": 20,
    "h": 0.5,
-   "z0": 0.0,
+   "z0": 3.0,
    "z1": 3.5,
    "color": "#b8b4aa",
    "shape": "box",
@@ -2163,8 +2199,60 @@
    "y": 19.75,
    "w": 20,
    "h": 0.5,
-   "z0": 0.0,
+   "z0": 3.0,
    "z1": 3.5,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "E"
+  },
+  {
+   "kind": "wall",
+   "x": 20,
+   "y": 19.75,
+   "w": 15,
+   "h": 0.5,
+   "z0": 0.0,
+   "z1": 3.0,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "W"
+  },
+  {
+   "kind": "wall",
+   "x": 105.0,
+   "y": 19.75,
+   "w": 15,
+   "h": 0.5,
+   "z0": 0.0,
+   "z1": 3.0,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "E"
+  },
+  {
+   "kind": "wall",
+   "x": 39,
+   "y": 19.75,
+   "w": 1,
+   "h": 0.5,
+   "z0": 0.0,
+   "z1": 3.0,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "W"
+  },
+  {
+   "kind": "wall",
+   "x": 100.0,
+   "y": 19.75,
+   "w": 1,
+   "h": 0.5,
+   "z0": 0.0,
+   "z1": 3.0,
    "color": "#b8b4aa",
    "shape": "box",
    "collide": true,
@@ -4423,7 +4511,33 @@
    "kind": "wall",
    "x": 19,
    "y": 19.75,
-   "w": 102,
+   "w": 16,
+   "h": 0.5,
+   "z0": -2.0,
+   "z1": 0.5,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "C"
+  },
+  {
+   "kind": "wall",
+   "x": 39,
+   "y": 19.75,
+   "w": 62,
+   "h": 0.5,
+   "z0": -2.0,
+   "z1": 0.5,
+   "color": "#b8b4aa",
+   "shape": "box",
+   "collide": true,
+   "side": "C"
+  },
+  {
+   "kind": "wall",
+   "x": 105,
+   "y": 19.75,
+   "w": 16,
    "h": 0.5,
    "z0": -2.0,
    "z1": 0.5,
@@ -6542,6 +6656,16 @@
    22,
    0.0
   ],
+  "EastWinchStairTop": [
+   96.5,
+   1.8,
+   7.0
+  ],
+  "EastAnnexDockDoor": [
+   103,
+   21,
+   0.0
+  ],
   "NorthStairsTop": [
    70,
    18.5,
@@ -6691,6 +6815,30 @@
    "docCalm": 17,
    "docSurge": 17,
    "note": "doc 5.3"
+  },
+  {
+   "name": "Rotation Winch -> Sluice, Winch Stair and Annex dock door",
+   "via": [
+    "EastWinch",
+    "EastWinchStairTop",
+    "EastAnnexDockDoor",
+    "EastSluice"
+   ],
+   "docCalm": null,
+   "docSurge": null,
+   "note": "doc 9 Q5"
+  },
+  {
+   "name": "Rotation Sluice -> Winch, Annex dock door and Winch Stair",
+   "via": [
+    "EastSluice",
+    "EastAnnexDockDoor",
+    "EastWinchStairTop",
+    "EastWinch"
+   ],
+   "docCalm": null,
+   "docSurge": null,
+   "note": "doc 9 Q5"
   }
  ],
  "water": {
@@ -6997,6 +7145,24 @@
    "z": 8.7,
    "pitch": -2,
    "yaw": 0,
+   "top": false
+  },
+  {
+   "name": "east_annex_dock_door_from_dock",
+   "x": 95,
+   "y": 9.5,
+   "z": -0.3,
+   "pitch": 2,
+   "yaw": 58,
+   "top": false
+  },
+  {
+   "name": "east_annex_dock_door_inside",
+   "x": 107,
+   "y": 31,
+   "z": 1.7,
+   "pitch": -4,
+   "yaw": -110,
    "top": false
   }
  ]
