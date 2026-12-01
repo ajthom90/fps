@@ -270,6 +270,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Place:** A seabed research habitat: glass corridors, moon pools, a submarine dock, kelp outside the windows.
 - **Layout:** Ring of modules around a central reactor hub; bulkhead doors divide zones.
 - **Shift — Hull Breach:** one of three modules breaches and seals, closing a route. Which module follows a fixed published rotation, never a random pick.
+- **Layout detail:** `docs/maps/UNDERTOW.md`.
 
 ### 8. Meridian Spire
 - **Size / modes:** Medium · Core Rush, Relay, Skirmish
