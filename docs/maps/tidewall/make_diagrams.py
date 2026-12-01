@@ -405,7 +405,7 @@ def build(state):
         if lab == "Container Dock": cx, cy = 87, 18.6
         if lab == "Basin Rim": cx, cy = 56, 54
         if lab == "Annex": cx, cy = (x + 5 if x < 70 else x + 15), y + 24
-        if lab.startswith("SPAWN"): cx = 4.5 if x < 70 else 135.5
+        if lab.startswith("SPAWN"): cx, cy = (4 if x < 70 else 136), 28
         if lab == "Apron": cx, cy = x + 8, y + 4.5
         if "Spillway" in lab and y == 62: cy = 64
         if "Spillway" in lab and y == 65: cy = 67
@@ -430,6 +430,7 @@ def build(state):
         o.append(f'<line x1="{px(a[0]):.1f}" y1="{py(a[1]):.1f}" x2="{px(b[0]):.1f}" y2="{py(b[1]):.1f}" stroke="#e8590c" stroke-width="2" stroke-dasharray="7 4"/>')
         mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2
         if lab == "51 m": mx = 48
+        if lab == "36 m": mx = 42
         o.append(f'<rect x="{px(mx)-18:.1f}" y="{py(my)-16:.1f}" width="36" height="13" rx="3" fill="#fff" stroke="#e8590c"/>')
         o.append(text(px(mx), py(my)-9.5, lab, 9, "bold", "#e8590c"))
     # Groundstrike sites

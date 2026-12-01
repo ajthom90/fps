@@ -279,10 +279,10 @@
 <path d="M653 281.0 L675 295.0 M675 281.0 L653 295.0" stroke="#d32f2f" stroke-width="2"/>
 <rect x="584.0" y="284.0" width="32.0" height="8.0" fill="#2e9e44" />
 <rect x="584.0" y="508.0" width="32.0" height="8.0" fill="#2e9e44" />
-<text x="76.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
-<text x="76.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Gatehouse</text>
-<text x="1124.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
-<text x="1124.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Intake</text>
+<text x="72.0" y="317.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
+<text x="72.0" y="329.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Gatehouse</text>
+<text x="1128.0" y="317.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
+<text x="1128.0" y="329.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Intake</text>
 <text x="240.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
 <text x="960.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
 <text x="320.0" y="549.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Sluice</text>
