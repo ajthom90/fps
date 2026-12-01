@@ -128,8 +128,9 @@ which macOS policy throttles the sleeping process, only what fixes it. Two chang
   is never made up. `-NoLatencyCriticalTimers` turns it off for A/B tests.
 - **Deadline pacer** (`FSGServerTickPacer`, an engine `MaxTickRateHandler`). Frames start on absolute
   deadlines one period apart: it sleeps until a margin before the deadline (the margin adapts to the
-  oversleep it measures) and yields for the rest. More than a period behind, it resyncs instead of
-  bursting. On its own it gives 40 to 45 Hz (the long sleeps remain). `sg.Server.TickPacer`: -1 default
+  oversleep it measures) and yields for the rest. A frame up to a period late is made up by
+  starting the next at once; more than a period behind, it starts a new schedule instead of bursting.
+  On its own it gives 40 to 45 Hz (the long sleeps remain). `sg.Server.TickPacer`: -1 default
   (on for Mac servers only), 0 engine limiter, 1 on. Linux servers keep the engine limiter until measured.
 
 Measured with `Tools/netcheck-mac.sh <s> 50 1 cooked`, two clients, same binary, server switches set

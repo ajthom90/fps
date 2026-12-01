@@ -17,12 +17,11 @@ public:
 		FSGServerTickPacer::Get().Register();
 
 #if PLATFORM_MAC
-		// The engine's frame limiter sleeps between server ticks. A Mac dedicated server is a
-		// background app with no visible window, and macOS coalesces its timers: a 16 ms sleep
-		// returned after 50 to 140 ms once other apps were active, so the server ran at about 20 Hz
+		// The engine's frame limiter sleeps between server ticks. With two clients running on the
+		// same Mac, a 16 ms sleep came back after 50 to 140 ms, so the server ran at about 20 Hz
 		// with under 1 ms of work per frame (docs/NETCODE.md). The engine's own activity
-		// (NSActivityUserInitiated) prevents App Nap but not timer coalescing; a latency-critical
-		// activity asks for precise timers for the life of the process.
+		// (NSActivityUserInitiated) did not prevent it; a latency-critical activity, which asks
+		// macOS for precise timers, does. Which policy throttled the sleeps is not pinned down.
 		if (IsRunningDedicatedServer() && !FParse::Param(FCommandLine::Get(), TEXT("NoLatencyCriticalTimers")))
 		{
 			LatencyActivity = [[NSProcessInfo processInfo]

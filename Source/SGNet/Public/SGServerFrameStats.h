@@ -5,9 +5,10 @@
 #include "SGServerFrameStats.generated.h"
 
 /**
- * Server tick-rate diagnostics. On a server world, logs one SERVERFRAMES line every
- * sg.Server.FrameStatsInterval seconds: achieved tick rate, frame time, the engine frame limiter's
- * wait (FApp idle time) and the remaining work time, so a run's tick rate can be read from its log.
+ * Server tick-rate diagnostics. On a dedicated server, logs one SERVERFRAMES line every
+ * sg.Server.FrameStatsInterval seconds: achieved tick rate, frame time, the frame limiter's wait
+ * (FSGServerTickPacer's, or the engine limiter's FApp idle time) and the remaining work time, so a
+ * run's tick rate can be read from its log.
  */
 UCLASS()
 class SGNET_API USGServerFrameStats : public UWorldSubsystem

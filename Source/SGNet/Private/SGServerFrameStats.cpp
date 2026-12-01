@@ -45,8 +45,7 @@ void USGServerFrameStats::Reset(double Now)
 
 void USGServerFrameStats::HandleWorldTickStart(UWorld* InWorld, ELevelTick TickType, float DeltaSeconds)
 {
-	if (InWorld != GetWorld() || InWorld->GetNetMode() == NM_Client || InWorld->GetNetMode() == NM_Standalone
-		|| SGServerFrameStatsCVars::Interval <= 0.f)
+	if (InWorld != GetWorld() || InWorld->GetNetMode() != NM_DedicatedServer || SGServerFrameStatsCVars::Interval <= 0.f)
 	{
 		return;
 	}
@@ -62,7 +61,7 @@ void USGServerFrameStats::HandleWorldTickStart(UWorld* InWorld, ELevelTick TickT
 	// FApp's delta is the real time since the previous frame started. The wait is how long the frame
 	// limiter (the pacer, or the engine's own, whose wait FApp reports as idle time) waited before
 	// this frame started.
-	const bool bPacer = FSGServerTickPacer::IsActive();
+	const bool bPacer = FSGServerTickPacer::Get().HandledLastFrame();
 	const double Delta = FApp::GetDeltaTime();
 	const double Idle = bPacer ? FSGServerTickPacer::Get().GetLastWaitSeconds() : FApp::GetIdleTime();
 	const double Work = FMath::Max(Delta - Idle, 0.0);
@@ -72,7 +71,8 @@ void USGServerFrameStats::HandleWorldTickStart(UWorld* InWorld, ELevelTick TickT
 	SumIdle += Idle;
 	SumWork += Work;
 	MaxWork = FMath::Max(MaxWork, Work);
-	if (Delta > 1.5 / SGCore::ServerTickRate)
+	const float LimitRate = GEngine ? GEngine->GetMaxTickRate(0.f, false) : 0.f;
+	if (Delta > 1.5 / (LimitRate > 0.f ? LimitRate : SGCore::ServerTickRate))
 	{
 		++SlowFrames;
 	}
@@ -80,10 +80,9 @@ void USGServerFrameStats::HandleWorldTickStart(UWorld* InWorld, ELevelTick TickT
 	const double Elapsed = Now - WindowStart;
 	if (Elapsed >= SGServerFrameStatsCVars::Interval && Frames > 0)
 	{
-		const float MaxTickRate = GEngine ? GEngine->GetMaxTickRate(0.f, false) : 0.f;
 		UE_LOG(LogSGServerFrames, Log,
 			TEXT("SERVERFRAMES hz=%.1f target=%d maxTickRate=%.0f limiter=%s frameMs mean=%.2f max=%.2f waitMs mean=%.2f workMs mean=%.2f max=%.2f slowFrames=%d/%d"),
-			Frames / Elapsed, SGCore::ServerTickRate, MaxTickRate, bPacer ? TEXT("pacer") : TEXT("engine"), 1000.0 * SumDelta / Frames, 1000.0 * MaxDelta,
+			Frames / Elapsed, SGCore::ServerTickRate, LimitRate, bPacer ? TEXT("pacer") : TEXT("engine"), 1000.0 * SumDelta / Frames, 1000.0 * MaxDelta,
 			1000.0 * SumIdle / Frames, 1000.0 * SumWork / Frames, 1000.0 * MaxWork, SlowFrames, Frames);
 		Reset(Now);
 	}

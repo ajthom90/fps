@@ -8,10 +8,10 @@
  *
  * The engine's own limiter sleeps for (period - last frame time) and re-bases on the wake time, so
  * every late wake-up is lost for good: on macOS each 16 ms sleep came back 1 to 2 ms late and the
- * server settled at 54 to 57 Hz. This pacer waits for absolute deadlines spaced exactly one period
+ * server settled at about 55 Hz. This pacer waits for absolute deadlines spaced exactly one period
  * apart: it sleeps until shortly before the deadline (the margin adapts to the oversleep it
- * measures), then yields until the deadline. A server that falls more than a period behind
- * resyncs instead of bursting to catch up.
+ * measures), then yields until the deadline. A frame up to a period late is made up by starting the
+ * next one at once; a server more than a period behind starts a new schedule instead of bursting.
  *
  * Registered with the engine as a MaxTickRateHandler. Active only on dedicated servers; see
  * sg.Server.TickPacer.
@@ -30,6 +30,9 @@ public:
 	/** Seconds the pacer waited before the current frame started. */
 	double GetLastWaitSeconds() const { return LastWaitSeconds; }
 
+	/** Whether the pacer did the frame limiting before the current frame. */
+	bool HandledLastFrame() const { return bHandledLastFrame; }
+
 	// IMaxTickRateHandlerModule
 	virtual void Initialize() override {}
 	virtual void SetEnabled(bool bInEnabled) override { bEnabled = bInEnabled; }
@@ -47,4 +50,5 @@ private:
 	double NextDeadline = 0.0;
 	double OversleepEstimate = 0.001;
 	double LastWaitSeconds = 0.0;
+	bool bHandledLastFrame = false;
 };

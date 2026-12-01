@@ -5,6 +5,7 @@
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CoreMisc.h"
+#include "Stats/ThreadIdleStats.h"
 
 namespace SGServerTickPacerCVars
 {
@@ -59,6 +60,7 @@ bool FSGServerTickPacer::HandleMaxTickRate(float DesiredMaxTickRate)
 	{
 		NextDeadline = 0.0;
 		LastWaitSeconds = 0.0;
+		bHandledLastFrame = false;
 		return false;
 	}
 
@@ -66,27 +68,36 @@ bool FSGServerTickPacer::HandleMaxTickRate(float DesiredMaxTickRate)
 	const double Start = FPlatformTime::Seconds();
 	if (DesiredMaxTickRate != LastRate || NextDeadline == 0.0)
 	{
+		// Start a schedule whose first deadline is now: the engine may not refresh its clock after a
+		// wait it did not ask for (its own wait time can be 0 on this frame).
 		LastRate = DesiredMaxTickRate;
-		NextDeadline = Start;
+		NextDeadline = Start - Period;
 	}
 
 	NextDeadline += Period;
 	if (NextDeadline < Start - Period)
 	{
 		// More than a period behind (a long frame or a stall): start a new schedule rather than
-		// running several short frames back to back.
+		// running several short frames back to back. Up to a period behind, the schedule is kept,
+		// so the next frame starts at once and is short.
 		NextDeadline = Start;
 	}
 
+	// Count the wait as game-thread idle time, as the engine's own limiter does.
+	UE::Stats::FThreadIdleStats::FScopeIdle IdleScope;
+
+	constexpr double MaxMargin = 0.004;
 	const double Margin = FMath::Clamp(OversleepEstimate * 1.5 + 0.0002,
-		SGServerTickPacerCVars::MinMarginMs / 1000.0, 0.004);
+		SGServerTickPacerCVars::MinMarginMs / 1000.0, MaxMargin);
 	double Now = Start;
 	const double SleepFor = NextDeadline - Now - Margin;
 	if (SleepFor > 0.0)
 	{
 		FPlatformProcess::SleepNoStats(static_cast<float>(SleepFor));
 		Now = FPlatformTime::Seconds();
-		const double Oversleep = FMath::Max(0.0, (Now - Start) - SleepFor);
+		// Clamped so one long stall (a debugger, a suspended process) can't pin the margin, and with
+		// it the yield loop, at the cap for many frames.
+		const double Oversleep = FMath::Clamp((Now - Start) - SleepFor, 0.0, MaxMargin);
 		OversleepEstimate = FMath::Lerp(OversleepEstimate, Oversleep, Oversleep > OversleepEstimate ? 0.25 : 0.05);
 	}
 	while (Now < NextDeadline)
@@ -96,5 +107,6 @@ bool FSGServerTickPacer::HandleMaxTickRate(float DesiredMaxTickRate)
 	}
 
 	LastWaitSeconds = Now - Start;
+	bHandledLastFrame = true;
 	return true;
 }
