@@ -13,18 +13,18 @@
 <text x="144.0" y="145.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">hauler shed (roundhouse)</text>
 <rect x="188" y="224" width="40" height="8.4" fill="#c3aee6" stroke="#444"/>
 <text x="208.0" y="207.4" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">gallery +4</text>
-<rect x="84" y="229.6" width="96" height="50.4" fill="#4a4f57" stroke="#333"/>
-<text x="132.0" y="257.8" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">hauler (Parked)</text>
+<rect x="84" y="232.4" width="96" height="47.6" fill="#4a4f57" stroke="#333"/>
+<text x="132.0" y="259.2" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">hauler (Parked)</text>
 <rect x="268" y="224" width="164.0" height="56" fill="#6b5440" stroke="#333"/>
 <text x="350.0" y="255.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">cars (Parked)</text>
 <rect x="476" y="224" width="80" height="56" fill="#6b5440" stroke="#333"/>
 <text x="516.0" y="255.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">car</text>
 <rect x="604" y="224" width="88" height="56" fill="#6b5440" stroke="#333"/>
 <text x="648.0" y="255.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">car</text>
-<rect x="380" y="218.4" width="432" height="61.60000000000001" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 3"/>
-<text x="596.0" y="213.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Hauled: hauler + 4 cars, y 40-94</text>
-<rect x="508" y="280" width="32" height="35.0" fill="#86b9b5" fill-opacity="0.8"/>
-<text x="524.0" y="330.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Steam Trench -2.5 (core)</text>
+<rect x="384.0" y="218.4" width="428.0" height="61.60000000000001" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="596.0" y="213.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Hauled: hauler + 4 cars, y 40.5-94</text>
+<rect x="488.0" y="280" width="72.0" height="35.0" fill="#86b9b5" fill-opacity="0.8"/>
+<text x="524.0" y="330.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">core room, Steam Trench -2.5</text>
 <rect x="812" y="84" width="128" height="196" fill="#a59c8e" stroke="#333"/>
 <text x="876.0" y="185.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">control tower</text>
 <rect x="904.0" y="224" width="32.0" height="8.4" fill="#c3aee6" stroke="#444"/>
