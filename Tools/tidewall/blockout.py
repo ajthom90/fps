@@ -179,7 +179,7 @@ ramp(12, 19, 3, 5.5, F, 3.5, "-y")                                    # Gatehous
 floor(12, 17.5, 3, 1.5, 3.5, "U")                                     #   landing
 ramp(12, 12, 3, 5.5, 3.5, U, "-y")                                    #   flight 2, onto the catwalk
 ramp(16, 20, 3, 6, DOCK, F, "+y")                                     # dock steps
-ramp(35, 16, 4, 4, DOCK, F, "+y")                                     # Annex dock door steps (doc 9, Q5)
+ramp(20.5, 16.5, 4, 3.5, DOCK, F, "+y")                               # Annex dock door steps (doc 9, Q5)
 ramp(28, 12, 3, 10, G, U, "-y")                                       # Mezz Stair
 ramp(23, 34, 3, 6, F, G, "-y")                                        # Annex stair up to the Mezz
 ramp(32, 48, 4, 4, S, F, "-y")                                        # Annex stair down to the Sluice Room
@@ -219,7 +219,7 @@ wall_x(19, 20, 28, DOCK, 3)
 wall_x(16, 20, 26, DOCK, F)
 wall_x(16, 20, 22, F, 3)
 # Annex (two storeys, roof at +7.5).
-wall_y(20, 20, 40, F, 7.5, gaps=[(28, 31, G, 7.5), (35, 39, F, 3)])   # Mezz Stair leaves here; Annex dock door
+wall_y(20, 20, 40, F, 7.5, gaps=[(28, 31, G, 7.5), (20.5, 24.5, F, 3)])   # Mezz Stair leaves here; Annex dock door
 wall_x(20, 20, 52, F, 7.5, gaps=[(36, 42, F, 3)])
 wall_y(52, 20, 40, F, 7.5, gaps=[(32, 36, F, 2.5)])
 floor(20, 20, 20, 32, 7.8, "roof")
@@ -289,7 +289,7 @@ wall_x(16, 0, 20, DOCK, 6.7)
 # Centre walls.
 wall_y(0, 16, 124, DOCK, DOCK + 1.2, mirror=False)                    # sea-wall parapet
 wall_y(20, 16, 124, DOCK, 0.5, mirror=False, gaps=[(16, 19, DOCK, 0.5), (121, 124, DOCK, 0.5),
-                                                     (35, 39, DOCK, 0.5), (101, 105, DOCK, 0.5)])   # Annex dock doors
+                                                     (20.5, 24.5, DOCK, 0.5), (115.5, 119.5, DOCK, 0.5)])   # Annex dock doors
 wall_y(20, 68, 72, F, G, mirror=False)                                # foyer walled off from the dock
 wall_y(20, 68.5, 71.5, U, U + PARAPET, mirror=False)                  # top landing parapet
 wall_y(23.75, 40, 100, F, 12, mirror=False,  # outside the hall line so the gallery keeps its full 3.4 m
@@ -418,7 +418,7 @@ points.update({
     "WestMouth": (51.5, 74, L), "EastMouth": (88.5, 74, L),
     "EastWinch": (101, 15, U), "EastSluice": (105, 57, S),
     "NorthFoyer": (70, 22, F),
-    "EastWinchStairFoot": (93.5, 10.5, DOCK), "EastAnnexDockDoor": (103, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
+    "EastWinchStairFoot": (93.5, 10.5, DOCK), "EastAnnexDockDoor": (117.5, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
 })
 routes = [
     # (name, waypoints, doc time Calm, doc time Surge, note)
@@ -458,8 +458,8 @@ views = [
     ("spillway_ledge", 16, 71, -0.8, -4, 0, False),
     ("basin_and_bridge", 60, 54.5, 1.7, -16, 55, False),
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
-    ("east_annex_dock_door_from_dock", 95, 9.5, -0.3, 2, 58, False),
-    ("east_annex_dock_door_inside", 107, 31, 1.7, -4, -110, False),
+    ("east_annex_dock_door_from_dock", 100, 18.5, -0.3, 2, 4, False),
+    ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
 ]
 
 

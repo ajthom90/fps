@@ -267,12 +267,12 @@
 <rect x="600.0" y="336.0" width="28.0" height="44.0" fill="url(#stairs)" stroke="#333" stroke-width="1"/>
 <rect x="598.4" y="352.0" width="31.2" height="11" fill="#fff" opacity="0.85"/>
 <text x="614.0" y="360.7" font-size="8" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">0&gt;+3.5</text>
-<rect x="320.0" y="224.0" width="32.0" height="32.0" fill="url(#stairs)" stroke="#333" stroke-width="1"/>
-<rect x="325.6" y="234.0" width="20.8" height="11" fill="#fff" opacity="0.85"/>
-<text x="336.0" y="242.7" font-size="8" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">-2&gt;0</text>
-<rect x="848.0" y="224.0" width="32.0" height="32.0" fill="url(#stairs)" stroke="#333" stroke-width="1"/>
-<rect x="853.6" y="234.0" width="20.8" height="11" fill="#fff" opacity="0.85"/>
-<text x="864.0" y="242.7" font-size="8" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">-2&gt;0</text>
+<rect x="204.0" y="228.0" width="32.0" height="28.0" fill="url(#stairs)" stroke="#333" stroke-width="1"/>
+<rect x="209.6" y="236.0" width="20.8" height="11" fill="#fff" opacity="0.85"/>
+<text x="220.0" y="244.7" font-size="8" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">-2&gt;0</text>
+<rect x="964.0" y="228.0" width="32.0" height="28.0" fill="url(#stairs)" stroke="#333" stroke-width="1"/>
+<rect x="969.6" y="236.0" width="20.8" height="11" fill="#fff" opacity="0.85"/>
+<text x="980.0" y="244.7" font-size="8" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">-2&gt;0</text>
 <rect x="356.0" y="376.0" width="8.0" height="48.0" fill="#2e9e44" />
 <rect x="836.0" y="376.0" width="8.0" height="48.0" fill="#2e9e44" />
 <rect x="356.0" y="288.0" width="8.0" height="24.0" fill="#d32f2f" />
@@ -283,8 +283,8 @@
 <path d="M525 281.0 L547 295.0 M547 281.0 L525 295.0" stroke="#d32f2f" stroke-width="2"/>
 <rect x="656.0" y="284.0" width="16.0" height="8.0" fill="#d32f2f" />
 <path d="M653 281.0 L675 295.0 M675 281.0 L653 295.0" stroke="#d32f2f" stroke-width="2"/>
-<rect x="320.0" y="252.0" width="32.0" height="8.0" fill="#2e9e44" />
-<rect x="848.0" y="252.0" width="32.0" height="8.0" fill="#2e9e44" />
+<rect x="204.0" y="252.0" width="32.0" height="8.0" fill="#2e9e44" />
+<rect x="964.0" y="252.0" width="32.0" height="8.0" fill="#2e9e44" />
 <rect x="584.0" y="284.0" width="32.0" height="8.0" fill="#2e9e44" />
 <rect x="584.0" y="508.0" width="32.0" height="8.0" fill="#2e9e44" />
 <text x="72.0" y="317.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
