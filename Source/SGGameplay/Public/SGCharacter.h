@@ -40,6 +40,7 @@ public:
 	void HandleDeath();
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
 	virtual void PostNetReceiveLocationAndRotation() override;
 	virtual void PostRepNotifies() override;

@@ -4,6 +4,6 @@
 	"MagazineSize": 30,
 	"ReloadSeconds": 2.0,
 	"RangeCm": 10000,
-	"BurstAllowance": 3,
-	"MaxOriginErrorCm": 120
+	"BurstAllowance": 1.25,
+	"MaxOriginErrorCm": 75
 }

@@ -78,11 +78,16 @@ void USGTestRangeSubsystem::SpawnBlock(UWorld& World, const FVector& Center, con
 		return;
 	}
 
+	// Built locally on every machine and never replicated. Players stand on these blocks, so Character
+	// Movement sends them as movement bases: the same name on every machine plus SetNetAddressable
+	// lets the server and clients resolve each other's references by name.
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.Name = *FString::Printf(TEXT("SGTestRangeBlock_%02d"), NextBlockIndex++);
+	Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Required_Fatal;
 	AStaticMeshActor* Block = World.SpawnActor<AStaticMeshActor>(Center, Rotation, Params);
-	// Built locally on every machine; never replicated.
 	Block->SetReplicates(false);
+	Block->SetNetAddressable();
 	UStaticMeshComponent* Mesh = Block->GetStaticMeshComponent();
 	Mesh->SetMobility(EComponentMobility::Movable);
 	Mesh->SetStaticMesh(Cube);

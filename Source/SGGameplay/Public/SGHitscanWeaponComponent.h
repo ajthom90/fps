@@ -19,9 +19,9 @@ struct FSGHitscanWeaponStats
 	UPROPERTY() float ReloadSeconds = 2.0f;
 	UPROPERTY() float RangeCm = 10000.f;
 	/** Shots the server accepts back to back after a network stall (token bucket size). */
-	UPROPERTY() float BurstAllowance = 3.f;
+	UPROPERTY() float BurstAllowance = 1.25f;
 	/** How far the claimed muzzle origin may be from the server's eye position. */
-	UPROPERTY() float MaxOriginErrorCm = 120.f;
+	UPROPERTY() float MaxOriginErrorCm = 75.f;
 };
 
 /** One shot as the client sends it. The server checks every field. */
@@ -90,7 +90,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	FString TuningName = TEXT("Carbine");
 
-	UFUNCTION(Server, Reliable)
+	/**
+	 * Unreliable on purpose: a resent shot would arrive with newer acks and fail the view-time
+	 * check anyway, and reliable traffic at 12 shots/s backs up behind any loss. A lost shot is lost.
+	 */
+	UFUNCTION(Server, Unreliable)
 	void ServerFire(const FSGShotRequest& Shot);
 
 	UFUNCTION(Server, Reliable)
@@ -109,6 +113,7 @@ protected:
 private:
 	bool IsLocallyControlled() const;
 	void FireLocalShot();
+	void LogRejectedShot(const FSGShotRequest& Shot, const TCHAR* Verdict) const;
 	void FinishLocalReload();
 	void FinishServerReload();
 	bool GetEyes(FVector& OutLocation, FRotator& OutRotation) const;
@@ -124,6 +129,7 @@ private:
 	UPROPERTY(Replicated)
 	bool bReloading = false;
 
+	double ServerReloadEndTime = 0.0;
 	double FireTokens = 0.0;
 	double LastTokenTime = 0.0;
 	FTimerHandle ServerReloadTimer;

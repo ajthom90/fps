@@ -43,11 +43,14 @@ namespace
 ASGCharacter::ASGCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USGCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks only on the server, to force a snapshot every tick (see Tick).
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
-	// Snapshot rate (DESIGN.md 3.3): every server tick.
-	SetNetUpdateFrequency(SGCore::ServerTickRate);
-	SetMinNetUpdateFrequency(SGCore::ServerTickRate / 2.f);
+	// Snapshot rate (DESIGN.md 3.3): every server tick. The frequency alone is not enough, because the
+	// engine adds a random delay of up to one tick to each update; Tick forces the update instead.
+	SetNetUpdateFrequency(SGCore::ServerTickRate * 2.f);
+	SetMinNetUpdateFrequency(SGCore::ServerTickRate);
 
 	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
 	BaseEyeHeight = EyeHeight;
@@ -130,6 +133,11 @@ void ASGCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (HasAuthority() && GetNetMode() != NM_Standalone)
+	{
+		SetActorTickEnabled(true);
+	}
+
 	bSnapshotInterpolation = GetLocalRole() == ROLE_SimulatedProxy && USGSnapshotInterpolationComponent::IsEnabled();
 	if (bSnapshotInterpolation)
 	{
@@ -155,6 +163,16 @@ void ASGCharacter::BeginPlay()
 	if (bIsDead)
 	{
 		ApplyDeadState();
+	}
+}
+
+void ASGCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (HasAuthority())
+	{
+		// One snapshot per server tick, so clients really interpolate two ticks behind.
+		ForceNetUpdate();
 	}
 }
 
