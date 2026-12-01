@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="392" viewBox="0 0 1040 392">
+<defs><pattern id="stairs" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3 H6" stroke="#555" stroke-width="1.2"/></pattern><pattern id="water" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 5 H10" stroke="#1d5fa8" stroke-width="1.4" opacity="0.55"/></pattern><pattern id="mist" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#8aa0b0" opacity="0.6"/><circle cx="6" cy="6" r="1.3" fill="#8aa0b0" opacity="0.6"/></pattern><pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 5 H10" stroke="#f2b600" stroke-width="3" opacity="0.8"/></pattern><pattern id="spawn" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 3 H6" stroke="#2e7d32" stroke-width="1.2" opacity="0.7"/></pattern><pattern id="low" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 2.5 H5" stroke="#333" stroke-width="1.5"/></pattern></defs>
+<rect width="1040" height="392" fill="#fff"/>
+<text x="20.0" y="29.3" font-size="16" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">LANTERNFALL — cross-section through the centre (x = 36), north on the left</text>
+<line x1="60" y1="304" x2="900" y2="304" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="307.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">-3 m</text>
+<line x1="60" y1="250" x2="900" y2="250" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="253.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+0 m</text>
+<line x1="60" y1="187.0" x2="900" y2="187.0" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="190.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+3.5 m</text>
+<line x1="60" y1="124" x2="900" y2="124" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="906.0" y="127.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+7 m</text>
+<rect x="60" y="296.79999999999995" width="84" height="7.199999999999998" fill="#3f7fbf" fill-opacity="0.35"/>
+<rect x="60" y="304" width="84" height="10.799999999999999" fill="#86b9b5" stroke="#444"/>
+<text x="102.0" y="298.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">north canal -3</text>
+<rect x="144" y="250" width="210" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
+<text x="249.0" y="244.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">East Gate 0</text>
+<rect x="354" y="250" width="252" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
+<text x="403.0" y="236.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Lantern Court 0</text>
+<rect x="606" y="250" width="210" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
+<text x="711.0" y="244.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">East Fish Market 0</text>
+<rect x="606" y="149.2" width="210" height="10.799999999999994" fill="#a59c8e" stroke="#333"/>
+<text x="711.0" y="157.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">market roof (not walkable)</text>
+<rect x="816" y="296.79999999999995" width="84" height="7.199999999999998" fill="#3f7fbf" fill-opacity="0.35"/>
+<rect x="816" y="304" width="84" height="10.799999999999999" fill="#86b9b5" stroke="#444"/>
+<text x="858.0" y="298.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">south canal -3</text>
+<rect x="452" y="124" width="56" height="10.799999999999999" fill="#9cc0e6" stroke="#444"/>
+<text x="480.0" y="103.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">gantry +7 (centre span: Lit only)</text>
+<rect x="459.0" y="127.6" width="42.0" height="50.4" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="480.0" y="142.6" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">lantern hangs (Lit)</text>
+<rect x="459.0" y="196" width="42.0" height="54" fill="#4a4f57" stroke="#333"/>
+<text x="480.0" y="226.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">fallen</text>
+<text x="480.0" y="278.2" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">fallen Great Lantern (Blackout): 12 x 3 x 3 m, lies E-W</text>
+<text x="102.0" y="335.8" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">water 0.4 m</text>
+<rect x="144" y="88" width="14" height="162" fill="#a59c8e" stroke="#333"/>
+<rect x="802" y="88" width="14" height="162" fill="#a59c8e" stroke="#333"/>
+<text x="60.0" y="371.7" font-size="11" font-weight="bold" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">N</text>
+<text x="900.0" y="371.7" font-size="11" font-weight="bold" fill="#222" text-anchor="end" font-family="Helvetica,Arial,sans-serif">S</text>
+</svg>
