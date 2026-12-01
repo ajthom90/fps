@@ -262,6 +262,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Size / modes:** Medium · Groundstrike, Relay
 - **Place:** A mountaintop observatory joined to a research station by a cable car over a chasm.
 - **Layout:** Two halves connected by a rope bridge, an inner tunnel, and the cable car.
+- **Layout detail:** `docs/maps/HOLLOWPEAK.md`.
 - **Shift — Ice Line:** the tower above freezes the chasm waterfall, opening an icy route across the bottom. The rope bridge can be cut once per round (server-authoritative).
 - **Notes:** The cable car is a moving Relay point; riding it depends on the moving-platform spike.
 
