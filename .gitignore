@@ -44,3 +44,6 @@ Thumbs.db
 
 # Editor-generated search-ignore file
 /.ignore
+
+# Python
+__pycache__/
