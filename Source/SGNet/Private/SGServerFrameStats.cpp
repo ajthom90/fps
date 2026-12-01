@@ -13,7 +13,7 @@ namespace SGServerFrameStatsCVars
 {
 	static float Interval = 5.f;
 	static FAutoConsoleVariableRef CVarInterval(TEXT("sg.Server.FrameStatsInterval"), Interval,
-		TEXT("Seconds between SERVERFRAMES log lines on a server (0 turns them off)."));
+		TEXT("Seconds between SERVERFRAMES log lines on a dedicated server (0 turns them off)."));
 }
 
 bool USGServerFrameStats::ShouldCreateSubsystem(UObject* Outer) const

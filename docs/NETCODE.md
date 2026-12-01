@@ -144,5 +144,5 @@ with `SERVER_ARGS` / `SERVER_CMDS_EXTRA`:
 | Both (300 s) | 60.0 in all 63 windows, worst frame 17.4 ms | 0 of 499 | 13% |
 
 The pacer's yield loop costs about 7% of a core at 60 Hz, well inside the 1 vCPU per match budget.
-Every server logs a `SERVERFRAMES` line each `sg.Server.FrameStatsInterval` seconds (default 5) with
+Every dedicated server logs a `SERVERFRAMES` line each `sg.Server.FrameStatsInterval` seconds (default 5) with
 the achieved rate, frame and wait times and slow frames; `Tools/netcheck-summary.sh` totals them.
