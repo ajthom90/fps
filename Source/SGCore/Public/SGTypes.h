@@ -29,6 +29,12 @@ namespace SGCore
 	/** Fixed server simulation rate in Hz. */
 	inline constexpr int32 ServerTickRate = 60;
 
-	/** Upper bound on how far back the server rewinds hitboxes for lag compensation, in seconds. */
+	/** Upper bound on how far back the server rewinds hitboxes for lag compensation, in seconds (casual). */
 	inline constexpr float MaxLagCompensationSeconds = 0.2f;
+
+	/** Rewind cap for ranked playlists, in seconds (DESIGN.md 3.3). */
+	inline constexpr float RankedMaxLagCompensationSeconds = 0.15f;
+
+	/** Clients render remote players this many snapshots behind the newest one they received. */
+	inline constexpr int32 InterpolationSnapshots = 2;
 }
