@@ -6,8 +6,8 @@
 <text x="966.0" y="423.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+0 m</text>
 <line x1="60" y1="350" x2="960" y2="350" stroke="#ccc" stroke-dasharray="2 4"/>
 <text x="966.0" y="353.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+5 m</text>
-<line x1="60" y1="315.0" x2="960" y2="315.0" stroke="#ccc" stroke-dasharray="2 4"/>
-<text x="966.0" y="318.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+7.5 m</text>
+<line x1="60" y1="294" x2="960" y2="294" stroke="#ccc" stroke-dasharray="2 4"/>
+<text x="966.0" y="297.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+9 m</text>
 <line x1="60" y1="280" x2="960" y2="280" stroke="#ccc" stroke-dasharray="2 4"/>
 <text x="966.0" y="283.3" font-size="10" font-weight="normal" fill="#666" text-anchor="start" font-family="Helvetica,Arial,sans-serif">+10 m</text>
 <line x1="60" y1="210" x2="960" y2="210" stroke="#ccc" stroke-dasharray="2 4"/>
@@ -43,8 +43,8 @@
 <text x="402.0" y="339.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">pipe</text>
 <rect x="600" y="252" width="36" height="168" fill="#4a4f57" stroke="#333"/>
 <text x="618.0" y="339.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">pipe</text>
-<rect x="330" y="315.0" width="360" height="105.0" fill="#8aa0b0" fill-opacity="0.35"/>
-<text x="447.0" y="333.4" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">mist +7.5</text>
+<rect x="330" y="294" width="360" height="126" fill="#8aa0b0" fill-opacity="0.35"/>
+<text x="447.0" y="316.6" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">mist to +9</text>
 <rect x="186" y="224" width="31.5" height="56" fill="#4a4f57" stroke="#333"/>
 <rect x="244.5" y="224" width="36.0" height="56" fill="#4a4f57" stroke="#333"/>
 <text x="262.5" y="255.0" font-size="9" font-weight="normal" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">pump</text>
