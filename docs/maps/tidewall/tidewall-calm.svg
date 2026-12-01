@@ -91,8 +91,10 @@
 <rect x="800.0" y="676.0" width="8.0" height="8.0" fill="#2b2b2b" />
 <rect x="440.0" y="676.0" width="8.0" height="8.0" fill="#2b2b2b" />
 <rect x="752.0" y="676.0" width="8.0" height="8.0" fill="#2b2b2b" />
-<rect x="360.0" y="640.0" width="12.0" height="24.0" fill="#2b2b2b" />
-<rect x="828.0" y="640.0" width="12.0" height="24.0" fill="#2b2b2b" />
+<rect x="360.0" y="632.0" width="12.0" height="48.0" fill="#2b2b2b" />
+<rect x="828.0" y="632.0" width="12.0" height="48.0" fill="#2b2b2b" />
+<rect x="152.0" y="592.0" width="8.0" height="64.0" fill="#2b2b2b" />
+<rect x="1040.0" y="592.0" width="8.0" height="64.0" fill="#2b2b2b" />
 <rect x="584.0" y="576.0" width="32.0" height="160.0" fill="#2b2b2b" />
 <rect x="152.0" y="656.0" width="144.0" height="16.0" fill="#d5ecea" stroke="#557" stroke-width="0.6"/>
 <rect x="904.0" y="656.0" width="144.0" height="16.0" fill="#d5ecea" stroke="#557" stroke-width="0.6"/>
@@ -139,10 +141,10 @@
 <rect x="664.0" y="512.0" width="16.0" height="16.0" fill="#2b2b2b" />
 <rect x="568.0" y="528.0" width="32.0" height="16.0" fill="#2b2b2b" />
 <rect x="600.0" y="528.0" width="32.0" height="16.0" fill="#2b2b2b" />
-<rect x="280.0" y="392.0" width="16.0" height="32.0" fill="#2b2b2b" />
-<rect x="904.0" y="392.0" width="16.0" height="32.0" fill="#2b2b2b" />
-<rect x="136.0" y="368.0" width="12.0" height="80.0" fill="#2b2b2b" />
-<rect x="1052.0" y="368.0" width="12.0" height="80.0" fill="#2b2b2b" />
+<rect x="272.0" y="336.0" width="16.0" height="128.0" fill="#2b2b2b" />
+<rect x="912.0" y="336.0" width="16.0" height="128.0" fill="#2b2b2b" />
+<rect x="112.0" y="288.0" width="12.0" height="256.0" fill="#2b2b2b" />
+<rect x="1076.0" y="288.0" width="12.0" height="256.0" fill="#2b2b2b" />
 <rect x="576.0" y="452.0" width="48.0" height="12.0" fill="url(#low)" stroke="#333"/>
 <circle cx="440.0" cy="400.0" r="24" fill="#3c3c3c" stroke="#111"/>
 <circle cx="760.0" cy="400.0" r="24" fill="#3c3c3c" stroke="#111"/>
@@ -152,12 +154,12 @@
 <rect x="656.0" y="232.0" width="16.0" height="56.0" fill="#c3aee6" stroke="#555" stroke-width="1"/>
 <rect x="216.0" y="272.0" width="144.0" height="96.0" fill="#c3aee6" stroke="#555" stroke-width="1"/>
 <rect x="840.0" y="272.0" width="144.0" height="96.0" fill="#c3aee6" stroke="#555" stroke-width="1"/>
-<rect x="360.0" y="288.0" width="480.0" height="24.0" fill="#c3aee6" stroke="#555" stroke-width="1" fill-opacity="0.35" stroke-dasharray="4 3"/>
+<rect x="360.0" y="288.0" width="480.0" height="27.2" fill="#c3aee6" stroke="#555" stroke-width="1" fill-opacity="0.35" stroke-dasharray="4 3"/>
 <rect x="568.0" y="288.0" width="64.0" height="48.0" fill="#c3aee6" stroke="#555" stroke-width="1" fill-opacity="0.35" stroke-dasharray="4 3"/>
-<rect x="408.0" y="288.0" width="16.0" height="12.0" fill="#2b2b2b" />
-<rect x="776.0" y="288.0" width="16.0" height="12.0" fill="#2b2b2b" />
-<rect x="440.0" y="300.0" width="16.0" height="12.0" fill="#2b2b2b" />
-<rect x="744.0" y="300.0" width="16.0" height="12.0" fill="#2b2b2b" />
+<rect x="408.0" y="288.0" width="16.0" height="14.4" fill="#2b2b2b" />
+<rect x="776.0" y="288.0" width="16.0" height="14.4" fill="#2b2b2b" />
+<rect x="440.0" y="300.8" width="16.0" height="14.4" fill="#2b2b2b" />
+<rect x="744.0" y="300.8" width="16.0" height="14.4" fill="#2b2b2b" />
 <rect x="120.0" y="168.0" width="416.0" height="24.0" fill="#9cc0e6" stroke="#555" stroke-width="1"/>
 <rect x="664.0" y="168.0" width="416.0" height="24.0" fill="#9cc0e6" stroke="#555" stroke-width="1"/>
 <rect x="312.0" y="120.0" width="64.0" height="48.0" fill="#9cc0e6" stroke="#555" stroke-width="1"/>
@@ -268,12 +270,12 @@
 <path d="M653 281.0 L675 295.0 M675 281.0 L653 295.0" stroke="#d32f2f" stroke-width="2"/>
 <rect x="584.0" y="284.0" width="32.0" height="8.0" fill="#2e9e44" />
 <rect x="584.0" y="508.0" width="32.0" height="8.0" fill="#2e9e44" />
-<text x="104.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
-<text x="104.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Gatehouse</text>
-<text x="1096.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
-<text x="1096.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Intake</text>
-<text x="280.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
-<text x="920.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
+<text x="76.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
+<text x="76.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Gatehouse</text>
+<text x="1124.0" y="413.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">SPAWN</text>
+<text x="1124.0" y="425.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Intake</text>
+<text x="240.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
+<text x="960.0" y="451.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Annex</text>
 <text x="320.0" y="549.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Sluice</text>
 <text x="320.0" y="561.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Room</text>
 <text x="880.0" y="549.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Sluice</text>
@@ -292,7 +294,7 @@
 <text x="872.0" y="231.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Apron</text>
 <text x="736.0" y="248.1" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Container Dock</text>
 <text x="600.0" y="503.3" font-size="10" font-weight="bold" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">PUMP HALL</text>
-<text x="600.0" y="531.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Basin Rim</text>
+<text x="488.0" y="531.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Basin Rim</text>
 <text x="600.0" y="567.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">OUTFALL BASIN (open sky)</text>
 <text x="232.0" y="183.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">catwalk</text>
 <text x="968.0" y="183.0" font-size="9" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">catwalk</text>
@@ -304,7 +306,7 @@
 <text x="416.0" y="367.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Door</text>
 <text x="784.0" y="357.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Main</text>
 <text x="784.0" y="367.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">Door</text>
-<text x="600.0" y="277.9" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">North Stairs (landing +3.5)</text>
+<text x="600.0" y="270.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">foyer</text>
 <text x="224.0" y="686.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">ledge</text>
 <text x="976.0" y="686.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">ledge</text>
 <text x="512.0" y="162.7" font-size="8" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">buffers</text>

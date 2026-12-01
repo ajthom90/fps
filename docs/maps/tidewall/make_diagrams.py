@@ -53,11 +53,11 @@ AREAS_CENTRE = [
     (40, 24, 60, 28, "F", "PUMP HALL"),
     (52, 52, 36, 4, "F", "Basin Rim"),
     (52, 56, 36, 24, "T", "OUTFALL BASIN (open sky)"),
-    (40, 24, 60, 3, "G", ""),                         # turbine gallery (sealed in Calm)
+    (40, 24, 60, 3.4, "G", ""),                       # turbine gallery (sealed in Calm)
     (66, 24, 8, 6, "G", ""),                          # gallery Booth
     (62, 2, 16, 15, "U", ""),                         # crane deck
 ]
-GALLERY = [(40, 24, 60, 3), (66, 24, 8, 6)]
+GALLERY = [(40, 24, 60, 3.4), (66, 24, 8, 6)]
 # tunnel ledges (dry walkway at -2.5 m)
 LEDGES_WEST = [(14, 70, 18, 2), (32, 73, 20, 2), (10, 62, 4, 10), (36, 65, 4, 2), (31, 70, 3, 5)]
 # full-height solids: (x, y, w, h, level) -- level is where it blocks sight
@@ -69,21 +69,21 @@ SOLIDS_WEST = [
     (44, 30, 2, 2, "F"), (44, 46, 2, 2, "F"),         # crates
     (54, 24, 3, 7, "F"), (64, 29, 2, 7, "F"),         # north aisle pipe banks P1, P2
     (54, 45, 3, 7, "F"), (64, 40, 2, 7, "F"),         # south aisle pipe banks
-    (46, 24, 2, 1.5, "G"), (50, 25.5, 2, 1.5, "G"),   # gallery ducts (staggered, 1.5 m lanes)
+    (46, 24, 2, 1.8, "G"), (50, 25.6, 2, 1.8, "G"),   # gallery ducts (staggered, overlapping, 1.6 m lanes)
     (36, 13, 2, 2, "U"),                              # apron crate stack
     (60, 52, 2, 2, "R"), (66, 54, 4, 2, "R"),         # Rim pump housings (break the Rim line)
-    (30, 37, 2, 4, "F"),                              # Annex loading counter (breaks Annex -> Main Door line)
-    (12, 34, 1.5, 10, "F"),                           # spawn hall baffle wall facing the Annex door
+    (29, 30, 2, 16, "F"),                             # Annex loading counter (breaks lines through the Main Door)
+    (9, 24, 1.5, 32, "F"),                            # spawn hall baffle wall (spawn points sit behind it, x < 8)
     (18, 69.5, 1, 1, "T"), (24, 69.5, 1, 1, "T"), (30, 69.5, 1, 1, "T"),   # culvert pillars, seg 1
     (38, 72.5, 1, 1, "T"), (44, 72.5, 1, 1, "T"), (50, 72.5, 1, 1, "T"),   # culvert pillars, seg 2
-    (40, 68, 1.5, 3, "T"),                            # old sluice-gate post, mid-channel
+    (40, 67, 1.5, 6, "T"), (14, 62, 1, 8, "T"),                            # old sluice-gate post, mid-channel
 ]
 SOLIDS_CENTRE = [
     (64, 7, 12, 6, "U"),                              # crane machinery house
     (62, 2, 1.5, 1.5, "UD"), (76.5, 2, 1.5, 1.5, "UD"), (62, 15.5, 1.5, 1.5, "UD"), (76.5, 15.5, 1.5, 1.5, "UD"),
     (64, 9, 12, 7, "D"),                              # crane pit (dock level, under the deck)
     (68, 60, 4, 20, "T"),                             # Outfall Valve Tower (bridge passes through a gate)
-    (68, 72.5, 1, 1.5, "B"), (71, 74, 1, 1.5, "B"),   # staggered hoist housings in the gate (1.5 m lanes)
+    (68, 72.3, 1, 1.8, "B"), (71, 73.9, 1, 1.8, "B"), # staggered hoist housings in the gate (1.6 m lanes)
 ]
 WINCH_HOUSES_WEST = [(34, 3, 8, 6)]                   # walls block sight (door + window)
 LOWCOVER_WEST = [(58, 63, 3, 2), (60, 70, 3, 2), (39, 16, 3, 1)]   # basin baffles 1.2 m; apron low cover
@@ -145,14 +145,14 @@ def zones():
     z["ground 0 (spawn, Annex, hall; Calm doors open)"] = dict(
         walk=hall, region=hall, solids=zone_solids("F"),
         circles=[(x, y, 3) for (x, y) in DRUMS_WEST] + [(W - x, y, 3) for (x, y) in DRUMS_WEST],
-        spawn=both([(0, 22, 10, 36)]))
+        spawn=both([(0, 22, 8, 36)]))
     rim = [(52, 52, 36, 4)] + both([(42, 53, 10, 3), (28, 52, 14, 10)])
     z["rim 0 / passages / sluice rooms"] = dict(walk=rim, region=rim, solids=zone_solids("R"), circles=[])
     gal = GALLERY + both([(22, 22, 18, 12)])
     z["gallery +3.5 (Surge, Mezz to Mezz)"] = dict(walk=gal, region=gal, solids=zone_solids("G"), circles=[])
     low = both([(14, 62, 18, 10), (32, 65, 20, 10), (10, 62, 4, 10)]) + [(52, 56, 36, 24)]
     z["spillway + basin -4"] = dict(walk=low, region=low, solids=zone_solids("T"), circles=[])
-    br = both([(32, 73, 20, 2), (31, 70, 3, 5), (14, 70, 18, 2)]) + [(52, 72.5, 36, 3)]
+    br = both([(32, 73, 20, 2), (31, 70, 3, 5), (14, 70, 18, 2)]) + [(52, 72.3, 36, 3.4)]
     z["ledge + bridge (Surge)"] = dict(walk=br, region=br, solids=zone_solids("B"), circles=[])
     return z
 
@@ -206,42 +206,80 @@ def walk_points(z, step=1.0, inset=0.5):
             i += step
     return pts
 
-def spawn_exposure(step=2.0):
-    """Longest clear line from outside a spawn hall to its inner spawn area (x < 10 / x > 130)."""
+def spawn_exposure(step=1.0):
+    """Clear lines from anywhere outside a spawn hall to its inner spawn area."""
+    import numpy as np
     out = []
     for name, z in zones().items():
         if "spawn" not in z: continue
         pts = walk_points(z, step, 0.42)
-        inner = [p for p in pts if inside(p[0], p[1], z["spawn"])]
-        outer = [p for p in pts if not inside(p[0], p[1], both([(0, 22, 16, 36)]))]
-        for a in outer:
-            for b in inner:
-                if clear(a, b, z): out.append((math.dist(a, b), a, b))
+        inner = np.array([p for p in pts if inside(p[0], p[1], z["spawn"])])
+        outer = np.array([p for p in pts if not inside(p[0], p[1], both([(0, 22, 16, 36)]))])
+        for k in range(0, len(outer), 50):
+            o_ = outer[k:k + 50]
+            A = np.repeat(o_, len(inner), 0); B = np.tile(inner, (len(o_), 1))
+            ok = _clear_batch(A, B, z, np)
+            for a, b in zip(A[ok], B[ok]):
+                out.append((round(float(np.linalg.norm(a - b)), 1), tuple(a), tuple(b)))
     return out
 
-def check_sightlines(step=0.5, floor=35.0):
-    """Longest clear line per zone. Candidate pairs longer than `floor` are tested
-    longest-first; the first clear one is the answer."""
+def _clear_batch(A, B, z, np):
+    """Vectorised version of clear() for arrays of segment endpoints A, B (K x 2)."""
+    K = len(A)
+    ok = np.ones(K, bool)
+    L = np.linalg.norm(B - A, axis=1)
+    n = int(np.ceil(L.max() / 0.5)) + 1
+    t = np.linspace(0, 1, n)[None, :, None]
+    P = A[:, None, :] + t * (B - A)[:, None, :]            # K x n x 2
+    inside_any = np.zeros(P.shape[:2], bool)
+    for (x, y, w, h) in z["region"]:
+        inside_any |= (P[..., 0] >= x) & (P[..., 0] <= x + w) & (P[..., 1] >= y) & (P[..., 1] <= y + h)
+    ok &= inside_any.all(1)
+    d = B - A
+    for (x, y, w, h) in z["solids"]:
+        t0 = np.zeros(K); t1 = np.ones(K); hit = np.ones(K, bool)
+        for p_, q_ in ((-d[:, 0], A[:, 0] - x), (d[:, 0], x + w - A[:, 0]), (-d[:, 1], A[:, 1] - y), (d[:, 1], y + h - A[:, 1])):
+            zero = p_ == 0
+            hit &= ~(zero & (q_ <= 0))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                tt = np.where(zero, 0, q_ / np.where(zero, 1, p_))
+            t0 = np.where(~zero & (p_ < 0), np.maximum(t0, tt), t0)
+            t1 = np.where(~zero & (p_ > 0), np.minimum(t1, tt), t1)
+        hit &= t0 < t1
+        ok &= ~hit
+    for (cx, cy, r) in z["circles"]:
+        L2 = (d ** 2).sum(1) + 1e-9
+        tt = np.clip(((cx - A[:, 0]) * d[:, 0] + (cy - A[:, 1]) * d[:, 1]) / L2, 0, 1)
+        px_ = A[:, 0] + tt * d[:, 0]; py_ = A[:, 1] + tt * d[:, 1]
+        ok &= (px_ - cx) ** 2 + (py_ - cy) ** 2 >= r * r
+    return ok
+
+def check_sightlines(step=0.5, floor=35.0, verbose=True):
+    """Longest clear line per zone: candidate pairs longer than `floor`, tested longest-first in batches."""
     import numpy as np
     worst = {}
     for name, z in zones().items():
-        pts = np.array(walk_points(z, step, 0.42), dtype=np.float32)
+        pts = np.array(walk_points(z, step, 0.42), dtype=np.float64)
         I, J, D = [], [], []
         for s0 in range(0, len(pts), 1000):
             blk = pts[s0:s0 + 1000]
-            d = np.sqrt(((blk[:, None, :] - pts[None, :, :]) ** 2).sum(-1))
-            ii, jj = np.nonzero(d > floor)
+            dd = np.sqrt(((blk[:, None, :] - pts[None, :, :]) ** 2).sum(-1))
+            ii, jj = np.nonzero(dd > floor)
             m = jj > ii + s0
-            I.append(ii[m] + s0); J.append(jj[m]); D.append(d[ii[m], jj[m]])
+            I.append(ii[m] + s0); J.append(jj[m]); D.append(dd[ii[m], jj[m]])
         best = (0.0, None, None)
-        if I:
-            I, J, D = np.concatenate(I), np.concatenate(J), np.concatenate(D)
-            for k in np.argsort(-D):
-                a, b = tuple(map(float, pts[I[k]])), tuple(map(float, pts[J[k]]))
-                if clear(a, b, z):
-                    best = (float(D[k]), a, b)
-                    break
+        I, J, D = np.concatenate(I), np.concatenate(J), np.concatenate(D)
+        order = np.argsort(-D)
+        for b0 in range(0, len(order), 4000):
+            idx = order[b0:b0 + 4000]
+            ok = _clear_batch(pts[I[idx]], pts[J[idx]], z, np)
+            if ok.any():
+                k = idx[np.argmax(ok)]
+                best = (float(D[k]), tuple(pts[I[k]]), tuple(pts[J[k]]))
+                break
         worst[name] = best
+        if verbose:
+            print(f"  .. {name}: {best[0]:.1f} m", flush=True)
     return worst
 
 def px(x): return MX + x * S
@@ -332,8 +370,8 @@ def build(state):
         o.append(rect(x, y, w, h, "url(#low)", 'stroke="#333"'))
     # gantry bridge
     if surge:
-        o.append(rect(52, 72.5, 16, 3, "#e0a040", 'stroke="#7a4d00" stroke-width="1.5"'))
-        o.append(rect(72, 72.5, 16, 3, "#e0a040", 'stroke="#7a4d00" stroke-width="1.5"'))
+        o.append(rect(52, 72.3, 16, 3.4, "#e0a040", 'stroke="#7a4d00" stroke-width="1.5"'))
+        o.append(rect(72, 72.3, 16, 3.4, "#e0a040", 'stroke="#7a4d00" stroke-width="1.5"'))
         for (x, y, w, h, tag) in SOLIDS_CENTRE:
             if tag == "B": o.append(rect(x, y, w, h, "#2b2b2b"))
         o.append(text(px(60), py(77), "GANTRY BRIDGE (-1 m)", 9, "bold"))
@@ -361,7 +399,8 @@ def build(state):
         if lab.startswith("OUTFALL"): cy = 58.5
         if lab == "Container Dock": cx, cy = 87, 18.6
         if lab == "Basin Rim": cx, cy = 56, 54
-        if lab == "Annex": cy = y + 24
+        if lab == "Annex": cx, cy = (x + 5 if x < 70 else x + 15), y + 24
+        if lab.startswith("SPAWN"): cx = 4.5 if x < 70 else 135.5
         if lab == "Apron": cx, cy = x + 8, y + 4.5
         if "Spillway" in lab and y == 62: cy = 64
         if "Spillway" in lab and y == 65: cy = 67
@@ -497,7 +536,7 @@ if __name__ == "__main__":
         for name, (d, a, b) in check_sightlines().items():
             flag = "OK " if d <= CAP else "OVER"
             bad |= d > CAP
-            print(f"{flag} {name}: longest clear line {d:.1f} m  {a} -> {b}")
+            print(f"{flag} {name}: longest clear line {d:.1f} m  {a} -> {b}" if a else f"OK  {name}: nothing over 35 m", flush=True)
         exp = spawn_exposure()
         print(("OVER" if exp else "OK ") + f" spawn halls: {len(exp)} clear lines from outside into the inner spawn area")
         for e in exp[:5]: print("   ", e)

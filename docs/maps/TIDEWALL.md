@@ -24,7 +24,7 @@ The map is **mirrored** across its north–south centre line, so West and East a
 
 ### 2.1 Diagrams
 
-The diagrams are generated from one table of blockout shapes in [`tidewall/make_diagrams.py`](tidewall/make_diagrams.py). Change the table and rerun the script; `--check` measures the longest clear sightline in every zone against the 55 m cap (§3).
+The diagrams are generated from one table of blockout shapes in [`tidewall/make_diagrams.py`](tidewall/make_diagrams.py). Change the table and rerun the script; `--check` measures the longest clear sightline in every zone against the 55 m cap and confirms the spawns are screened (§3). It takes about ten minutes.
 
 **Calm (before the Shift):**
 
@@ -51,7 +51,7 @@ Callouts are named so a player can say them in one breath. West names are listed
 
 | Callout | Where (x, y) | Level | What it is |
 |---|---|---|---|
-| **Gatehouse** / **Intake** | 0–16, 22–58 | 0 | Spawn: a roofed loading hall (§4.1). Exits: Gatehouse Stair (up), dock steps, the Annex door passage (16–20, 36–42), and the Culvert Stair (down). A baffle wall (12–13.5, 34–44) faces the Annex door. |
+| **Gatehouse** / **Intake** | 0–16, 22–58 | 0 | Spawn: a roofed loading hall (§4.1). Exits: Gatehouse Stair (up), dock steps, the Annex door passage (16–20, 36–42), and the Culvert Stair (down). A 32 m baffle wall (9–10.5, 24–56) screens the spawn points (x < 8) from every exit. |
 | **Gatehouse Stair** | 11–14, 12–24.5 | 0 → +7 | Straight stair, two 5.5 m flights with a landing, starting 2.5 m inside the spawn hall and arriving on the catwalk. |
 | **Catwalk** | 10–62, 9–12 | +7 | 3 m walkway along the ocean face. Opaque steel floor that blocks bullets; 1.0 m solid parapets. |
 | **Winch House** | 34–42, 3–9 | +7 | Room on the seaward side of the catwalk, with a door to the catwalk and a window facing the Apron. |
@@ -64,20 +64,20 @@ Callouts are named so a player can say them in one breath. West names are listed
 | **Crane Deck** | 62–78, 2–17 | +7 | Centre platform under a portal crane. The solid **crane machinery house** (64–76, 7–13) splits it into a seaward path and a landward path. |
 | **Crane Pit** | 64–76, 9–16 | −2 | Solid machinery under the deck. Dock traffic passes north or south of it. |
 | **North Stairs** | 61–68.5 and 71.5–79, 17–24 | +7 → +3.5 → 0 | Two mirrored switchbacks, flights running east–west. West side: the upper flight (63–68.5, 17–20) runs west from the Crane Deck down to the **+3.5 landing** (61–63, 17–24), which has a door into the turbine gallery (shuttered in Calm). The lower flight (63–68.5, 20.5–23.5) runs back east to the 0 m **foyer** (68–72, 20–24) outside the North Door, shared by both sides. |
-| **Annex** | 20–40, 20–52 | 0 and +3.5 | Each team's two-storey connector between spawn and hall. A full-height loading counter (30–32, 37–41) stops a line from the spawn door through the Main Door. The **Mezz** (22–40, 22–34, +3.5) leads up to the catwalk and, after the Shift, into the gallery. |
+| **Annex** | 20–40, 20–52 | 0 and +3.5 | Each team's two-storey connector between spawn and hall. A full-height loading counter (29–31, 30–46) stops lines from the hall through the Main Door into the Annex and spawn passage. The **Mezz** (22–40, 22–34, +3.5) leads up to the catwalk and, after the Shift, into the gallery. |
 | **Pump Hall** | 40–100, 24–52 | 0 | The central hall. Four turbine drums (6 m wide, 5 m tall) in a row at y = 38, with the 12 m **Plaza** between the middle pair. **Pipe banks** (full-height) stand in the north and south aisles at x 54–57 and 64–66 (and their mirrors). A 1 m console sits south of the Plaza; the two gallery stairs rise from its north side. |
 | **Main Doors** | x = 40 and x = 100, y 35–41 | 0 | 6 m blast doors from each Annex into the hall. **Open in Calm, sealed in Surge.** |
 | **North Door / South Door** | 68–72, at y = 24 and y = 52 | 0 | 4 m doors in the middle of the hall's long walls. Always open. |
-| **Turbine Gallery** | 40–100, 24–27 | +3.5 | 3 m walkway along the inside of the hall's north wall. **Shuttered in Calm** (seen from the floor as a closed walkway; nothing can be seen or shot through it), **open in Surge.** Two staggered duct housings on each side (x 46 and 50) make a chicane with 1.5 m lanes. Entrances: both Mezzes, both North Stairs landings, and the two gallery stairs into the Booth. |
+| **Turbine Gallery** | 40–100, 24–27.4 | +3.5 | 3.4 m walkway along the inside of the hall's north wall. **Shuttered in Calm** (seen from the floor as a closed walkway; nothing can be seen or shot through it), **open in Surge.** Two staggered, overlapping duct housings on each side (x 46 and 50) make a chicane with 1.6 m lanes. Entrances: both Mezzes, both North Stairs landings, and the two gallery stairs into the Booth. |
 | **Booth** | 66–74, 24–30 | +3.5 | The widened centre of the gallery, overlooking the Plaza. Two 3 m **gallery stairs** (66–69 and 71–74, y 30–35.5) climb into it from the Plaza, gated shut in Calm. |
 | **Basin Rim** | 52–88, 52–56 | 0 | Walkway along the basin's north edge, outside the South Door. Full-height pump housings (60–62 × 52–54, 66–74 × 54–56 and mirror) break the line along it. Two **basin stairs** (54–57 and 83–86, y 56–64, with a landing) drop to the basin floor. |
 | **Rim Passage** | 42–52, 53–56 | 0 → −1.5 | Ramp from the Rim to the Sluice Room. |
 | **Sluice Room** | 28–42, 52–62 | −1.5 | Dry control room. Ways in: Annex stair (32–36, 48–52), Rim Passage, and a stair (36–40, 62–65) down to the **Sluice Landing** (36–40, 65–67, −2.5) on the channel's north side, with steps into the channel. |
-| **Spillway** (tunnel) | 14–32 × 62–72, then 32–52 × 65–75 | −4 | Covered tunnel in two offset segments with a 3.8 m ceiling. Each has an 8 m channel and a 2 m **Ledge** at −2.5 m along the south wall. Culvert pillars every 6 m on the channel edge, and an old **gate post** mid-channel at x 40. A **Ledge jog** walkway (31–34, 70–75, −2.5) links the two segments' Ledges, so the Ledge is continuous. |
-| **Culvert Stair** | 10–14, 58–62 | 0 → −2.5 | Spawn exit down to the **Culvert Landing** (10–14, 62–72, −2.5), which joins the Ledge directly and has steps down into the channel. The dry route needs no mantle. |
+| **Spillway** (tunnel) | 14–32 × 62–72, then 32–52 × 65–75 | −4 | Covered tunnel in two offset segments with a 3.8 m ceiling. Each has an 8 m channel and a 2 m **Ledge** at −2.5 m along the south wall. Culvert pillars every 6 m on the channel edge, and an old **gate post** (40–41.5, 67–73) that reaches from the Ledge wall into the channel, leaving waders a 2 m lane on the north side, and a full-height pier (14–15, 62–70) so the Culvert Landing opens onto the Ledge only. A **Ledge jog** walkway (31–34, 70–75, −2.5) links the two segments' Ledges, so the Ledge is continuous. |
+| **Culvert Stair** | 10–14, 58–62 | 0 → −2.5 | Spawn exit down to the **Culvert Landing** (10–14, 62–72, −2.5), which joins the Ledge directly (steps from the Ledge lead down into the channel). The dry route needs no mantle. |
 | **Basin** | 52–88, 56–80 | −4 | Open-sky outfall basin. Four 1.2 m concrete **baffles** give low cover in Calm. |
 | **Valve Tower** | 68–72, 60–80 | −4 to +6 | Solid tower in the middle of the basin and the lower lane's landmark. It splits the basin floor into west and east halves, joined only by the 4 m strip along the Rim (y 56–60). |
-| **Bridge** | 52–88, 72.5–75.5 | −1 | Gantry bridge. **Stowed overhead in Calm; lowered in Surge.** It joins the two tunnel Ledges via 5 m end ramps and passes through a gate in the Valve Tower, where two staggered 1 m hoist housings make a chicane with 1.5 m lanes. |
+| **Bridge** | 52–88, 72.3–75.7 | −1 | Gantry bridge. **Stowed overhead in Calm; lowered in Surge.** It joins the two tunnel Ledges via 5 m end ramps and passes through a gate in the Valve Tower, where two staggered, overlapping 1 m hoist housings make a chicane with 1.6 m lanes. |
 
 ### 2.4 How the lanes connect
 
@@ -100,12 +100,16 @@ Ranges use the DESIGN.md weapon classes: CQ < 10 m, mid 10–30 m, long 30–55 
 
 | Zone | Longest clear line | Where |
 |---|---|---|
-| Upper (+7) | 53 m | Gatehouse Stair top to the crane machinery house |
-| Dock (−2) | 47 m | West dock to the buffer passage |
-| Hall floor (0) | 40 m | Main Door to the far end of the north aisle |
-| Gallery (+3.5, Surge) | 43 m | Duct chicane to duct chicane, through the Booth |
-| Spillway and Basin (−4) | 54 m | Tunnel west end to the Valve Tower |
-| Ledge and Bridge (Surge) | 37 m | Ledge to the Valve Tower gate |
+| Upper (+7) | 54 m | Gatehouse Stair top to the crane machinery house |
+| Dock (−2) | 48 m | West dock to the buffer passage |
+| Ground (0): spawn, Annex, spawn passage and hall, Main Doors open | 50 m | North aisle through the East Main Door into the East Annex |
+| Rim, Rim Passages and Sluice Rooms (0 / −1.5) | 50 m | Rim to the far Sluice Room |
+| Gallery and Mezzes (+3.5, Surge) | 44 m | Duct chicane to duct chicane, through the Booth |
+| Spillway, Culvert Landing and Basin (−4) | 53 m | West tunnel to the Valve Tower |
+| Ledges and Bridge (Surge) | 40 m | Ledge to the Valve Tower gate |
+| Spawn screening | none | No clear line from anywhere outside a spawn hall to its spawn points |
+
+The check samples a 0.5 m grid, 0.42 m (one capsule radius) in from every wall, and tests the longest candidate lines first.
 
 The check is 2D: it ignores lines between levels (for example from the Rim down into the basin). Those are listed below.
 
@@ -130,7 +134,7 @@ The check is 2D: it ignores lines between levels (for example from the Rim down 
 
 ### 4.1 Skirmish and Relay (respawn)
 
-- **Home spawn** (Gatehouse / Intake): 12 spawn points inside a **roofed loading hall**. Four exits, each turned 90° from the lane it feeds, so no line from outside reaches the spawn points. It is always valid.
+- **Home spawn** (Gatehouse / Intake): 12 spawn points inside a **roofed loading hall**, all behind a full-height baffle wall (x < 8). Four exits; the sightline check confirms no line from outside the hall reaches the spawn points. It is always valid.
 - **Enemies in the spawn hall** get a 3 s warning, then take rising damage. This stops spawn camping without one-way doors, which would trap the home team.
 - **Forward clusters**, used only when they score as safe: **Annex** (6 points on the Annex ground floor) and **Dock** (4 points at x 18–28, under the opaque catwalk).
 - **Scoring** (per point): no enemy within 18 m; no enemy line of sight; no teammate killed within 10 m in the last 5 s; bonus for being near living teammates. Ties go to Home.
@@ -224,7 +228,7 @@ The server runs the whole sequence from the match clock, so every client sees th
 | Lane | Calm | Surge | Net effect |
 |---|---|---|---|
 | Upper | Catwalks, crane, dock | Unchanged | The steady lane. It gets more traffic in Surge because mid and lower slow down. |
-| Mid | Hall floor through the Main Doors; Plaza brawl | Main Doors sealed. The floor is reached only by the North and South Doors, or by dropping from the gallery. The gallery is the route, with height over the floor. | Mid moves up and gets narrower (3 m, with 1.5 m chicanes). The Booth is the prize. |
+| Mid | Hall floor through the Main Doors; Plaza brawl | Main Doors sealed. The floor is reached only by the North and South Doors, or by dropping from the gallery. The gallery is the route, with height over the floor. | Mid moves up and gets narrower (3.4 m, with 1.6 m chicane lanes). The Booth is the prize. |
 | Lower | Dry channel with ankle-deep puddles, fast. Baffles give cover. No bridge. | Channel and basin flooded to 1.1 m. The Ledge stays dry: fast but single-file. The Bridge crosses the basin. Baffles show only 0.1 m above the water, so they no longer give cover. | The flank becomes a choice: wade slowly with cover from the culvert pillars, or run the Ledge and Bridge, fast and exposed to the Rim. |
 
 ### 6.3 Movement metrics (blockout values, tuned in M1)
@@ -265,8 +269,8 @@ Mirror symmetry means both teams have the same timings in Skirmish and Relay. Wa
 |---|---|
 | Player capsule | 0.42 m radius, 1.8 m tall; eye height 1.65 m standing, 1.1 m crouched |
 | Doors | 2 m minimum, 4 m standard, 6 m Main Doors; 3 m tall |
-| Corridors | 3 m standard; 1.5 m chicanes are the narrowest point anywhere |
-| Catwalks and gallery | 3 m wide; opaque floors that block bullets; 1.0 m solid parapets |
+| Corridors | 3 m standard; the 1.6 m chicane lanes in the gallery and bridge gate are the narrowest points anywhere |
+| Catwalks and gallery | 3 m wide (gallery 3.4 m); opaque floors that block bullets; 1.0 m solid parapets |
 | Low cover | 1.0–1.2 m: hides a crouched player, standing players shoot over it |
 | Full cover | 2.0 m and up |
 | Stairs | 0.18 m risers, 0.28 m treads (about 1.55 m of run per metre of rise), 3 m wide flights, a landing at least every 3.5 m of rise. Check: Gatehouse Stair 7 m = two 5.5 m flights + 1.5 m landing = 12.5 m; Winch Stair 9 m = three 4.7 m flights stacked in a 6 × 8 m tower; basin stairs 4 m = 6.2 m + landing in 8 m; North Stairs 3.5 m per flight = 5.5 m; Culvert Stair 2.5 m = 3.9 m in 4 m. |
