@@ -240,7 +240,8 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Size / modes:** Medium-large · Skirmish, Core Rush, FFA
 - **Place:** A freight switching yard beside a geothermal plant, with steam vents and ash-covered rolling stock.
 - **Layout:** Wide yard of parallel tracks with boxcars as cover, flanked by a roundhouse and a control tower.
-- **Shift — Core Haul:** an automated core-hauler crawls through on the central track, carrying the cover with it and splitting the yard in two while it passes.
+- **Layout detail:** `docs/maps/CINDERYARD.md`.
+- **Shift — Core Haul:** an automated core-hauler crawls out of the roundhouse onto the central track and pushes the parked cars together into one train, carrying their cover with it and splitting the yard in two for the rest of the match.
 - **Notes:** Riding the hauler depends on the M0 moving-platform spike. Fallback: it is a moving obstacle that can't be ridden.
 
 ### 4. Lanternfall
