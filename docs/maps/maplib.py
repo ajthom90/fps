@@ -134,6 +134,10 @@ class Map:
         """water, mist, hazard, light (emergency light pool), void (open drop)."""
         self._add(dict(t="overlay", shape=shape, kind=kind, states=states, lvl=lvl), twin)
 
+    def backdrop(self, shape, fill):
+        """Drawn under everything (for example a dome outline). Not part of any check."""
+        self._add(dict(t="backdrop", shape=shape, fill=fill), False)
+
     def label(self, x, y, text, size=9, twin=True, states=None, bold=False, fill="#222"):
         self._add(dict(t="label", at=(x, y), text=text, size=size, states=states, bold=bold, fill=fill), twin)
 
@@ -204,6 +208,9 @@ class Map:
             o.append(f'<line x1="{self.px(0)-6}" y1="{self.py(t)}" x2="{self.px(0)}" y2="{self.py(t)}" stroke="#666"/>')
             o.append(text(self.px(0) - 10, self.py(t), str(t), 9, fill="#666", anchor="end"))
         live = [it for it in self.items if self.live(it, state)]
+        for it in live:
+            if it["t"] == "backdrop":
+                o.append(self.svg_shape(it["shape"], f'fill="{it["fill"]}" stroke="#999" stroke-dasharray="4 3"'))
         for lvl in self.level_order:
             for it in live:
                 if it["t"] == "area" and it["lvl"] == lvl:
@@ -428,6 +435,7 @@ class _Grid:
         self.dist = _chebyshev(blocked, np) * CELL                 # metres, conservative
         walk = _raster(zone["walk"], nx, ny, np) & ~sol
         self.stand = walk & (self.dist >= CAPSULE + CELL)
+        self.dstand = _chebyshev(self.stand, np) * CELL            # distance to the nearest standable cell
         self.spawn = _raster(zone["spawn"], nx, ny, np) & self.stand if zone["spawn"] else None
         self.damage = _raster(zone["damage"], nx, ny, np) if zone["damage"] else None
 
@@ -458,6 +466,23 @@ class _Grid:
             idx = idx[~(hit | over)]
         return t
 
+    def backoff(self, O, Dv, t):
+        """Walk each ray back from t to the last standable cell, jumping by the distance to standable ground."""
+        np = self.np
+        t = t.copy(); idx = np.arange(len(O))
+        for _ in range(4000):
+            if len(idx) == 0: break
+            p = O[idx] + Dv[idx] * t[idx, None]
+            c = np.clip((p[:, 0] / CELL).astype(int), 0, self.nx - 1)
+            r = np.clip((p[:, 1] / CELL).astype(int), 0, self.ny - 1)
+            dd = self.dstand[r, c]
+            ok = dd <= 0
+            t[idx] -= np.where(ok, 0, np.maximum(dd - 1.5 * CELL, 0.5 * CELL))
+            neg = t[idx] <= 0
+            t[idx[neg]] = 0
+            idx = idx[~(ok | neg)]
+        return t
+
     def standable_at(self, p):
         np = self.np
         c = np.clip((p[:, 0] / CELL).astype(int), 0, self.nx - 1)
@@ -466,31 +491,24 @@ class _Grid:
 
 
 def longest_line(g, step, rays=720):
+    """Longest clear line between two standable points. Rays are cast from every standable grid point;
+    each ray's clear length is then walked back to the last standable point on it (a ray may cross open
+    air, such as a drop or an atrium, before it hits something)."""
     np = g.np
     O = g.points(g.stand, step)
     if len(O) == 0: return 0.0, None, None
     ang = np.arange(rays) * (2 * math.pi / rays)
     U = np.stack([np.cos(ang), np.sin(ang)], 1)
     L = math.hypot(g.nx, g.ny) * CELL
-    cands = []
+    best = (0.0, None, None)
     for s0 in range(0, len(O), 150):
         o = O[s0:s0 + 150]
         OO = np.repeat(o, rays, 0); UU = np.tile(U, (len(o), 1))
-        t = g.trace(OO, UU, L)
-        top = np.argsort(-t)[:50]
-        cands += [(float(t[k]), OO[k], UU[k]) for k in top]
-    cands.sort(key=lambda c: -c[0])
-    best = (0.0, None, None)
-    for t, o, u in cands:
-        if t <= best[0]: break
-        # back off to the last standable point on the ray
-        s = t
-        while s > best[0]:
-            p = (o + u * s)[None, :]
-            if g.standable_at(p)[0]:
-                best = (s, tuple(round(float(v), 1) for v in o), tuple(round(float(v), 1) for v in o + u * s))
-                break
-            s -= CELL / 2
+        t = g.backoff(OO, UU, g.trace(OO, UU, L))
+        k = int(np.argmax(t))
+        if t[k] > best[0]:
+            e = OO[k] + UU[k] * t[k]
+            best = (float(t[k]), tuple(round(float(v), 1) for v in OO[k]), tuple(round(float(v), 1) for v in e))
     return best
 
 
