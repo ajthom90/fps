@@ -60,10 +60,10 @@ West names are listed; East twins use "East". The Haul Line, the Coupler Gap, th
 | **Haul Line** | x 78.4–81.6 (the track at 79.5–80.5) | 0 | The centre track. **Parked:** four cars stand on it: a coupled pair (y 26–46.5) and two singles (52–62 and 68–79). The hauler waits in its shed. |
 | **Coupler Gap** | 78.4–81.6, 46.5–52 | 0 | The 5.5 m gap between the coupled pair and the middle car: the most direct crossing of the centre in Parked. A **buffer stop** (73–76, 50–53, and twin) stands at each mouth, so the gap is entered at an angle. |
 | **Haul Line crossings (Parked)** | y 22–26, 46.5–52, 62–68, 79–94 | 0 | The four ground crossings of the centre: the **north band** in front of the roundhouse, the Coupler Gap, the **mid gap** and the wide **south gap** in front of the tower. |
-| **West Stall Hall** | 46–71.5, 0–22 | 0 | The roundhouse's west half: three engine stalls (dividers at x 50, 58 and 66; the x 58 divider runs to y 17.5, leaving a 3.5 m pass under the gallery), two parked locomotives, two sand hopper columns. Two doors (x 52–58 and 62–68) open south onto the north band. The **gallery stair** (47–50, 8.3–16) climbs south from the west stall to the gallery; it is reached round the end of the short first divider (x 50, y 0–6), past the shortened locomotive (2.8 m). |
+| **West Stall Hall** | 46–71.5, 0–22 | 0 | The roundhouse's west half: three engine stalls (dividers at x 50, 58 and 66; the x 58 divider runs to y 17.5, leaving a 3.5 m pass under the gallery), two parked locomotives, two sand hopper columns. Two doors (x 52–58 and 62–68) open south onto the north band. The **gallery stair** (47–50, 8.3–16) climbs south from the west stall to the gallery; it is reached round the end of the short first divider (x 50, y 0–5.5), through a 2.8 m opening. |
 | **Hauler shed** | 71.5–88.5, 0–21 | — | The middle of the roundhouse, out of bounds, walled off from both stall halls (shed walls at x 70.5–71.5 and twin). The hauler waits here. Its **track door** (78.4–81.6, y 21–22) opens only while the hauler leaves. |
 | **Roundhouse Gallery** | 47–113, 16–21 | +4 | An enclosed walkway (solid walls, roof) along the roundhouse's south wall, over the shed and the track door, joining the two stall halls. A **chicane** of two pipe housings over the shed (73.5–75 at y 16–18.5, and the centre block 78.5–81.5 at y 18.5–21) leaves a 2.5 m pass and breaks the gallery's end-to-end line. The hauler (3.4 m) passes under its floor. |
-| **Steam Trench** | 54–106, 55.5–60.5 | −2.5 | A covered steam culvert (floor at −2.8, deck 0.3 m thick at 0, 2.5 m headroom) running under Aisle B, siding W3, Aisle C and the Haul Line. The deck is part of the yard floor; the culvert is reached only by its stairs. **Valve housings** (64–66 at y 55.5–58.1, and 70–72 at y 57.9–60.5, with twins) make a double jog on each side. |
+| **Steam Trench** | 54–106, 55.5–60.5 | −2.5 | A covered steam culvert (floor at −2.5, under a 0.3 m deck at 0, so 2.2 m headroom for a 1.8 m capsule) running under Aisle B, siding W3, Aisle C and the Haul Line. The deck is part of the yard floor; the culvert is reached only by its stairs. **Valve housings** (64–66 at y 55.5–58.1, and 70–72 at y 57.9–60.5, with twins) make a double jog on each side. |
 | **Trench stairs** | 50–54, 56–60 (Aisle B); 70–73, 51.5–55.5 (Aisle C) | 0 → −2.5 | Two ways in on each side: the **Aisle B stair** drops east into the trench's west end, and the **Aisle C stair** climbs north out of the trench into Aisle C, 8 m from the Coupler Gap. Both stairwells are railed on every side but their open ends. |
 | **Core room** | 74–86, 53.5–62.5 | −2.5 | The trench widens to 9 m under the Haul Line. An **island housing** (78.5–81.5, 56.5–59.5) stands in the middle with a 3 m pass on each side. The **core** spawns at (80, 55), in the north pass. |
 | **Control Tower** | 72–78.4, 94–110 (with East twin) | 0 / +4 | A two-part tower straddling the Haul Line, which runs through a walled tunnel under it (x 78.4–81.6). Each half has a door in its north wall (x 73–76), a stair (73.5–76.5, 97.8–105.5) climbing south to +4, and the **tower bridge** (72–88, 105.5–109.5), an enclosed bridge over the tunnel to the other half. The control room above is out of bounds. The space under the bridge beside the stair is closed off in graybox (it is a dead pocket). |
@@ -116,7 +116,7 @@ Also checked by hand:
 | S5 | Through the Coupler Gap, siding W3 to the East's W3 | 28 m | Parked | Closed by the train. |
 | S6 | Across the north band, from Aisle C into the far stall hall's door | up to 49 m | Both | The longest line on the map, and the one that matters most after the Shift, when the north band is the only ground crossing. The sand hopper columns in each stall hall stop it going deeper. |
 
-**Lines across the centre at ground level.** In Parked, lines cross the Haul Line through all four gaps: the north band (up to 49 m), the Coupler Gap (28 m), the mid gap (39 m) and the south gap (41 m). In Hauled only the north band is left, so its lines (S6) become the ones every crossing has to face.
+**Lines across the centre at ground level.** In Parked, lines cross the Haul Line through all four gaps: the north band (up to 49 m), the Coupler Gap (up to 35 m; S5 is a 28 m example), the mid gap (39 m) and the south gap (41 m). In Hauled only the north band is left, so its lines (S6) become the ones every crossing has to face.
 
 **Cross-level lines.** The check is 2D; these were measured by hand and are all under the cap:
 - The trench stairwells are open at their ends: a player on the lower steps of a trench stair sees along the trench like a player on its floor. The trench zone includes both stairwells.
@@ -155,8 +155,8 @@ No objectives. In Parked the fights gather at the four Haul Line crossings, most
 
 - **Core:** spawns in the core room at (80, 55), under the Haul Line. Both teams reach it in about 14.5 s. A teammate's core marker is always visible; the carrier is marked to everyone.
 - **Sockets:** each team's socket is in its own west or east aisle, at (23, 81) and (137, 81). A team scores by carrying the core into the **enemy** socket. The socket is 17 m south of the hall's south door and out of line with both doors, behind the porch wing wall.
-- **Carry:** the carrier moves at 90% speed and can't mantle. The carrier has two ways up on the enemy side: the enemy's Aisle B stair (about 67 m of path to the socket, about 11.5 s) or the enemy's Aisle C stair, beside the Coupler Gap (about 74 m, about 12.5 s). Defenders can't hold both stair heads from one spot: they are about 24 m apart, and a car string and an aisle block stand between them.
-- **How the Shift changes it:** in Parked, the Aisle C stair comes up 8 m from the Coupler Gap, so a carrier who surfaces on their own side can cross at ground level instead. In Hauled the Coupler Gap is gone: the train stands right beside both Aisle C stairs, every ground crossing is in the north band, and a carrier who surfaces on the wrong side faces a 50 m detour. The trench becomes the only short carry, and both enemy stair heads become the fight.
+- **Carry:** the carrier moves at 90% speed and can't mantle. The carrier has two ways up on the enemy side: the enemy's Aisle B stair (about 67 m of path to the socket, about 11.5 s) or the enemy's Aisle C stair, beside the Coupler Gap (about 74 m, about 12.5 s). The two stair heads are about 24 m apart with a car string between them. One spot beside the Aisle C stairwell's rail sees both (the Aisle B head at 24 m, through W3's middle gap), so a lone defender can watch both, but only from close to one of them.
+- **How the Shift changes it:** in Parked, the Aisle C stair comes up 8 m from the Coupler Gap, so a carrier who surfaces on their own side can cross at ground level instead. In Hauled the Coupler Gap is gone: the train stands right beside both Aisle C stairs, every ground crossing is in the north band, and a carrier who surfaces on their own side takes about 19 s to the enemy socket instead of 11.5 s through the trench (in Parked the same detour costs about 16 s). The trench becomes the only short carry, and both enemy stair heads become the fight.
 - **Shift trigger:** 20 s warning when either team reaches half the score limit or half the time passes.
 - **Reset:** a dropped core returns to its spawn after 15 s untouched. A core dropped on the Haul Line in the path of the moving train is moved to the nearest free spot beside the track.
 
@@ -171,7 +171,7 @@ No objectives. In Parked the fights gather at the four Haul Line crossings, most
 | T−20 s | Warning | The plant's furnace stack flares to the south and its whistle sounds. HUD banner "CORE HAUL IN 20". Amber beacons light along the Haul Line. |
 | T−10 s | Track door unlocks | The roundhouse's track door shows a countdown; the hauler's engine starts in the shed. Warning bells at every Haul Line crossing. |
 | T 0 | Haul starts | The track door rises and the hauler rolls out south at 2 m/s. |
-| T+3 s | Hauler in the north band | The hauler's nose reaches y 21 and enters the north band. From about T+5.5 to T+11.5 s it fills the track at y 22–26, closing that crossing for 6 s. |
+| T+3 s | Hauler in the north band | The hauler's nose reaches y 21 and enters the north band. It narrows the crossing at y 22–26 from about T+3.5 s, closes it completely from T+5.5 to T+9.5 s, and clears it by T+11.5 s. |
 | T+5.5 s | First coupling | The hauler meets the coupled pair (y 26) and starts pushing. |
 | T+8.25 s | Coupler Gap closes | The pair meets the middle car. |
 | T+11.25 s | Mid gap closes | The train meets the south car. |
@@ -220,7 +220,7 @@ Movement metrics are Tidewall's (TIDEWALL.md §6.3). Cinder Yard adds:
 | To the Aisle C trench stair head | 13.5 s |
 | To the core | 14.5 s |
 | To the Coupler Gap | 14 s |
-| To the north band crossing | 15 s |
+| To the north band crossing | 16 s |
 | To the gallery (top of the stair) | 16.5 s |
 | To the tower bridge | 17.5 s |
 | Carrying the core to the enemy socket | 11.5 s (Aisle B stair) or 12.5 s (Aisle C stair) |
@@ -234,7 +234,7 @@ Path lengths measured on a 0.25 m grid round every solid, at 6.6 m/s with stairs
 
 ### 7.1 Metrics
 
-Same as TIDEWALL.md §7.1. Map-specific: sidings 3.2 m wide (cars), aisles 12–15 m wide, cars 4 m tall; the trench is 5 m wide with 2.5 m headroom under a 0.3 m deck, and the core room is 9 m wide; the gallery is 5 m wide; stairs as in §2.4.
+Same as TIDEWALL.md §7.1. Map-specific: sidings 3.2 m wide (cars), aisles 12–15 m wide, cars 4 m tall; the trench is 5 m wide with 2.2 m headroom under a 0.3 m deck, and the core room is 9 m wide; the gallery is 5 m wide; stairs as in §2.4.
 
 ### 7.2 Build order (M3 graybox)
 

@@ -93,7 +93,7 @@ for s in (C(31, 50, 1.4), C(50, 30, 1.4), C(68, 78, 1.4)):                  # st
 ROUND_SOLIDS = [
     R(45.5, 0, 1, 21.5),                                                   # west wall
     R(46, 21, 6, 1), R(58, 21, 4, 1), R(68, 21, 10.4, 1),                  # south wall: doors x 52-58, 62-68
-    R(50, 0, 1, 6), R(58, 0, 1, 17.5), R(66, 0, 1, 9),                        # engine stall dividers (the first is short: the way round to the gallery stair)
+    R(50, 0, 1, 5.5), R(58, 0, 1, 17.5), R(66, 0, 1, 9),                        # engine stall dividers (the first is short: the way round to the gallery stair)
     R(52, 1, 5, 5.5), R(60, 1, 5, 7),                                        # parked locomotives
     R(60, 12, 3, 3), R(51.5, 11.5, 3, 3),                                  # sand hopper columns
     R(70.5, 0, 1, 21.5),                                                   # shed wall: the stall halls don't see each other
