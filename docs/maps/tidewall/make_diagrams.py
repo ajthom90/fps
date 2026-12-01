@@ -39,7 +39,7 @@ AREAS_WEST = [
     (10, 9, 52, 3, "U", ""),                          # catwalk
     (34, 3, 8, 6, "U", "Winch\nHouse"),
     (34, 12, 10, 6, "U", "Apron"),                    # Winch Apron
-    (16, 22, 3, 2, "F", ""),                          # dock-steps door landing
+    (16, 26, 3, 2, "F", ""),                          # dock-steps door landing (door y 26-28)
     (16, 36, 4, 6, "F", ""),                          # spawn -> Annex door passage
 ]
 # extra -2.5 m walkways (drawn with the ledges): culvert landing, sluice landing, ledge jog
@@ -49,7 +49,8 @@ NSTAIR_WEST = [(61, 17, 2, 7, "G")]
 FOYER = (68, 20, 4, 4)
 AREAS_CENTRE = [
     (52, 0, 36, 20, "D", "Container Dock"),
-    (68, 20, 4, 4, "F", ""),                          # North Door foyer (foot of both North Stairs)
+    (68, 20, 4, 4, "F", ""),                          # North Door foyer (foot of both North Stairs; walled from the dock)
+    (68.5, 17, 3, 3, "U", ""),                        # North Stairs +7 top landing
     (40, 24, 60, 28, "F", "PUMP HALL"),
     (52, 52, 36, 4, "F", "Basin Rim"),
     (52, 56, 36, 24, "T", "OUTFALL BASIN (open sky)"),
@@ -67,16 +68,18 @@ SOLIDS_WEST = [
     (58, 0, 2, 9, "UD"), (58, 15, 2, 5, "UD"),        # rail buffer towers (dock to +10)
     (58, 9, 2, 3, "D"), (58, 12, 2, 3, "U"),          # catwalk pier (dock level) / screen (+7); dock gap y 12-15
     (44, 30, 2, 2, "F"), (44, 46, 2, 2, "F"),         # crates
-    (54, 24, 3, 7, "F"), (64, 29, 2, 7, "F"),         # north aisle pipe banks P1, P2
-    (54, 45, 3, 7, "F"), (64, 40, 2, 7, "F"),         # south aisle pipe banks
+    (54, 24, 3, 7, "F"), (65, 29, 1.5, 7.5, "F"),         # north aisle pipe banks P1, P2
+    (54, 45, 3, 7, "F"), (65, 39.5, 1.5, 7.5, "F"),         # south aisle pipe banks
     (46, 24, 2, 1.8, "G"), (50, 25.6, 2, 1.8, "G"),   # gallery ducts (staggered, overlapping, 1.6 m lanes)
     (36, 13, 2, 2, "U"),                              # apron crate stack
     (60, 52, 2, 2, "R"), (66, 54, 4, 2, "R"),         # Rim pump housings (break the Rim line)
+    (39.5, 20, 1, 15, "F"), (39.5, 41, 1, 11, "F"),  # Annex / hall wall (Main Door gap y 35-41)
     (29, 30, 2, 16, "F"),                             # Annex loading counter (breaks lines through the Main Door)
-    (9, 24, 1.5, 32, "F"),                            # spawn hall baffle wall (spawn points sit behind it, x < 8)
-    (18, 69.5, 1, 1, "T"), (24, 69.5, 1, 1, "T"), (30, 69.5, 1, 1, "T"),   # culvert pillars, seg 1
-    (38, 72.5, 1, 1, "T"), (44, 72.5, 1, 1, "T"), (50, 72.5, 1, 1, "T"),   # culvert pillars, seg 2
-    (40, 67, 1.5, 6, "T"), (14, 62, 1, 8, "T"),                            # old sluice-gate post, mid-channel
+    (9, 24, 1.5, 15, "F"), (9, 41, 1.5, 15, "F"),     # spawn hall baffle wall, 2 m gap facing the Annex door
+    (6, 35, 1.5, 10, "F"),                            # return screen behind the gap (spawn points x < 6)
+    (18, 69, 1, 1, "T"), (24, 69, 1, 1, "T"), (30, 69, 1, 1, "T"),   # culvert pillars, seg 1
+    (38, 72, 1, 1, "T"), (44, 72, 1, 1, "T"), (50, 72, 1, 1, "T"),   # culvert pillars, seg 2
+    (43, 67, 1.5, 6, "T"), (14, 62, 1, 8, "T"),                            # old sluice-gate post, mid-channel
 ]
 SOLIDS_CENTRE = [
     (64, 7, 12, 6, "U"),                              # crane machinery house
@@ -88,12 +91,12 @@ SOLIDS_CENTRE = [
 WINCH_HOUSES_WEST = [(34, 3, 8, 6)]                   # walls block sight (door + window)
 LOWCOVER_WEST = [(58, 63, 3, 2), (60, 70, 3, 2), (39, 16, 3, 1)]   # basin baffles 1.2 m; apron low cover
 LOWCOVER_CENTRE = [(67, 44.5, 6, 1.5)]
-DRUMS_WEST = [(50, 38), (61, 38)]                     # turbine drums r = 3
+DRUMS_WEST = [(50, 38), (60, 38)]                     # turbine drums r = 3
 STAIRS_WEST = [  # (x, y, w, h, label)  3 m flights
-    (11, 12, 3, 12.5, "0>+7"), (16, 19, 3, 5, "0>-2"), (28, 12, 3, 10, "+3.5>+7"),
+    (11, 12, 3, 12.5, "0>+7"), (16, 20, 3, 6, "0>-2"), (28, 12, 3, 10, "+3.5>+7"),
     (22, 34, 4, 6, "0>+3.5"), (32, 48, 4, 4, "0>-1.5"), (36, 62, 4, 3, "-1.5>-2.5"),
     (10, 58, 4, 4, "0>-2.5"), (42, 1, 6, 8, "-2>+7"), (54, 56, 3, 8, "0>-4"),
-    (63, 17, 5.5, 3, "+7>+3.5"), (63, 20.5, 5.5, 3, "+3.5>0"), (66, 30, 3, 5.5, "0>+3.5"),
+    (63, 17, 5.5, 3, "+7>+3.5"), (63, 20.5, 5.5, 3, "+3.5>0"), (66.5, 30, 3.5, 5.5, "0>+3.5"),
 ]
 # doors: (x, y, w, h, kind)  kind: main (closes in Surge), door, shutter (opens in Surge)
 DOORS_WEST = [(39.5, 35, 1, 6, "main"), (39.5, 24, 1, 3, "shutter"), (61, 23.5, 2, 1, "shutter")]
@@ -101,15 +104,15 @@ DOORS_CENTRE = [(68, 23.5, 4, 1, "door"), (68, 51.5, 4, 1, "door")]
 
 RELAYS = {
     "calm": [("A", 39, 15), ("B", 70, 38), ("C", 101, 15)],
-    "surge": [("A", 50, 72.5), ("B", 70, 27), ("C", 90, 72.5)],
+    "surge": [("A", 51.5, 74), ("B", 70, 27), ("C", 88.5, 74)],
 }
 SITES = [("WINCH", 96, 3, 14, 15), ("SLUICE", 98, 52, 14, 10)]   # Groundstrike sites (defenders east)
 
 SIGHT = {
-    "calm": [((13, 10.5), (64, 10.5), "51 m"), ((80, 14), (98, 8), "19 m"),
-             ((41, 36), (64, 29), "24 m"), ((70, 53.5), (58, 74), "24 m"),
+    "calm": [((13, 10.5), (64, 10.5), "51 m"), ((79, 11), (97, 14), "18 m"),
+             ((41, 36), (64, 29), "24 m"), ((63, 53), (58, 74), "22 m"),
              ((14, 66), (32, 67), "18 m")],
-    "surge": [((13, 10.5), (64, 10.5), "51 m"), ((48, 26.2), (66, 26.2), "18 m"),
+    "surge": [((13, 10.5), (64, 10.5), "51 m"), ((52.5, 24.8), (66, 24.8), "14 m"),
               ((70, 29), (58, 48), "22 m"), ((32, 74), (68, 74), "36 m"),
               ((14, 71), (32, 71), "18 m")],
 }
@@ -141,11 +144,13 @@ def zones():
         solids=zone_solids("U") + both(WINCH_HOUSES_WEST), circles=[])
     z["dock -2"] = dict(walk=[(16, 0, 108, 20)], region=[(16, 0, 108, 20)],
                         solids=zone_solids("D") + both([(42, 1, 6, 8)]), circles=[])
-    hall = [(40, 24, 60, 28)] + both([(20, 20, 20, 32), (39.5, 35, 1, 6), (16, 36, 4, 6), (0, 22, 16, 36)])
+    hall = [(40, 24, 60, 28)] + both([(20, 20, 20, 32), (39.5, 35, 1, 6), (16, 36, 4, 6), (0, 22, 16, 36),
+                                      (16, 26, 3, 2), (11, 12, 3, 12.5), (10, 58, 4, 4)])
     z["ground 0 (spawn, Annex, hall; Calm doors open)"] = dict(
         walk=hall, region=hall, solids=zone_solids("F"),
         circles=[(x, y, 3) for (x, y) in DRUMS_WEST] + [(W - x, y, 3) for (x, y) in DRUMS_WEST],
-        spawn=both([(0, 22, 8, 36)]))
+        spawn=both([(0, 22, 6, 36)]),
+        damage=both([(0, 22, 16, 36), (16, 36, 4, 6), (16, 26, 3, 2), (10, 12, 6, 12.5), (10, 58, 4, 4)]))
     rim = [(52, 52, 36, 4)] + both([(42, 53, 10, 3), (28, 52, 14, 10)])
     z["rim 0 / passages / sluice rooms"] = dict(walk=rim, region=rim, solids=zone_solids("R"), circles=[])
     gal = GALLERY + both([(22, 22, 18, 12)])
@@ -214,7 +219,7 @@ def spawn_exposure(step=1.0):
         if "spawn" not in z: continue
         pts = walk_points(z, step, 0.42)
         inner = np.array([p for p in pts if inside(p[0], p[1], z["spawn"])])
-        outer = np.array([p for p in pts if not inside(p[0], p[1], both([(0, 22, 16, 36)]))])
+        outer = np.array([p for p in pts if not inside(p[0], p[1], z["damage"])])
         for k in range(0, len(outer), 50):
             o_ = outer[k:k + 50]
             A = np.repeat(o_, len(inner), 0); B = np.tile(inner, (len(o_), 1))
