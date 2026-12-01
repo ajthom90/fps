@@ -111,11 +111,38 @@ client drew it (`seenErrCm`, diagnostics only). Rejected shots get a `SHOT` line
 totals a run, including server corrections the client had to ignore.
 
 Caveats when reading the numbers: the shooter never moves and the target never fires; the target
-spends much of a run dead or respawning at rest; the uncooked editor server runs a little under
-60 Hz; and the 10 s screenshots cause short stalls on the shooting client (the clamped shots).
+spends much of a run dead or respawning at rest; and the 10 s screenshots cause short stalls on the
+shooting client (the clamped shots).
 
-Cooked Mac server: it ticks at about 54 Hz idle but only 17 to 25 Hz while two clients run on the
-same Mac, at about 1% CPU (it sleeps in `UpdateTimeAndHandleMaxTickRate`; frame-rate smoothing is
-off for dedicated servers and `NetServerMaxTickRate=60` is in the pak). The low tick rate inflates
-rewind and causes some fire-rate rejections in cooked runs. Not yet explained; check on the Linux
-server before reading cooked Mac numbers as representative.
+### Server tick rate on macOS
+
+The Mac dedicated server used to tick at about 54 Hz idle and 15 to 23 Hz once two clients ran on the
+same Mac, with under 1 ms of work per frame. `SERVERFRAMES` showed why: the engine frame limiter asked
+for a ~16 ms sleep and got it back after 50 to 140 ms. The engine's own `NSActivityUserInitiated`
+activity (which stops App Nap) did not help, and neither did `taskpolicy -l 0`; we have not pinned down
+which macOS policy throttles the sleeping process, only what fixes it. Two changes in `SGNet`:
+
+- **Latency-critical timers.** At startup a Mac dedicated server begins an
+  `NSActivityUserInitiated | NSActivityLatencyCritical` activity. On its own this gives 55 Hz: each
+  sleep still returns 1 to 2 ms late, and the engine limiter re-bases on the wake time, so the lateness
+  is never made up. `-NoLatencyCriticalTimers` turns it off for A/B tests.
+- **Deadline pacer** (`FSGServerTickPacer`, an engine `MaxTickRateHandler`). Frames start on absolute
+  deadlines one period apart: it sleeps until a margin before the deadline (the margin adapts to the
+  oversleep it measures) and yields for the rest. A frame up to a period late is made up by
+  starting the next at once; more than a period behind, it starts a new schedule instead of bursting.
+  On its own it gives 40 to 45 Hz (the long sleeps remain). `sg.Server.TickPacer`: -1 default
+  (on for Mac servers only), 0 engine limiter, 1 on. Linux servers keep the engine limiter until measured.
+
+Measured with `Tools/netcheck-mac.sh <s> 50 1 cooked`, two clients, same binary, server switches set
+with `SERVER_ARGS` / `SERVER_CMDS_EXTRA`:
+
+| Server | Tick Hz per 5 s window, loaded | Fire-rate rejections | Server CPU |
+| --- | --- | --- | --- |
+| Neither fix (120 s) | 15 to 23 | 38 of 253 shots | 4% of a core |
+| Latency-critical timers only (120 s) | 55 | 0 | 6% |
+| Pacer only (120 s) | 40 to 45 | 9 of 207 | 8% |
+| Both (300 s) | 60.0 in all 63 windows, worst frame 17.4 ms | 0 of 499 | 13% |
+
+The pacer's yield loop costs about 7% of a core at 60 Hz, well inside the 1 vCPU per match budget.
+Every dedicated server logs a `SERVERFRAMES` line each `sg.Server.FrameStatsInterval` seconds (default 5) with
+the achieved rate, frame and wait times and slow frames; `Tools/netcheck-summary.sh` totals them.

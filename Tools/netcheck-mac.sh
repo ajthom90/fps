@@ -6,7 +6,9 @@
 #   env PKT_LOSS=<percent> and PKT_JITTER=<ms> add loss and lag variance on both sides;
 #   env SHOT_INTERVAL=<s> sets client screenshot spacing (default 10).
 #   env CLIENT_MAX_FPS=<n> caps client frame rate (default 120, both modes);
-#   env SERVER_PREFIX="<cmd> <args>" runs the server under a wrapper command.
+#   env SERVER_PREFIX="<cmd> <args>" runs the server under a wrapper command;
+#   env SERVER_ARGS="<args>" adds server command-line arguments (e.g. -NoLatencyCriticalTimers);
+#   env SERVER_CMDS_EXTRA="<cmd>,<cmd>" adds server console commands (e.g. sg.Server.TickPacer 0).
 #   editor: runs uncooked through UnrealEditor (-server / -game)
 #   cooked: runs the staged StormglassServer / StormglassClient from Saved/StagedBuilds
 set -euo pipefail
@@ -22,7 +24,7 @@ RUN="$ROOT/Saved/NetCheck/$(date +%Y%m%d-%H%M%S)-lag${LAG_MS}-j${PKT_JITTER:-0}-
 mkdir -p "$RUN"
 
 COMMON=(-log -NoSound -nosplash -unattended -nopause)
-SERVER_CMDS="sg.LagComp.Enabled ${LAGCOMP}"
+SERVER_CMDS="sg.LagComp.Enabled ${LAGCOMP}${SERVER_CMDS_EXTRA:+,${SERVER_CMDS_EXTRA}}"
 CLIENT_WINDOW=(-windowed -ResX=1280 -ResY=720)
 LAG_CMD=""
 if [[ "$LAG_MS" -gt 0 ]]; then
@@ -62,7 +64,7 @@ launch() {  # launch <log name> <command...>
   fi
 }
 
-launch server ${SERVER_PREFIX:-} "${SERVER[@]}" "${COMMON[@]}" -ExecCmds="${SERVER_CMDS}"
+launch server ${SERVER_PREFIX:-} "${SERVER[@]}" "${COMMON[@]}" ${SERVER_ARGS:-} -ExecCmds="${SERVER_CMDS}"
 SERVER_PID=$!; PIDS+=("$SERVER_PID")
 sleep 12
 launch clientA "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=0 -WinY=40 \
