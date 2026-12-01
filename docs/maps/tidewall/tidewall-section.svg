@@ -23,7 +23,7 @@
 <text x="350.0" y="225.3" font-size="10" font-weight="normal" fill="#222" text-anchor="start" font-family="Helvetica,Arial,sans-serif">gallery +3.5</text>
 <rect x="410" y="204" width="60" height="90" fill="none" stroke="#888" stroke-dasharray="4 3"/>
 <text x="440.0" y="246.5" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">drums behind</text>
-<text x="440.0" y="257.5" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">(x 61 / 79)</text>
+<text x="440.0" y="257.5" font-size="9" font-weight="normal" fill="#666" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">(x 60 / 80)</text>
 <rect x="580" y="294" width="40" height="10.799999999999999" fill="#dcdcdc" stroke="#444"/>
 <text x="600.0" y="288.3" font-size="10" font-weight="normal" fill="#222" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">rim 0</text>
 <rect x="620" y="366" width="240" height="10.799999999999999" fill="#86b9b5" stroke="#444"/>

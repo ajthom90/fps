@@ -90,11 +90,11 @@ SOLIDS_CENTRE = [
 ]
 WINCH_HOUSES_WEST = [(34, 3, 8, 6)]                   # walls block sight (door + window)
 LOWCOVER_WEST = [(58, 63, 3, 2), (60, 70, 3, 2), (39, 16, 3, 1)]   # basin baffles 1.2 m; apron low cover
-LOWCOVER_CENTRE = [(67, 44.5, 6, 1.5)]
+LOWCOVER_CENTRE = [(68, 44.5, 4, 1.5)]
 DRUMS_WEST = [(50, 38), (60, 38)]                     # turbine drums r = 3
 STAIRS_WEST = [  # (x, y, w, h, label)  3 m flights
-    (11, 12, 3, 12.5, "0>+7"), (16, 20, 3, 6, "0>-2"), (28, 12, 3, 10, "+3.5>+7"),
-    (22, 34, 4, 6, "0>+3.5"), (32, 48, 4, 4, "0>-1.5"), (36, 62, 4, 3, "-1.5>-2.5"),
+    (12, 12, 3, 12.5, "0>+7"), (16, 20, 3, 6, "0>-2"), (28, 12, 3, 10, "+3.5>+7"),
+    (23, 34, 3, 6, "0>+3.5"), (32, 48, 4, 4, "0>-1.5"), (36, 62, 4, 3, "-1.5>-2.5"),
     (10, 58, 4, 4, "0>-2.5"), (42, 1, 6, 8, "-2>+7"), (54, 56, 3, 8, "0>-4"),
     (63, 17, 5.5, 3, "+7>+3.5"), (63, 20.5, 5.5, 3, "+3.5>0"), (66.5, 30, 3.5, 5.5, "0>+3.5"),
 ]
@@ -111,7 +111,7 @@ SITES = [("WINCH", 96, 3, 14, 15), ("SLUICE", 98, 52, 14, 10)]   # Groundstrike 
 SIGHT = {
     "calm": [((13, 10.5), (64, 10.5), "51 m"), ((79, 11), (97, 14), "18 m"),
              ((41, 36), (64, 29), "24 m"), ((63, 53), (58, 74), "22 m"),
-             ((14, 66), (32, 67), "18 m")],
+             ((15.5, 66), (32, 67), "17 m")],
     "surge": [((13, 10.5), (64, 10.5), "51 m"), ((52.5, 24.8), (66, 24.8), "14 m"),
               ((70, 29), (58, 48), "22 m"), ((32, 74), (68, 74), "36 m"),
               ((14, 71), (32, 71), "18 m")],
@@ -138,14 +138,14 @@ def zone_solids(tag):
 
 def zones():
     z = {}
-    up_walk = both([(10, 9, 52, 3), (34, 12, 10, 6), (11, 12, 3, 2), (28, 12, 3, 2)]) + [(62, 2, 16, 15)]
+    up_walk = both([(10, 9, 52, 3), (34, 12, 10, 6), (12, 12, 3, 2), (28, 12, 3, 2)]) + [(62, 2, 16, 15)]
     z["upper +7 (catwalks, crane deck, aprons)"] = dict(
         walk=up_walk, region=[(10, 0, 120, 20)],
         solids=zone_solids("U") + both(WINCH_HOUSES_WEST), circles=[])
     z["dock -2"] = dict(walk=[(16, 0, 108, 20)], region=[(16, 0, 108, 20)],
                         solids=zone_solids("D") + both([(42, 1, 6, 8)]), circles=[])
     hall = [(40, 24, 60, 28)] + both([(20, 20, 20, 32), (39.5, 35, 1, 6), (16, 36, 4, 6), (0, 22, 16, 36),
-                                      (16, 26, 3, 2), (11, 12, 3, 12.5), (10, 58, 4, 4)])
+                                      (16, 26, 3, 2), (12, 12, 3, 12.5), (10, 58, 4, 4)])
     z["ground 0 (spawn, Annex, hall; Calm doors open)"] = dict(
         walk=hall, region=hall, solids=zone_solids("F"),
         circles=[(x, y, 3) for (x, y) in DRUMS_WEST] + [(W - x, y, 3) for (x, y) in DRUMS_WEST],
@@ -512,7 +512,7 @@ def section():
     slab(24, 27, 3.5, LEVEL["G"][1], "")
     o.append(text(X(29), Z(3.5) - 9, "gallery +3.5", 10, anchor="start"))
     o.append(f'<rect x="{X(35)}" y="{Z(5)}" width="{6*sx}" height="{5*sz}" fill="none" stroke="#888" stroke-dasharray="4 3"/>')
-    o.append(text(X(38), Z(2.5), "drums behind\n(x 61 / 79)", 9, fill="#666"))
+    o.append(text(X(38), Z(2.5), "drums behind\n(x 60 / 80)", 9, fill="#666"))
     slab(52, 56, 0, LEVEL["F"][1], "rim 0")
     slab(56, 80, -4, LEVEL["T"][1], "")
     o.append(text(X(68), Z(-4) + 20, "outfall basin floor -4 (tower stands y 60-80)", 10))
