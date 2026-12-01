@@ -191,7 +191,7 @@ Tone: grounded, near-future, weathered industrial tech. Bright, readable silhoue
 1. **Readable, skill-first gunplay.** Fast time-to-kill with clear recoil patterns, low randomness, no pay-to-win. Premium purchase; post-launch revenue from cosmetics only.
 2. **Maps that shift.** Every map has a **Shift**: a nearby tower acting on the map (opening floodgates, venting, re-aligning mirrors), never generic weather. A Shift is scheduled, announced, identical every match, and changes routes rather than destroying the map, so it is learnable strategy, not spectacle.
    - **Respawn modes:** the Shift triggers once, at 50% of the score limit or time limit (whichever comes first), after a 20-second warning.
-   - **Round modes:** the map alternates state by round on a fixed, published schedule; a Shift never happens mid-round.
+   - **Round modes:** the map changes state between rounds on a fixed, published schedule per map (for example, Tidewall changes in blocks of three rounds; see `docs/maps/TIDEWALL.md`); a Shift never happens mid-round.
    - Shifts with variants follow a fixed rotation, never a random pick.
 3. **One game everywhere.** Same maps, same rules, same servers on every device; fairness through input-based matchmaking.
 4. **Fluid but grounded movement.** Sprint, slide, mantle, lean, and a short **vault-kick**; no wall-running or jetpacks.

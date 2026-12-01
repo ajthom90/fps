@@ -1,0 +1,336 @@
+# Tidewall: Level Design Document v0.3
+
+> Map 1 of 8 and the vertical-slice map (DESIGN.md §5.1, §6 M1). Modes: **Skirmish, Relay, Groundstrike**. Shift: **Turbine Surge**. Status: **paper design, ready for graybox.** Every number here is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. v0.2 and v0.3 apply two rounds of independent review.
+
+---
+
+## 1. Summary
+
+A medium three-lane map set on a section of a working sea wall. The ocean lies to the north and the drowned city to the south. Two teams start at opposite ends of the wall (West: **Gatehouse**, East: **Intake**). The three lanes run along the wall, one above the other:
+
+| Lane | Level | Space | Fight range | Role |
+|---|---|---|---|---|
+| **Upper: Gantry** | +7 m catwalks, with a −2 m container dock underneath | Open air, ocean side | 15–53 m | Long sightlines and the marksman lane. The dock below is a close-range route to the enemy Winch. |
+| **Mid: Pump Hall** | 0 m hall floor (+3.5 m gallery after the Shift) | Indoor, 60 × 28 m | 5–40 m | Close quarters, the main fight in Calm |
+| **Lower: Spillway** | −4 m tunnels and an open outfall basin | Covered tunnels, open basin | 8–54 m | Flank lane: fast in Calm, slow in Surge |
+
+The map is **mirrored** across its north–south centre line, so West and East are equal in Skirmish and Relay. Groundstrike uses the same geometry with defenders in the East.
+
+**The Shift, in one line:** Turbine Surge seals the two hall Main Doors, opens the turbine gallery above the hall floor, floods the spillway to waist height and lowers a gantry bridge across the basin. Mid moves **up**, and the flank becomes a choice between **slow and hidden** (wading) or **fast and exposed** (ledges and bridge).
+
+---
+
+## 2. Layout
+
+### 2.1 Diagrams
+
+The diagrams are generated from one table of blockout shapes in [`tidewall/make_diagrams.py`](tidewall/make_diagrams.py). Change the table and rerun the script; `--check` measures the longest clear sightline in every zone against the 55 m cap (§3).
+
+**Calm (before the Shift):**
+
+![Tidewall top-down, Calm](tidewall/tidewall-calm.svg)
+
+**Surge (after Turbine Surge):**
+
+![Tidewall top-down, Surge](tidewall/tidewall-surge.svg)
+
+**Cross-section through the centre line:**
+
+![Tidewall cross-section](tidewall/tidewall-section.svg)
+
+### 2.2 Coordinates and footprint
+
+- Map space is in metres. **x** runs west to east (0–140) and **y** runs north (ocean) to south (city) (0–80). In Unreal, 1 m = 100 uu, and the origin is the north-west corner at hall-floor height (z = 0).
+- Playable footprint: **140 × 80 m**. Walkable heights are −4 (tunnel and basin floor), −2.5 (tunnel ledges), −2 (dock), −1.5 (sluice rooms), −1 (bridge), 0 (ground and hall), +3.5 (mezzanines and gallery) and +7 (catwalks and crane deck). The hall roof is at +12 m.
+- Spawn edge to spawn edge is 108 m, or about 110 m of running by the shortest lane.
+- **Mirror line:** x = 70. Each west-side shape at x has an east twin at 140 − x − width.
+
+### 2.3 Areas and callouts
+
+Callouts are named so a player can say them in one breath. West names are listed; the east twin uses the same name with "East" (for example "East Winch").
+
+| Callout | Where (x, y) | Level | What it is |
+|---|---|---|---|
+| **Gatehouse** / **Intake** | 0–16, 22–58 | 0 | Spawn: a roofed loading hall (§4.1). Exits: Gatehouse Stair (up), dock steps, the Annex door passage (16–20, 36–42), and the Culvert Stair (down). A baffle wall (12–13.5, 34–44) faces the Annex door. |
+| **Gatehouse Stair** | 11–14, 12–24.5 | 0 → +7 | Straight stair, two 5.5 m flights with a landing, starting 2.5 m inside the spawn hall and arriving on the catwalk. |
+| **Catwalk** | 10–62, 9–12 | +7 | 3 m walkway along the ocean face. Opaque steel floor that blocks bullets; 1.0 m solid parapets. |
+| **Winch House** | 34–42, 3–9 | +7 | Room on the seaward side of the catwalk, with a door to the catwalk and a window facing the Apron. |
+| **Winch Stair** | 42–48, 1–9 | −2 → +7 | Stair tower from the dock to the Winch House: three 3 m flights of 3 m rise, switching back, with landings. |
+| **Apron** | 34–44, 12–18 | +7 | Platform on the landward side of the catwalk opposite the Winch House: one 2 m crate stack and one low-cover piece. Holds the Calm relay and, in the East, the Groundstrike Winch site. |
+| **Mezz Stair** | 28–31, 12–22 | +3.5 → +7 | Outdoor stair from the Annex Mezz up to the catwalk beside the Apron. |
+| **Dock** | 16–124, 0–20 | −2 | Container yard under the catwalks: one-high (2.6 m) and two-high (5.2 m) stacks, none tall enough to see over a parapet. |
+| **Dock steps** | 16–19, 19–24 | 0 → −2 | A door in the spawn's east wall (y 22–24) opens onto a landing; the steps then run north into the dock. |
+| **Rail Buffers** | 58–60, 0–20 | −2 to +10 | Massive buffer towers at the end of the crane rails: a wall across the dock and the upper level with two gaps, the catwalk itself (+7, y 9–12) and a 3 m dock passage (−2, y 12–15). A 2 m screen fills the gap above the dock passage at +7. They break the long upper lines. |
+| **Crane Deck** | 62–78, 2–17 | +7 | Centre platform under a portal crane. The solid **crane machinery house** (64–76, 7–13) splits it into a seaward path and a landward path. |
+| **Crane Pit** | 64–76, 9–16 | −2 | Solid machinery under the deck. Dock traffic passes north or south of it. |
+| **North Stairs** | 61–68.5 and 71.5–79, 17–24 | +7 → +3.5 → 0 | Two mirrored switchbacks, flights running east–west. West side: the upper flight (63–68.5, 17–20) runs west from the Crane Deck down to the **+3.5 landing** (61–63, 17–24), which has a door into the turbine gallery (shuttered in Calm). The lower flight (63–68.5, 20.5–23.5) runs back east to the 0 m **foyer** (68–72, 20–24) outside the North Door, shared by both sides. |
+| **Annex** | 20–40, 20–52 | 0 and +3.5 | Each team's two-storey connector between spawn and hall. A full-height loading counter (30–32, 37–41) stops a line from the spawn door through the Main Door. The **Mezz** (22–40, 22–34, +3.5) leads up to the catwalk and, after the Shift, into the gallery. |
+| **Pump Hall** | 40–100, 24–52 | 0 | The central hall. Four turbine drums (6 m wide, 5 m tall) in a row at y = 38, with the 12 m **Plaza** between the middle pair. **Pipe banks** (full-height) stand in the north and south aisles at x 54–57 and 64–66 (and their mirrors). A 1 m console sits south of the Plaza; the two gallery stairs rise from its north side. |
+| **Main Doors** | x = 40 and x = 100, y 35–41 | 0 | 6 m blast doors from each Annex into the hall. **Open in Calm, sealed in Surge.** |
+| **North Door / South Door** | 68–72, at y = 24 and y = 52 | 0 | 4 m doors in the middle of the hall's long walls. Always open. |
+| **Turbine Gallery** | 40–100, 24–27 | +3.5 | 3 m walkway along the inside of the hall's north wall. **Shuttered in Calm** (seen from the floor as a closed walkway; nothing can be seen or shot through it), **open in Surge.** Two staggered duct housings on each side (x 46 and 50) make a chicane with 1.5 m lanes. Entrances: both Mezzes, both North Stairs landings, and the two gallery stairs into the Booth. |
+| **Booth** | 66–74, 24–30 | +3.5 | The widened centre of the gallery, overlooking the Plaza. Two 3 m **gallery stairs** (66–69 and 71–74, y 30–35.5) climb into it from the Plaza, gated shut in Calm. |
+| **Basin Rim** | 52–88, 52–56 | 0 | Walkway along the basin's north edge, outside the South Door. Full-height pump housings (60–62 × 52–54, 66–74 × 54–56 and mirror) break the line along it. Two **basin stairs** (54–57 and 83–86, y 56–64, with a landing) drop to the basin floor. |
+| **Rim Passage** | 42–52, 53–56 | 0 → −1.5 | Ramp from the Rim to the Sluice Room. |
+| **Sluice Room** | 28–42, 52–62 | −1.5 | Dry control room. Ways in: Annex stair (32–36, 48–52), Rim Passage, and a stair (36–40, 62–65) down to the **Sluice Landing** (36–40, 65–67, −2.5) on the channel's north side, with steps into the channel. |
+| **Spillway** (tunnel) | 14–32 × 62–72, then 32–52 × 65–75 | −4 | Covered tunnel in two offset segments with a 3.8 m ceiling. Each has an 8 m channel and a 2 m **Ledge** at −2.5 m along the south wall. Culvert pillars every 6 m on the channel edge, and an old **gate post** mid-channel at x 40. A **Ledge jog** walkway (31–34, 70–75, −2.5) links the two segments' Ledges, so the Ledge is continuous. |
+| **Culvert Stair** | 10–14, 58–62 | 0 → −2.5 | Spawn exit down to the **Culvert Landing** (10–14, 62–72, −2.5), which joins the Ledge directly and has steps down into the channel. The dry route needs no mantle. |
+| **Basin** | 52–88, 56–80 | −4 | Open-sky outfall basin. Four 1.2 m concrete **baffles** give low cover in Calm. |
+| **Valve Tower** | 68–72, 60–80 | −4 to +6 | Solid tower in the middle of the basin and the lower lane's landmark. It splits the basin floor into west and east halves, joined only by the 4 m strip along the Rim (y 56–60). |
+| **Bridge** | 52–88, 72.5–75.5 | −1 | Gantry bridge. **Stowed overhead in Calm; lowered in Surge.** It joins the two tunnel Ledges via 5 m end ramps and passes through a gate in the Valve Tower, where two staggered 1 m hoist housings make a chicane with 1.5 m lanes. |
+
+### 2.4 How the lanes connect
+
+Every lane change a team needs is on its own side, so a team can rotate without crossing the centre. The centre adds the North Stairs and the South Door to Rim link, which anyone can use.
+
+| From → To | Own-side link | Centre link |
+|---|---|---|
+| Upper ↔ Mid | Mezz Stair (+3.5 ↔ +7) | North Stairs (Crane Deck ↔ North Door foyer; landing ↔ gallery in Surge) |
+| Mid ↔ Lower | Annex stair → Sluice Room → Sluice Landing; or spawn → Culvert Stair → Ledge | South Door → Rim → basin stairs, or Rim → Rim Passage → Sluice Room |
+| Upper ↔ Dock | Winch Stair | none (the dock crosses the centre on its own, through the buffer passage and around the Crane Pit) |
+| Spawn ↔ all | Gatehouse Stair, dock steps, Annex, Culvert Stair | — |
+
+No route needs a jump. Every required traversal is a stair, ramp or door, and all stairs are 3 m wide switchbacks or straight flights with landings; there are no spirals. Mantles are optional shortcuts (§6.3), which keeps touch, controller and bot movement equal.
+
+---
+
+## 3. Sightlines
+
+Ranges use the DESIGN.md weapon classes: CQ < 10 m, mid 10–30 m, long 30–55 m. **No sightline is longer than 55 m.** `make_diagrams.py --check` tests every pair of walkable points (1 m grid, 0.5 m in from walls) in each zone and reports the longest clear line:
+
+| Zone | Longest clear line | Where |
+|---|---|---|
+| Upper (+7) | 53 m | Gatehouse Stair top to the crane machinery house |
+| Dock (−2) | 47 m | West dock to the buffer passage |
+| Hall floor (0) | 40 m | Main Door to the far end of the north aisle |
+| Gallery (+3.5, Surge) | 43 m | Duct chicane to duct chicane, through the Booth |
+| Spillway and Basin (−4) | 54 m | Tunnel west end to the Valve Tower |
+| Ledge and Bridge (Surge) | 37 m | Ledge to the Valve Tower gate |
+
+The check is 2D: it ignores lines between levels (for example from the Rim down into the basin). Those are listed below.
+
+| # | Key sightline | Length | State | Notes and counters |
+|---|---|---|---|---|
+| S1 | Catwalk: Gatehouse Stair top → crane machinery house | 51 m | Both | The marksman lane. The Rail Buffers stop it at the centre, so it never reaches the enemy half. Counters: the Winch House and Apron cover, smoke, and the dock route underneath. |
+| S2 | Crane Deck landward path → enemy Apron | 19 m | Both | Whoever holds the deck pressures the enemy's upper relay or the Winch site. |
+| S3 | Main Door → hall diagonals | up to 40 m | Calm | Drums and pipe banks break the hall into 15–25 m pockets around the Plaza. |
+| S4 | South Door and Rim → into the basin | up to 25 m, 4 m above | Both | Height advantage over the basin floor. In Surge it also covers the bridge ends. |
+| S5 | Tunnel segment, end to end | 18 m | Both | In Surge the Ledge is single-file, so holding it is strong; the culvert pillars give waders cover from it. |
+| S6 | Gallery chicane to Booth | 18 m | Surge | Elevated walkway; the chicanes stop a Mezz-to-Mezz line. |
+| S7 | Gallery and Booth → hall floor | 5–36 m, 3.5 m above | Surge | Height advantage over the floor. The two gallery stairs let Plaza players push straight up into the Booth. |
+| S8 | Ledge → Bridge → Valve Tower gate | 37 m | Surge | Fast but exposed, and exposed again to the Rim from above. |
+
+**Spawns are blind:** no line from any enemy-reachable spot sees into a spawn hall (§4.1).
+
+**Peek side.** On a mirrored map one team gets right-hand corners where the other gets left-hand ones, and a right-handed weapon model favours one side slightly. The key corners (Main Doors, Mezz exits, the tunnel jog, the gallery chicanes) are therefore built as **double-sided** doorways or jogs that can be taken from either side.
+
+---
+
+## 4. Spawns
+
+### 4.1 Skirmish and Relay (respawn)
+
+- **Home spawn** (Gatehouse / Intake): 12 spawn points inside a **roofed loading hall**. Four exits, each turned 90° from the lane it feeds, so no line from outside reaches the spawn points. It is always valid.
+- **Enemies in the spawn hall** get a 3 s warning, then take rising damage. This stops spawn camping without one-way doors, which would trap the home team.
+- **Forward clusters**, used only when they score as safe: **Annex** (6 points on the Annex ground floor) and **Dock** (4 points at x 18–28, under the opaque catwalk).
+- **Scoring** (per point): no enemy within 18 m; no enemy line of sight; no teammate killed within 10 m in the last 5 s; bonus for being near living teammates. Ties go to Home.
+- **No spawn flip in Skirmish.** Spawns never move into the enemy half (x > 70 for West). If both forward clusters fail, everyone uses Home.
+- **Relay:** owning your home-side relay adds a 4-point cluster beside it. The centre relay never adds spawns.
+- **Spawn protection:** 1.5 s of invulnerability that ends when the player fires or moves 3 m.
+
+### 4.2 Groundstrike
+
+- **Attackers:** West, back half of the Gatehouse hall (x 0–10). One attacker spawns holding the storm core; it can be passed or dropped.
+- **Defenders:** East, back half of the Intake hall (x 130–140).
+- **Pre-round barrier:** 10 s, dropping for both teams at once. Both spawns are the same depth, so both teams can reach the Plaza in about 9 s; defenders reach either site in about 9 s.
+
+---
+
+## 5. Objectives by mode
+
+### 5.1 Skirmish (6v6, first to 75)
+
+There are no objectives. Fights concentrate where the lanes meet: the Crane Deck, Plaza and Basin in Calm; the Booth, Rim and Bridge in Surge.
+
+**Shift trigger:** the 20 s warning starts the moment either team reaches **38 kills** (the first score past half of 75) or half the time limit passes, whichever comes first. The Shift itself (T 0) follows 20 s later. Routes start to change at T−5, when the Main Doors begin to close (§6.1).
+
+### 5.2 Relay (6v6, hold three points; points relocate at the Shift)
+
+| Relay | Calm position | Surge position |
+|---|---|---|
+| **A** (West) | **Apron**, West (+7) | **West Mouth**: centred at (50, 72.5), where the west tunnel meets the basin; covers the Ledge and the channel edge (−2.5 / −4) |
+| **B** (centre) | **Plaza**, hall floor between the drums (0) | **Booth**, gallery centre (+3.5) |
+| **C** (East) | **East Apron** (+7) | **East Mouth** |
+
+Each relay is a circle 5 m across (2.5 m radius). The Shift moves every relay to a different level, so the team that rotates first after the warning wins the next phase.
+
+- **The outer relays move from the open upper lane down to the tunnel mouths.** The owners arrive along their own dry Ledge in about 10 s. The enemy arrives in about 16 s, across the Bridge and through the tower gate or by wading from the basin stairs. The mouths are close enough to the centre to be contested, so the mode doesn't collapse onto B.
+- **The centre relay moves from the floor to the Booth**, which has four fronts: the gallery from the west (fed by the Mezz and North Stairs landing), the gallery from the east, and two stairs straight up from the Plaza. Grenades alone can't lock four fronts.
+
+**Score and trigger:** first to 200 points; the Shift warning starts at 100 points for either team or half the time limit, whichever comes first.
+
+**Relocation timing:** at T 0 the old relays lock. Owners keep the points already scored, and the old relays stop scoring and capturing. New relays activate **neutral at T+10 s**, which is about one rotation's worth of time.
+
+### 5.3 Groundstrike (5v5 ranked, one life, first to 7; defenders East)
+
+The sites are named, not lettered, so they don't clash with Relay's A/B/C.
+
+| Site | Where | Level | Attacker approaches | Defender rotation |
+|---|---|---|---|---|
+| **Winch** | East Apron, catwalk and Winch House (96–110, 3–18) | +7 | 1. East catwalk from the Crane Deck, with cover at the Rail Buffers. 2. Dock → East Winch Stair. 3. Calm: Main Door → East Annex → Mezz → Mezz Stair. 4. Surge: gallery → East Mezz → Mezz Stair. | Annex → Mezz → Mezz Stair |
+| **Sluice** | East Sluice Room (98–112, 52–62) | −1.5 | 1. Tunnel stair from the Spillway. 2. Rim Passage from the Rim or South Door. 3. Surge: Bridge → East Ledge → tunnel stair. | Annex stair |
+
+- **Grounding zone:** a 6 × 6 m pad at each site with three pieces of cover (one full, two low). The Winch pad sits on the Apron, which has room for it. Grounding and defuse times are set in mode tuning, not here.
+- **Rotations:** defenders rotate between sites through their Annex in about **10 s**. Attackers rotate through the centre (Crane Deck, North Stairs, hall, Rim) in about **16 s**. This 6 s gap is the main balance lever: shrink it if attack wins too few rounds, grow it if too many.
+- **Calm** favours the hall: the Main Doors give attackers a fast mid route that splits to both sites, and the Spillway is the fast Sluice flank.
+- **Surge** shifts pressure to the gallery: its east end comes out in the defenders' Mezz, between the two sites. The Sluice gets slower from the tunnel (wading) but gains the Bridge.
+- **Balance target:** attack round win rate within 45–55% for each site in each state, from telemetry (§9).
+
+### 5.4 Round-mode Shift schedule (Groundstrike)
+
+Round modes never Shift mid-round (DESIGN.md §4.2). Tidewall's published schedule changes state in blocks of three rounds, so teams set up for one state at a time:
+
+| Rounds | 1–3 | 4–6 | *side swap* | 7–9 | 10–12 | 13 (decider) |
+|---|---|---|---|---|---|---|
+| State | Calm | Surge | | Calm | Surge | Surge |
+
+- Each team attacks three Calm and three Surge rounds.
+- The decider stays in Surge so the state doesn't change just before the last round. In round 13, the team that won more first-half rounds picks attack or defence; if the first half was tied, the winner of round 6 picks.
+- The state is fixed before the barrier drops: doors, water and bridge are already in place when the round starts.
+- This PR amends DESIGN.md §4.2 to say that round modes change state *between* rounds on a fixed published schedule, which covers blocks as well as every-round alternation.
+
+---
+
+## 6. Turbine Surge (respawn modes)
+
+### 6.1 Sequence
+
+The server runs the whole sequence from the match clock, so every client sees the same events at the same moments.
+
+| Time | Event | Players see and hear |
+|---|---|---|
+| T−20 s | Warning | Offshore tower flares, siren, HUD banner "TURBINE SURGE IN 20". In Relay, the new relay positions appear as ghost markers. |
+| T−10 s | Hall prepares | Main Door frames flash amber, the gallery grates glow and water starts trickling into the spillway. |
+| T−5 s | Main Doors start closing | 5 s slide. Players in a doorway are pushed to the side where most of their capsule is. The doors never crush or kill. |
+| T 0 | Shift | Main Doors sealed. Gallery shutters open (2 s), including the North Stairs landing doors. Drums spin up. Water starts rising. Old relays lock. |
+| T+6 s | Bridge in place | The bridge lowers over 6 s and is usable from T+6. |
+| T+8 s | Water at full depth | 0.15 m → 1.1 m over 8 s. Movement penalties scale with depth (§6.3). |
+| T+10 s | New relays live | Relay mode only. |
+
+**Bridge safety:** the bridge's underside stops 2.7 m above the basin floor, and no baffle sits under its path, so no standing player can be crushed. Any overlap pushes the player out sideways.
+
+### 6.2 How routes change
+
+| Lane | Calm | Surge | Net effect |
+|---|---|---|---|
+| Upper | Catwalks, crane, dock | Unchanged | The steady lane. It gets more traffic in Surge because mid and lower slow down. |
+| Mid | Hall floor through the Main Doors; Plaza brawl | Main Doors sealed. The floor is reached only by the North and South Doors, or by dropping from the gallery. The gallery is the route, with height over the floor. | Mid moves up and gets narrower (3 m, with 1.5 m chicanes). The Booth is the prize. |
+| Lower | Dry channel with ankle-deep puddles, fast. Baffles give cover. No bridge. | Channel and basin flooded to 1.1 m. The Ledge stays dry: fast but single-file. The Bridge crosses the basin. Baffles show only 0.1 m above the water, so they no longer give cover. | The flank becomes a choice: wade slowly with cover from the culvert pillars, or run the Ledge and Bridge, fast and exposed to the Rim. |
+
+### 6.3 Movement metrics (blockout values, tuned in M1)
+
+| Movement | Value |
+|---|---|
+| Walk / run / sprint | 4.0 / 4.8 / 6.6 m/s |
+| Crouch | 2.2 m/s |
+| Stairs and ramps | 85% of speed |
+| Water 0.5–0.9 m | No sprint, 4.0 m/s |
+| Water over 0.9 m (Surge channel and basin) | No sprint, slide or crouch; 3.0 m/s; loud splash footsteps, audible to 30 m |
+| Getting out of the water | Waders can mantle the 1.5 m onto the Ledge anywhere (mantle works from water). |
+| Baffle tops | Sloped, so nobody can stand on them; they are not dry islands in Surge. |
+| Mantle | Up to 1.6 m (optional shortcuts only) |
+| Vault | Up to 1.0 m |
+| Step-up | 0.45 m |
+| Fall damage | None for drops of 4 m or less. The open drops are the Rim into the basin (4 m) and the gallery to the hall floor (3.5 m). Every edge over 4 m (catwalk, Crane Deck, Apron) has a parapet. |
+
+### 6.4 Timings from spawn (sprint, ideal path)
+
+| Route (West spawn) | Calm | Surge |
+|---|---|---|
+| To the hall Plaza (Annex, Main Door) | 9 s | n/a (doors sealed) |
+| To the Booth (Mezz, gallery) | n/a | 11 s |
+| To the Crane Deck (Gatehouse Stair, catwalk) | 12 s | 12 s |
+| To the West Mouth (Culvert Stair, tunnel) | 10 s | 10 s on the Ledge, about 18 s wading |
+| To the enemy Sluice Room | 16 s via hall and Rim, 18 s via tunnel | 20 s via Ledge and Bridge; over 30 s wading the whole lane |
+
+Mirror symmetry means both teams have the same timings in Skirmish and Relay. Wading the whole lower lane is meant to be a bad idea: in Surge the water is for short crossings and for hiding from the Ledge, not for travel.
+
+---
+
+## 7. Blockout guide
+
+### 7.1 Metrics
+
+| Element | Size |
+|---|---|
+| Player capsule | 0.42 m radius, 1.8 m tall; eye height 1.65 m standing, 1.1 m crouched |
+| Doors | 2 m minimum, 4 m standard, 6 m Main Doors; 3 m tall |
+| Corridors | 3 m standard; 1.5 m chicanes are the narrowest point anywhere |
+| Catwalks and gallery | 3 m wide; opaque floors that block bullets; 1.0 m solid parapets |
+| Low cover | 1.0–1.2 m: hides a crouched player, standing players shoot over it |
+| Full cover | 2.0 m and up |
+| Stairs | 0.18 m risers, 0.28 m treads (about 1.55 m of run per metre of rise), 3 m wide flights, a landing at least every 3.5 m of rise. Check: Gatehouse Stair 7 m = two 5.5 m flights + 1.5 m landing = 12.5 m; Winch Stair 9 m = three 4.7 m flights stacked in a 6 × 8 m tower; basin stairs 4 m = 6.2 m + landing in 8 m; North Stairs 3.5 m per flight = 5.5 m; Culvert Stair 2.5 m = 3.9 m in 4 m. |
+| Ceilings | 3 m minimum indoors; hall roof 12 m; tunnels 3.8 m |
+| Grid | 50 cm snap for walls and floors, 25 cm for cover pieces |
+
+### 7.2 Build order (M1 graybox)
+
+1. **Skeleton:** floors on each level, the hall shell and the spawn halls. Walk every route in §6.4 with a stopwatch and adjust lengths until timings fit within ±1 s.
+2. **Sightline blockers:** drums, pipe banks, crane machinery house, Rail Buffers, Winch Houses, Valve Tower, gallery chicanes. Check every line in §3 with a debug line trace. The script's 2D check is a guide, not a substitute.
+3. **Shift actors:** Main Doors, gallery shutters, water and bridge as replicated actors driven by one server-side Shift controller (a `SGGameplay` class, for example `ASGShiftDirector`). Test a mid-match Shift with bots in all three modes.
+4. **Mode data:** relay positions per state, Groundstrike sites and the round schedule live in data assets (DESIGN.md §3.1), not in the level.
+5. **Navigation:** a dynamic nav mesh with runtime modifiers for the water depth, the sealed doors and shutters, and the bridge. Bot hints for the Ledge, Bridge and gallery stairs.
+6. **Playtest, then art.** Marketplace kits are re-textured to the Stormglass palette; the crane, the Valve Tower and the offshore tower are original landmark assets (DESIGN.md §7).
+
+**Level structure.** A 140 × 80 m map doesn't need World Partition. Plan: one non-World-Partition persistent level with One File Per Actor (DESIGN.md §3.6), plus two **lighting-scenario sublevels** (Calm, Surge) for the baked lighting each state needs (DESIGN.md §3.4). **M1 spike:** swapping lighting scenarios mid-match. Measure the hitch and the extra lightmap memory on A15 and A12. If the swap is too costly, the fallback is one baked scenario with the Surge differences carried by emissives and a few movable lights.
+
+### 7.3 Readability and orientation
+
+A mirrored map is easy to get lost on, so the halves are dressed differently without changing any collision:
+
+- **West** uses rust-orange paint, Gatehouse signage and an old lighthouse lamp on the Winch House. **East** uses teal paint, Intake signage and a navigation beacon on the Winch House.
+- The **offshore tower** is visible from every outdoor area and always marks north. The **Valve Tower** marks the centre of the lower lane.
+- Callout names (§2.3) are painted on walls at each area's entrances.
+- Paint and signage colours pass colour-blind checks, and the team colour is never the only cue.
+
+---
+
+## 8. Mobile and tvOS low-detail notes
+
+Collision, cover, sightlines and Shift timing are **identical on every tier** (DESIGN.md §3.4). Only the look changes.
+
+| Topic | Mobile (A15+) and TV (Apple TV 4K) |
+|---|---|
+| **Lighting** | Baked only, per §7.2. Surge warning beacons are emissive materials plus at most 4 movable lights. No Lumen or Nanite; use the non-Nanite fallback meshes. |
+| **Materials** | No masked (alpha-tested) gameplay surfaces: floors and parapets are opaque on every tier, so no tier sees through something another tier can't. The gallery shutters are solid in Calm on every tier; their grate pattern is a painted texture, not a see-through mask. |
+| **Water** | One planar water mesh per area that rises with the server's water level. Simple ripples and fake caustics; no screen-space reflections or refraction. Water is **equally opaque on every tier**: a submerged body is hidden the same way everywhere. Depth and penalties come from the gameplay volume, never the visual. |
+| **Turbines** | Spin through material or vertex animation, not skeletal meshes. |
+| **Ocean and offshore tower** | Low-poly ocean with flipbook spray; the tower is a distant imposter with an emissive flare for the Shift warning. |
+| **Particles** | Spray, mist and rain are cosmetic and **never sit across a sightline on any tier**. Halved counts on Mobile and TV. |
+| **Draw calls and culling** | Hall, Annexes, tunnels and Sluice Rooms are enclosed and occlude each other well; use precomputed visibility and HLODs per area. Starting budget: 1,200 draw calls or fewer and 1.2 M triangles or fewer in view on A15, lower on A12 Apple TV. Measured in M1. |
+| **Download size** | Tidewall is the likely map shipped inside the iOS/tvOS install (DESIGN.md §3.4, 2 GB or less in total), so its Mobile texture set targets 400 MB or less. |
+| **Screen size** | At 50+ m a player is only a few dozen pixels tall on a phone. M1 measures the on-screen size at S1 on an iPhone at default FOV; if it is under 30 px, S1 gets shortened with another screen on the catwalk. Enemy outlines and contrast follow the visibility-parity gate. |
+| **Visibility-parity reference spots** | 1. Catwalk with the sky behind (S1). 2. Hall floor under the gallery in Surge (darkest spot). 3. Spillway Ledge. 4. Basin, a player waist-deep in water. 5. Bridge, seen from the Rim. 6. Inside each Sluice Room. Contrast is measured at each spot in both states on every tier. |
+| **Touch** | Auto-sprint switches off in deep water. Auto-mantle only marks optional shortcuts; no required route needs a mantle or a jump. Interaction prompts (relays, grounding) have trigger areas 1.5 m wider for touch. |
+| **tvOS** | Controller only, same as the Controller pool. No tvOS-specific geometry. |
+
+---
+
+## 9. Telemetry and playtest questions
+
+Collect per state (Calm, Surge): deaths and kills by area, time per lane, relay hold time, Groundstrike site picks and win rate per site, and how long players take to reach each Surge relay after T 0.
+
+Questions for the first playtests:
+
+1. Is the catwalk (S1, 51 m) too strong in Calm? If so, add a screen on the catwalk, not more cover on the dock.
+2. Does anyone use the dock? If it's dead space, shrink it to the area around the Winch Stairs and the buffer passage.
+3. In Surge, is the hall floor worth entering? If not, move the gallery stairs closer to the Plaza.
+4. Are players trapped in the flooded tunnel? If deaths there are much higher than elsewhere, shorten the wading segments.
+5. In Groundstrike, is the gallery's exit into the defenders' Mezz too strong in Surge? Fallback: give defenders a shutter they can close once per round.
+6. Are the 10 s for new relays fair to the team that was farther away?
+
+---
+
+## 10. Originality
+
+Tidewall's layout, callouts, Shift and landmarks are designed for Stormglass, and the review found nothing that reads as a copy of an existing map. Mid-match flooding as a general idea has appeared in other shooters, so Tidewall's identity rests on what is specific to it: the sea-wall pumping station, the turbine gallery reveal, the Valve Tower, and the choice between wading and the bridge. Keep those prominent in art and marketing. Before public use, run the name check in DESIGN.md §5.
