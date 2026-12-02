@@ -658,7 +658,7 @@ void USGBlockoutSubsystem::GetNamedPoints(TArray<FVector>& OutPoints) const
 	{
 		return;
 	}
-	for (const TPair<FString, TSharedPtr<FJsonValue>>& Point : (*Points)->Values)
+	for (const auto& Point : (*Points)->Values)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* P = nullptr;
 		if (Point.Value.IsValid() && Point.Value->TryGetArray(P) && P->Num() == 3)

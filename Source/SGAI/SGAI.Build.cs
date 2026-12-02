@@ -10,7 +10,7 @@ public class SGAI : ModuleRules
 	public SGAI(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "AIModule", "SGCore", "SGNet", "SGGameplay" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "AIModule", "GameplayTasks", "SGCore", "SGNet", "SGGameplay" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "NavigationSystem" });
 	}
 }
