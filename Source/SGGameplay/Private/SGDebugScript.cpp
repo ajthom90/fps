@@ -142,6 +142,11 @@ namespace SGDebugScript
 				Self->GetWeapon()->StopFire();
 			}
 		}
+		else if (Cmd == TEXT("use"))
+		{
+			// Hold or release the interact input (crew stations).
+			Self->SetInteractHeld(Num(Args, 1) != 0.f);
+		}
 		else if (Cmd == TEXT("jump"))
 		{
 			Self->Jump();

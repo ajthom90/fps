@@ -637,6 +637,29 @@ def mover_stop(rng):
     return norm(fade(drive(x, 1.5), 0.002, 0.2), 0.95)
 
 
+def station_chain(rng):
+    """A hand chain hauled over a sprocket: links clinking through the guide, a pawl clicking on
+    the ratchet, and the chain's loose fall rattling. Two pulls a second; the loop holds four."""
+    n = n_of(2)
+    x = np.zeros(n)
+    k = n_of(0.08)
+    for pull in range(4):
+        start = pull * n // 4
+        # Each arm's length of chain: a run of link clinks that slows as the pull ends.
+        at = 0.0
+        while at < 0.36:
+            link = modes(k, rng.uniform(2200, 6500, 5), rng.uniform(0.004, 0.015, 5), rng.uniform(0.4, 1, 5), rng)
+            add_wrap(x, link, start + n_of(at), rng.uniform(0.45, 0.8))
+            at += rng.uniform(0.022, 0.034) * (1 + 1.5 * at)
+        # The pawl drops into the ratchet as the pull ends.
+        pawl = modes(n_of(0.15), np.array([900, 1700, 2900]) * rng.uniform(0.95, 1.05, 3), [0.03, 0.02, 0.012], [1, 0.7, 0.5], rng)
+        add_wrap(x, pawl, start + n_of(0.4), 0.9)
+    x += 0.35 * pnoise(n, rng, chain(bp(1500, 7000), tilt(-2))) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 2 * secs(n))))
+    # The sprocket's shaft groans under the door's weight.
+    x += 0.25 * pfilt(sum(np.sin(2 * np.pi * (62 * j * secs(n) + rng.random())) / j for j in range(1, 6)), lp(500)) * np.max(np.abs(x))
+    return norm_rms(x, 0.15)
+
+
 def siren_loop(rng):
     """Two-rotor mechanical siren at full speed (a minor third apart). The game spins it up and
     down by pitching this loop, which is what a real rotor does."""
@@ -701,6 +724,7 @@ SOUNDS = [
     ("Siren_Loop", siren_loop, 0, "Shift"),
     ("Mover_Loop", amb_mover, 0, "Shift"),
     ("Mover_Stop", mover_stop, 2, "Shift"),
+    ("Station_Chain", station_chain, 0, "Station"),
 ]
 
 

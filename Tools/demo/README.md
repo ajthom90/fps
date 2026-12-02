@@ -7,6 +7,7 @@ Tools/demo/run.sh weapon     # recoil, spread, aiming, the first-person rifle, f
 Tools/demo/run.sh figure     # the player figure from outside: stand, aim, strafe, walk, sprint, jump, die
 Tools/demo/run.sh stairs     # walks the West Gatehouse, North and Winch stairs
 python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
+Tools/demo/run.sh station    # the South Door crew station: hold, lockouts, abort, both sides, the push out of the doorway
 ```
 
 Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time. The scripts are timed in game seconds, so on a busy machine, where the game drops to a few frames per second, the pictures no longer line up with the steps; add `-benchmark -fps=45` (extra arguments go to the game) to step the game a fixed 1/45 s per frame however long each frame takes. Leave it off when measuring frame rate.
@@ -21,7 +22,7 @@ Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.lo
 | `look yaw pitch` | Set the view once |
 | `turn yawRate pitchRate` | Keep turning, degrees per second (`turn 0 0` stops) |
 | `move forward right` | Hold movement input, -1 to 1 (`move 0 0` stops) |
-| `sprint 0/1`, `aim 0/1`, `fire 0/1` | Hold or release |
+| `sprint 0/1`, `aim 0/1`, `fire 0/1`, `use 0/1` | Hold or release (`use` is the interact input that works a crew station's chain) |
 | `jump`, `reload`, `kill` | Once (`kill` needs authority: standalone) |
 | `cam fp` | First person |
 | `cam orbit dist yaw pitch height` | Outside camera, `dist` cm from the player; yaw 0 is behind them, 180 in front |

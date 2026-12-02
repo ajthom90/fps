@@ -157,6 +157,7 @@ void ASGPlayerController::BuildInput()
 	FireAction = MakeAction(TEXT("IA_Fire"), EInputActionValueType::Boolean);
 	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Boolean);
 	ReloadAction = MakeAction(TEXT("IA_Reload"), EInputActionValueType::Boolean);
+	InteractAction = MakeAction(TEXT("IA_Interact"), EInputActionValueType::Boolean);
 
 	MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Default"));
 
@@ -204,6 +205,9 @@ void ASGPlayerController::BuildInput()
 	MappingContext->MapKey(AimAction, EKeys::Gamepad_LeftTrigger);
 	MappingContext->MapKey(ReloadAction, EKeys::R);
 	MappingContext->MapKey(ReloadAction, EKeys::Gamepad_FaceButton_Left);
+	// Held, not tapped: crew stations take a few seconds of holding (docs/maps/TIDEWALL.md 11.2).
+	MappingContext->MapKey(InteractAction, EKeys::F);
+	MappingContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Top);
 	MappingContext->MapKey(SensitivityDownAction, EKeys::Hyphen);
 	MappingContext->MapKey(SensitivityUpAction, EKeys::Equals);
 }
@@ -231,6 +235,8 @@ void ASGPlayerController::SetupInputComponent()
 	Input->BindAction(AimAction, ETriggerEvent::Started, this, &ASGPlayerController::OnAimStart);
 	Input->BindAction(AimAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnAimStop);
 	Input->BindAction(ReloadAction, ETriggerEvent::Started, this, &ASGPlayerController::OnReload);
+	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ASGPlayerController::OnInteractStart);
+	Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnInteractStop);
 }
 
 void ASGPlayerController::OnMove(const FInputActionValue& Value)
@@ -341,6 +347,22 @@ void ASGPlayerController::OnReload()
 	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
 		SGCharacter->GetWeapon()->RequestReload();
+	}
+}
+
+void ASGPlayerController::OnInteractStart()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetInteractHeld(true);
+	}
+}
+
+void ASGPlayerController::OnInteractStop()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetInteractHeld(false);
 	}
 }
 
