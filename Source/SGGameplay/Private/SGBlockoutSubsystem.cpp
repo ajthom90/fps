@@ -147,6 +147,11 @@ void USGBlockoutSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (Data->TryGetObjectField(TEXT("environment"), Environment))
 		{
 			SGEnvironment::SpawnSky(InWorld, *Environment);
+			const TArray<TSharedPtr<FJsonValue>>* Boxes = nullptr;
+			if (Data->TryGetArrayField(TEXT("boxes"), Boxes))
+			{
+				SGEnvironment::SpawnRain(InWorld, *Environment, *Boxes);
+			}
 		}
 		else
 		{
@@ -260,6 +265,15 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Rotation = FRotator(FMath::RadiansToDegrees(Angle), Yaw, 0.f);
 	}
 
+	// Drawn-only detail may be turned ("rot": [pitch, yaw, roll] in degrees, about its centre): a
+	// cylinder stands on end as given, so a pipe along a wall is a cylinder pitched 90 degrees.
+	// Colliding pieces are never turned: movement and the route timings assume boxes and ramps.
+	const TArray<TSharedPtr<FJsonValue>>* Rot = nullptr;
+	if (Kind == TEXT("detail") && !bCollide && !Ramp && Box->TryGetArrayField(TEXT("rot"), Rot) && Rot->Num() == 3)
+	{
+		Rotation = FRotator((*Rot)[0]->AsNumber(), (*Rot)[1]->AsNumber(), (*Rot)[2]->AsNumber());
+	}
+
 	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Shape == TEXT("cylinder") ? CylinderPath : CubePath);
 	if (!Mesh)
 	{
@@ -322,6 +336,16 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		if (UMaterialInterface* Material = GetPieceMaterial(Box))
 		{
 			MeshComp->SetMaterial(0, Material);
+		}
+		// What a bullet leaves on this piece: the surface's "mark" in the JSON ("steel"; none means
+		// masonry). USGWeaponViewComponent reads the tag off whatever a shot's trace stopped on.
+		const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+		const TSharedPtr<FJsonObject>* Surface = nullptr;
+		FString SurfaceName, Mark;
+		if (Box->TryGetStringField(TEXT("surface"), SurfaceName) && Data->TryGetObjectField(TEXT("surfaces"), Surfaces)
+			&& (*Surfaces)->TryGetObjectField(SurfaceName, Surface) && (*Surface)->TryGetStringField(TEXT("mark"), Mark))
+		{
+			MeshComp->ComponentTags.Add(FName(*(TEXT("SGMark.") + Mark)));
 		}
 	}
 

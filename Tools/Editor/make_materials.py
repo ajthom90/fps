@@ -13,6 +13,8 @@
 #   M_SG_Water      single-layer water with two panning ripple normals and a swell; MI_SG_WaterBasin, MI_SG_WaterSea.
 #   M_SG_Emissive   glowing light fittings, muzzle flash and tracers.
 #   M_SG_BulletMark deferred decal (DBuffer): a dark pitted hole with a lighter chipped rim, drawn with maths, no texture.
+#   M_SG_BulletMarkSteel  the same kind of decal for steel: a bright dent in bare metal with scorched paint round it.
+#   M_SG_Rain       falling rain: streaks drawn with maths on cylinders that follow the camera (ASGRainActor).
 import os
 
 import unreal
@@ -217,6 +219,31 @@ nrm = normalize(lerp(nrm, n, puddle * 0.94));
 base *= lerp(1.0, 0.8, puddle);
 rough = lerp(rough, 0.02, puddle);
 
+// Rain: rings spreading on the standing water. Two offset grids of cells a hand's span across; each
+// cell drops one ring at its own moment, which grows, flattens and starts again. Only puddles show
+// them, and only on surfaces that blockout.py marks as open to the sky (RainRipples above zero).
+if (RainRipples > 0.001 && puddle > 0.01)
+{
+    float2 tilt = float2(0.0, 0.0);
+    for (int k = 0; k < 2; ++k)
+    {
+        float2 q = p.xy / 0.20 + k * float2(0.5, 0.5) + k * 37.0;
+        float2 cell = floor(q);
+        float2 f = frac(q) - 0.5;
+        float h1 = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+        float h2 = frac(sin(dot(cell, float2(269.5, 183.3))) * 43758.5453);
+        float life = frac(Time * (0.9 + 0.5 * h2) + h1 * 7.0);
+        float2 dd = f - (float2(frac(h1 * 57.31), frac(h2 * 91.17)) - 0.5) * 0.3;
+        float r = length(dd);
+        float ring = (r - life * 0.33) * 26.0;
+        float wave = sin(ring * 3.0) * exp(-ring * ring);
+        // About half the cells are raining at any moment (more as RainRipples goes up).
+        float on = step(frac(h1 * 13.7 + floor(Time * (0.9 + 0.5 * h2) + h1 * 7.0) * 0.37), 0.45 * RainRipples);
+        tilt += dd / max(r, 1e-3) * wave * (1.0 - life) * (1.0 - life) * on;
+    }
+    nrm = normalize(nrm + float3(tilt * 0.9 * puddle, 0.0));
+}
+
 OutNormal = nrm;
 OutORM = float3(orm.r, rough, orm.b);
 return base;
@@ -254,6 +281,8 @@ def build_surface():
         ("PuddleTile", scalar(mat, "PuddleTileMetres", 13.0, -900, 1340)),
         ("WetDarken", scalar(mat, "WetDarken", 0.42, -900, 1420)),
         ("WetRoughness", scalar(mat, "WetRoughness", 0.30, -900, 1500)),
+        ("RainRipples", scalar(mat, "RainRipples", 0.0, -900, 1580)),
+        ("Time", node(mat, unreal.MaterialExpressionTime, -900, 1660)),
         ("Tint", node(mat, unreal.MaterialExpressionVectorParameter, -900, 1180, parameter_name="Tint",
                       default_value=unreal.LinearColor(1, 1, 1, 1), group="Surface")),
     ]
@@ -480,12 +509,191 @@ def build_bullet_mark():
     eal.save_loaded_asset(mat)
 
 
+# ---------------------------------------------------------------------------- M_SG_BulletMarkSteel
+# A bullet strike on painted steel plate: a small dent of bright bare metal, a ring of paint burnt
+# and flaked off down to dark primer, and a few thin scratches of smeared jacket thrown outwards.
+STEEL_MARK_HLSL = r"""
+float2 p = (UV - 0.5) * 2.0;
+float r = length(p);
+float a = atan2(p.y, p.x);
+float wob = 0.06 * sin(a * 3.0 + 0.6) + 0.04 * sin(a * 7.0 + 2.9);
+float dentR = 0.17 + wob * 0.3;
+float ringR = 0.36 + wob;
+float2 g = floor(UV * 30.0);
+float n = frac(sin(dot(g, float2(12.9898, 78.233))) * 43758.5453);
+
+float dent = 1.0 - smoothstep(dentR - 0.04, dentR + 0.03, r);
+float ring = (1.0 - smoothstep(ringR - 0.10, ringR, r)) * (1.0 - dent);
+// Splash: thin bright spokes, each its own length, fading outwards.
+float spokes = 14.0;
+float sa = a / 6.2831853 * spokes;
+float sid = floor(sa);
+float sr = frac(sin(sid * 91.7) * 43758.5453);
+float spoke = (1.0 - smoothstep(0.0, 0.16, abs(frac(sa) - 0.5))) * step(0.35, sr);
+spoke *= smoothstep(ringR - 0.05, ringR + 0.05, r) * (1.0 - smoothstep(ringR, ringR + 0.15 + 0.4 * sr, r));
+
+float3 bare = lerp(float3(0.50, 0.50, 0.50), float3(0.72, 0.71, 0.69), n);
+float3 primer = lerp(float3(0.030, 0.028, 0.026), float3(0.075, 0.060, 0.050), n);
+float3 col = lerp(primer, bare, saturate(dent + spoke * 0.8));
+
+float2 dir = p / max(r, 1e-3);
+// A dished dent with a raised lip where the plate was pushed out.
+float slope = smoothstep(0.0, dentR, r) * dent * 1.4 - smoothstep(dentR, dentR + 0.05, r) * (1.0 - smoothstep(dentR + 0.05, dentR + 0.12, r)) * 0.7;
+OutNormal = normalize(float3(-dir * slope, 1.0));
+OutOpacity = saturate(max(dent, max(ring * (0.75 + 0.25 * n), spoke * 0.7)));
+OutRM = float2(lerp(0.75, 0.28, saturate(dent + spoke)), saturate(dent + spoke));
+return col;
+"""
+
+
+def build_bullet_mark_steel():
+    mat = fresh_material("M_SG_BulletMarkSteel")
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("material_decal_response", unreal.MaterialDecalResponse.MDR_COLOR_NORMAL_ROUGHNESS)
+
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -700, 0)
+    custom = node(mat, unreal.MaterialExpressionCustom, -400, 0)
+    custom.set_editor_property("description", "Bullet mark on steel")
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("inputs", [struct(unreal.CustomInput, input_name="UV")])
+    custom.set_editor_property("additional_outputs", [
+        struct(unreal.CustomOutput, output_name="OutNormal", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+        struct(unreal.CustomOutput, output_name="OutOpacity", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
+        struct(unreal.CustomOutput, output_name="OutRM", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2),
+    ])
+    custom.set_editor_property("code", STEEL_MARK_HLSL)
+    link(uv, "", custom, "UV")
+    out(mat, custom, "return", unreal.MaterialProperty.MP_BASE_COLOR)
+    out(mat, custom, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    life = node(mat, unreal.MaterialExpressionDecalLifetimeOpacity, -400, 200)
+    opacity = node(mat, unreal.MaterialExpressionMultiply, -150, 150)
+    link(custom, "OutOpacity", opacity, "A")
+    link(life, "", opacity, "B")
+    out(mat, opacity, "", unreal.MaterialProperty.MP_OPACITY)
+    rough = node(mat, unreal.MaterialExpressionComponentMask, -150, 300, r=True, g=False, b=False, a=False)
+    metal = node(mat, unreal.MaterialExpressionComponentMask, -150, 380, r=False, g=True, b=False, a=False)
+    link(custom, "OutRM", rough, "")
+    link(custom, "OutRM", metal, "")
+    out(mat, rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    out(mat, metal, "", unreal.MaterialProperty.MP_METALLIC)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+
+
+# ---------------------------------------------------------------------------- M_SG_Rain
+# Falling rain, drawn on upright cylinders centred on the camera (ASGRainActor makes a few of them at
+# different radii, so near streaks pass in front of far ones). Around the cylinder the surface is cut
+# into columns; in each column short streaks fall at the column's own speed, each at its own place
+# across the column. No texture: the pattern is hashes of the column and streak numbers.
+#
+# CoverMap is a top-down height map of the level that ASGRainActor builds at run time (the highest
+# solid thing over each point, 8 bits over CoverZ.y cm from CoverZ.x). A streak is only drawn where
+# it is above that height, so there is no rain under a roof, and from indoors it is seen through
+# doors and windows, falling outside.
+RAIN_HLSL = r"""
+float3 d = WorldPos - CamPos;
+float zM = WorldPos.z / 100.0;
+float u = (atan2(d.y, d.x) / 6.2831853 + 0.5) * Columns + zM * Slant;
+float col = floor(u);
+float fu = frac(u);
+float r1 = frac(sin(col * 127.1 + Layer * 311.7) * 43758.5453);
+float r2 = frac(sin(col * 269.5 + Layer * 183.3) * 43758.5453);
+float r3 = frac(sin(col * 419.2 + Layer * 71.9) * 43758.5453);
+// One streak per period; periods differ by column so rows never line up.
+float period = StreakLength * (4.0 + 5.0 * r3);
+float v = (zM + Time * Speed * (0.8 + 0.4 * r2)) / period + r1 * 10.0;
+float idx = floor(v);
+float fv = frac(v);
+float rx = frac(sin((col + idx * 57.0) * 91.7 + Layer * 13.0) * 43758.5453);
+float ry = frac(sin((col * 3.0 + idx) * 37.3 + Layer * 5.0) * 43758.5453);
+float seg = StreakLength / period;
+// Thinner than a pixel: keep a pixel's width and lose opacity instead, so far streaks fade, not flicker.
+float wpx = fwidth(u);
+float w = max(StreakWidth, wpx);
+float across = saturate(1.0 - abs(fu - (0.2 + 0.6 * rx)) / w) * saturate(StreakWidth / w);
+// Brightest at the leading (lower) end, with a tail above it.
+float t = fv / seg;
+float along = step(t, 1.0) * smoothstep(0.0, 0.15, t) * (1.0 - t);
+float a = across * along * step(ry, Density) * (0.6 + 0.4 * r2);
+
+// Under cover: compare with the level's top-down height at this point.
+float2 muv = (WorldPos.xy - CoverRect.xy) * CoverRect.zw;
+float cover = -1.0e6;
+if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0)
+{
+    cover = CoverZ.x + Texture2DSampleLevel(CoverMap, CoverMapSampler, muv, 0.0).r * CoverZ.y;
+}
+a *= saturate((WorldPos.z - cover - 12.0) / 30.0);
+// The cylinder's end caps show nothing, and streaks fade out towards its top and bottom.
+a *= 1.0 - smoothstep(0.3, 0.6, abs(Normal.z));
+a *= 1.0 - smoothstep(0.75, 1.0, abs(d.z) / HalfHeight);
+return saturate(a * Opacity);
+"""
+
+
+def build_rain():
+    mat = fresh_material("M_SG_Rain")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+
+    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+
+    def vec(name, y):
+        return node(mat, unreal.MaterialExpressionVectorParameter, -900, y, parameter_name=name,
+                    default_value=unreal.LinearColor(0, 0, 0, 0), group="Rain")
+    rect = vec("CoverRect", 300)
+    cz = vec("CoverZ", 500)
+    rect4 = node(mat, unreal.MaterialExpressionAppendVector, -650, 300)
+    link(rect, "RGB", rect4, "A")
+    link(rect, "A", rect4, "B")
+    inputs = [
+        ("WorldPos", node(mat, unreal.MaterialExpressionWorldPosition, -900, -300), ""),
+        ("CamPos", node(mat, unreal.MaterialExpressionCameraPositionWS, -900, -200), ""),
+        ("Normal", node(mat, unreal.MaterialExpressionVertexNormalWS, -900, -100), ""),
+        ("Time", node(mat, unreal.MaterialExpressionTime, -900, 0), ""),
+        ("CoverMap", texture_object(mat, "CoverMap", tex("Macro"), -900, 100, masks), ""),
+        ("CoverRect", rect4, ""),
+        ("CoverZ", cz, "RGB"),
+        ("Columns", scalar(mat, "Columns", 300.0, -900, 700, "Rain"), ""),
+        ("Slant", scalar(mat, "Slant", 0.0, -900, 780, "Rain"), ""),
+        ("Layer", scalar(mat, "Layer", 1.0, -900, 860, "Rain"), ""),
+        ("StreakLength", scalar(mat, "StreakLength", 0.5, -900, 940, "Rain"), ""),
+        ("StreakWidth", scalar(mat, "StreakWidth", 0.03, -900, 1020, "Rain"), ""),
+        ("Speed", scalar(mat, "Speed", 9.0, -900, 1100, "Rain"), ""),
+        ("Density", scalar(mat, "Density", 0.5, -900, 1180, "Rain"), ""),
+        ("Opacity", scalar(mat, "Opacity", 0.2, -900, 1260, "Rain"), ""),
+        ("HalfHeight", scalar(mat, "HalfHeight", 1200.0, -900, 1340, "Rain"), ""),
+    ]
+    custom = node(mat, unreal.MaterialExpressionCustom, -400, 300)
+    custom.set_editor_property("description", "Rain streaks")
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    custom.set_editor_property("inputs", [struct(unreal.CustomInput, input_name=n) for n, _, _ in inputs])
+    custom.set_editor_property("code", RAIN_HLSL)
+    for name, expr, pin in inputs:
+        link(expr, pin, custom, name)
+    out(mat, custom, "", unreal.MaterialProperty.MP_OPACITY)
+
+    color = node(mat, unreal.MaterialExpressionVectorParameter, -400, -200, parameter_name="Color",
+                 default_value=unreal.LinearColor(0.6, 0.65, 0.68, 1), group="Rain")
+    bright = scalar(mat, "Brightness", 1.0, -400, 0, "Rain")
+    emissive = node(mat, unreal.MaterialExpressionMultiply, -150, -100)
+    link(color, "RGB", emissive, "A")
+    link(bright, "", emissive, "B")
+    out(mat, emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+
+
 try:
     import_textures()
     build_surface_instances(build_surface())
     build_water()
     build_emissive()
     build_bullet_mark()
+    build_bullet_mark_steel()
+    build_rain()
     eal.save_directory(DEST)
     unreal.log("SG: materials built in " + DEST)
 except Exception as e:  # make the failure visible in the log, then still quit

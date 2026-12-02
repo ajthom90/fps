@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SGRainActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGEnvironment, Log, All);
 
@@ -239,6 +240,19 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 			S.bOverride_LumenSkylightLeaking = true;
 			S.LumenSkylightLeaking = Num(PostCfg, TEXT("lumenSkylightLeaking"), 0.f);
 		}
+	}
+}
+
+void SGEnvironment::SpawnRain(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const TArray<TSharedPtr<FJsonValue>>& Boxes)
+{
+	const TSharedPtr<FJsonObject> RainCfg = Child(Environment, TEXT("rain"));
+	if (!RainCfg.IsValid() || Num(RainCfg, TEXT("enabled"), 0.f) <= 0.f || Num(RainCfg, TEXT("intensity"), 1.f) <= 0.f)
+	{
+		return;
+	}
+	if (ASGRainActor* Rain = World.SpawnActor<ASGRainActor>(FVector::ZeroVector, FRotator::ZeroRotator, AlwaysSpawn()))
+	{
+		Rain->Configure(RainCfg, Boxes);
 	}
 }
 

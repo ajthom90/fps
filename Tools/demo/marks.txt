@@ -1,0 +1,16 @@
+# Bullet marks by surface: a burst into a steel drum, then into a concrete pipe bank, in the Pump
+# Hall. Run with Tools/demo/run.sh marks -benchmark -fps=45.
+0    tp 50 43.6 0 -90 0        # 2.6 m from the west drum (painted steel)
+0    hud 0
+7    fire 1
+7.6  fire 0
+8.6  aim 1
+9.6  shot marks-steel
+9.8  aim 0
+10   tp 51.4 48.5 0 0 0        # 2.6 m from the pipe bank (concrete)
+10.2 reload
+13   fire 1
+13.6 fire 0
+14.6 aim 1
+15.6 shot marks-concrete
+16   quit
