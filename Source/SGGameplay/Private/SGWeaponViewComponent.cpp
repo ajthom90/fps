@@ -363,11 +363,14 @@ void USGWeaponViewComponent::TickViewModel(float DeltaTime)
 
 	SprintAlpha = FMath::FInterpTo(SprintAlpha, Movement->IsSprinting() ? 1.f : 0.f, DeltaTime, 9.f);
 	ReloadAlpha = FMath::FInterpTo(ReloadAlpha, Weapon->IsReloading() ? 1.f : 0.f, DeltaTime, 7.f);
-	const float Lowered = FMath::Max(SprintAlpha * (1.f - Aim), ReloadAlpha);
+	StationAlpha = FMath::FInterpTo(StationAlpha, Character->IsUsingStation() ? 1.f : 0.f, DeltaTime, 8.f);
+	const float Lowered = FMath::Max3(SprintAlpha * (1.f - Aim), ReloadAlpha, StationAlpha);
 
 	FVector Location = FMath::Lerp(Tuning.HipOffset, Tuning.AimOffset, Aim);
 	Location += BobOffset + KickLocation.Value + Landing.Value * 0.5f;
 	Location += FVector(-4.f, -6.f, -5.f) * SprintAlpha * (1.f - Aim) + FVector(-3.f, 0.f, -4.f) * ReloadAlpha;
+	// Slung low and out of the way: almost off the bottom of the view.
+	Location += FVector(-6.f, -4.f, -16.f) * StationAlpha;
 	Location += FVector(0.f, Sway.X * 0.25f, Sway.Y * 0.2f);
 
 	FRotator Rotation(

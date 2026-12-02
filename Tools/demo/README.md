@@ -10,6 +10,7 @@ python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
 Tools/demo/run.sh rain -benchmark -fps=45     # the figure at 30 m and 55 m with rain on and off, then first-person rain
 ~/.venvs/sgart/bin/python Tools/demo/rain_check.py Saved/Demo out-dir   # contrast of the figure, rain against dry (numpy, Pillow)
 Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel and on concrete
+Tools/demo/run.sh station    # the South Door crew station: hold, lockouts, abort, both sides, the push out of the doorway
 ```
 
 Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time. The scripts are timed in game seconds, so on a busy machine, where the game drops to a few frames per second, the pictures no longer line up with the steps; add `-benchmark -fps=45` (extra arguments go to the game) to step the game a fixed 1/45 s per frame however long each frame takes. Leave it off when measuring frame rate.
@@ -36,7 +37,7 @@ So in the worst frame of fifteen the figure keeps 93% of its dry contrast. These
 | `look yaw pitch` | Set the view once |
 | `turn yawRate pitchRate` | Keep turning, degrees per second (`turn 0 0` stops) |
 | `move forward right` | Hold movement input, -1 to 1 (`move 0 0` stops) |
-| `sprint 0/1`, `aim 0/1`, `fire 0/1` | Hold or release |
+| `sprint 0/1`, `aim 0/1`, `fire 0/1`, `use 0/1` | Hold or release (`use` is the interact input that works a crew station's chain) |
 | `jump`, `reload`, `kill` | Once (`kill` needs authority: standalone) |
 | `cam fp` | First person |
 | `cam orbit dist yaw pitch height` | Outside camera, `dist` cm from the player; yaw 0 is behind them, 180 in front |

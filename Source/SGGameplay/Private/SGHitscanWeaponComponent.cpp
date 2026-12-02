@@ -151,10 +151,13 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 
 	// Aiming and firing both end a sprint. Aim and sprint are predicted moves, so the server slows
 	// the player on the same tick the client does.
-	const bool bAiming = bAimHeld && !bLocalReloading && !Character->IsDead();
+	// Working a crew station takes both hands: no aiming or sprinting, and the weapon comes back up
+	// afterwards as it does out of a sprint.
+	const bool bHandsBusy = Character->IsUsingStation();
+	const bool bAiming = bAimHeld && !bLocalReloading && !Character->IsDead() && !bHandsBusy;
 	Movement->SetWantsToAim(bAiming);
-	Movement->SetWantsToSprint(Character->IsSprintHeld() && !bAiming && !bWantsToFire);
-	if (Movement->IsSprinting())
+	Movement->SetWantsToSprint(Character->IsSprintHeld() && !bAiming && !bWantsToFire && !bHandsBusy);
+	if (Movement->IsSprinting() || bHandsBusy)
 	{
 		LastSprintTime = Now;
 	}
@@ -249,6 +252,10 @@ void USGHitscanWeaponComponent::RequestReload()
 	{
 		return;
 	}
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner()); Character && Character->IsUsingStation())
+	{
+		return;
+	}
 	bLocalReloading = true;
 	GetWorld()->GetTimerManager().SetTimer(LocalReloadTimer, this, &USGHitscanWeaponComponent::FinishLocalReload, Stats.ReloadSeconds, false);
 	ServerReload();
@@ -284,7 +291,8 @@ void USGHitscanWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		NextShotTime = FMath::Max(NextShotTime, LastSprintTime + Stats.SprintOutSeconds);
 	}
 	const double Interval = 60.0 / Stats.RoundsPerMinute;
-	if (!bWantsToFire || bLocalReloading)
+	const ASGCharacter* OwnerCharacter = Cast<ASGCharacter>(GetOwner());
+	if (!bWantsToFire || bLocalReloading || (OwnerCharacter && OwnerCharacter->IsUsingStation()))
 	{
 		NextShotTime = FMath::Max(NextShotTime, Now);
 		return;
@@ -379,6 +387,12 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const USGHealthComponent* OwnHealth = Pawn->FindComponentByClass<USGHealthComponent>();
 	if (OwnHealth && OwnHealth->IsDead())
 	{
+		return;
+	}
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(Pawn); Character && Character->IsUsingStation())
+	{
+		// Both hands are on a crew station's chain.
+		LogRejectedShot(Shot, TEXT("RejectedUsingStation"));
 		return;
 	}
 
@@ -516,6 +530,10 @@ void USGHitscanWeaponComponent::LogRejectedShot(const FSGShotRequest& Shot, cons
 
 void USGHitscanWeaponComponent::ServerReload_Implementation()
 {
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner()); Character && Character->IsUsingStation())
+	{
+		return;
+	}
 	if (bReloading || Ammo >= Stats.MagazineSize)
 	{
 		return;

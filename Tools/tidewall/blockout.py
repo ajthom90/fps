@@ -51,7 +51,8 @@ def mirror_x(x, w):
     return W - x - w
 
 
-def emit(kind, x, y, z0, w, h, z1, color, mirror, name="", mover=None, shape="box", collide=True, ramp=None):
+def emit(kind, x, y, z0, w, h, z1, color, mirror, name="", mover=None, shape="box", collide=True, ramp=None,
+         station=None, surface=None):
     """Add a box (and its mirror twin). x, y, w, h in metres; z0..z1 bottom..top."""
     def one(xx, side, mv, rp):
         b = {"kind": kind, "x": xx, "y": y, "w": w, "h": h, "z0": z0, "z1": z1, "color": color,
@@ -62,6 +63,10 @@ def emit(kind, x, y, z0, w, h, z1, color, mirror, name="", mover=None, shape="bo
             b["mover"] = mv
         if rp:
             b["ramp"] = rp
+        if station:
+            b["station"] = station
+        if surface:
+            b["surface"] = surface
         boxes.append(b)
     if mirror:
         one(x, "W", mover, ramp)
@@ -410,6 +415,39 @@ block(52, 56, 36, 24, WATER_CALM - 1.0, WATER_CALM, COLOR["water"], mirror=False
       collide=False, name="WaterBasin", mover=water)
 
 # ---------------------------------------------------------------------------
+# Crew stations (doc 11): machinery any player works by hand. A station's pieces carry "station":
+# they sit where drawn while it is open and move by "offset" (metres) as it shuts. Nothing here is
+# moved by the Shift, and nothing a player works is ever kind "detail" (those are client-only).
+#
+# The South Door: a steel door that drops in a slot in the hall's south wall. Open, it is out of
+# sight in the wall above the doorway. A hand chain hangs at each jamb on both faces.
+DOOR_T = 0.3
+CHAIN_OFF = WALL_T / 2 + 0.05          # chain centre, off the wall face
+door_chains = [(x, 52 + side * CHAIN_OFF) for side in (-1, 1) for x in (67.6, 72.4)]
+stations = [{
+    "id": "south_door", "label": "South Door",
+    "holdSeconds": 4, "travelSeconds": 1, "lockoutSeconds": 6, "abortLockoutSeconds": 3,
+    "reach": 1.6, "audible": 30,
+    "chains": [[x, y, F + 1.2] for (x, y) in door_chains],
+    "doorway": [[68, 52 - DOOR_T / 2, F], [72, 52 + DOOR_T / 2, F + 3]],
+}]
+block(68, 52 - DOOR_T / 2, 4, DOOR_T, F + 3, F + 6, COLOR["mover"], mirror=False, name="SouthDoor",
+      station={"id": "south_door", "offset": [0, 0, -3]})
+for i, (x, y) in enumerate(door_chains):
+    # The chain loop (two falls), its wall bracket and the yellow pull handle. No collision.
+    for dx in (-0.04, 0.04):
+        block(x + dx - 0.01, y - 0.01, 0.02, 0.02, F + 0.9, F + 2.9, COLOR["solid"], mirror=False, collide=False,
+              name=f"SouthDoorChain{i}", surface="MachineSteel")
+    block(x - 0.1, y - 0.05, 0.2, 0.1, F + 2.9, F + 3.0, COLOR["solid"], mirror=False, collide=False,
+          name=f"SouthDoorChainBracket{i}", surface="MachineSteel")
+    block(x - 0.07, y - 0.02, 0.14, 0.04, F + 1.1, F + 1.3, COLOR["mover"], mirror=False, collide=False,
+          name=f"SouthDoorChainHandle{i}", surface="HazardSteel")
+# Canopy over the Rim side of the doorway at door-head height (doc 11.3): it cuts the line from
+# the Crane Deck and the Booth down onto a player working a Rim-side chain.
+block(66, 52 + WALL_T / 2, 8, 54 - (52 + WALL_T / 2), F + 3.0, F + 3.0 + SLAB, COLOR["roof"], mirror=False, kind="roof",
+      name="SouthDoorCanopy")
+
+# ---------------------------------------------------------------------------
 # Landmarks (visual only): the offshore tower marks north; a strip of sea.
 block(66, -70, 8, 8, -10, 60, COLOR["landmark"], mirror=False, kind="landmark", collide=False)
 # The sea reaches the horizon on every side (the drowned city to the south is under it too).
@@ -431,6 +469,7 @@ points.update({
     "EastWinch": (101, 15, U), "EastSluice": (105, 57, S),
     "NorthFoyer": (70, 22, F),
     "EastWinchStairFoot": (93.5, 10.5, DOCK), "EastAnnexDockDoor": (117.5, 21, F), "NorthStairsTop": (70, 18.5, U), "NorthStairsLanding": (62, 20.5, G), "HallSouthDoor": (70, 50, F), "Rim": (84, 54, F),
+    "SouthDoorHallChain": (67.6, 51.1, F), "SouthDoorRimChain": (67.6, 52.9, F),
 })
 routes = [
     # (name, waypoints, doc time Calm, doc time Surge, note)
@@ -449,6 +488,10 @@ routes = [
     # Attackers' rotation through the Annex dock door: Winch House, Winch Stair, dock, door, Annex ground floor,
     # Annex stair. It avoids the defenders' Mezz and Mezz Stair (doc 9, Q5).
     ("Rotation Winch -> Sluice, Winch Stair and Annex dock door", ["EastWinch", "EastWinchStairFoot", "EastAnnexDockDoor", "EastSluice"], None, None, "doc 9 Q5"),
+    # Crew station (doc 11.4): time to reach a South Door chain, and (in the stations-shut pass) the way round.
+    ("West spawn -> South Door, hall-side chain", ["WestSpawn", "SouthDoorHallChain"], 12, 16.5, "doc 11.4"),
+    ("West spawn -> South Door, Rim-side chain", ["WestSpawn", "SouthDoorRimChain"], 12.5, 12.5, "doc 11.4"),
+    ("South Door, hall side -> Rim side", ["HallSouthDoor", "SouthDoorRimChain"], None, None, "doc 11.4: the detour when shut"),
     ("Rotation Sluice -> Winch, Annex dock door and Winch Stair", ["EastSluice", "EastAnnexDockDoor", "EastWinchStairFoot", "EastWinch"], None, None, "doc 9 Q5"),
 ]
 
@@ -472,6 +515,8 @@ views = [
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
     ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
     ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
+    ("south_door_from_hall", 70, 44, 1.7, -2, 90, False),
+    ("south_door_from_rim", 63.5, 53.3, 1.7, 0, 0, False),
     # Eye height at player starts: what a player sees first.
     ("fp_west_spawn", 3, 28, 1.7, 0, 40, False),
     ("fp_east_spawn", 137, 28, 1.7, 0, 140, False),
@@ -690,7 +735,12 @@ def add_structure_details():
         # it, and only along the stretch where the floor is: a face over a drop gets none.
         levels = sorted({round(o["z1"], 3) for o in floors if b["z0"] - 0.06 <= o["z1"] <= b["z1"] - 1.5})
         n = max(1, int(round(length / STEP)))
+        # A piece that starts at the top of an opening (the wall over a door) stands on nothing there.
+        over_opening = any(ax == axis and abs(pl - plane) < 0.01 and abs(d - b["z0"]) < 0.01 and lo < a1 and hi > a0
+                           for (ax, pl, lo, hi, c, d, wz0, wz1) in openings)
         for z in levels:
+            if over_opening and abs(z - b["z0"]) < 0.06:
+                continue
             for sign in (-1, 1):
                 reach = plane + sign * (WALL_T / 2 + 0.15)
                 run = None
@@ -998,6 +1048,7 @@ def main():
             "floorZ": T, "calmTop": WATER_CALM, "surgeTop": WATER_SURGE, "t0": 0, "duration": 8,
         },
         "shift": {"warningSeconds": 20},
+        "stations": stations,
         "surfaces": surfaces,
         "environment": environment,
         "lights": [list(p) for p in mirrored_points(lights)],

@@ -7184,6 +7184,284 @@
    "surface": "Water"
   },
   {
+   "kind": "solid",
+   "x": 68,
+   "y": 51.85,
+   "w": 4,
+   "h": 0.3,
+   "z0": 3.0,
+   "z1": 6.0,
+   "color": "#e8a33d",
+   "shape": "box",
+   "collide": true,
+   "side": "C",
+   "name": "SouthDoor",
+   "station": {
+    "id": "south_door",
+    "offset": [
+     0,
+     0,
+     -3
+    ]
+   },
+   "surface": "HazardSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.54999999999998,
+   "y": 51.690000000000005,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain0",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.63,
+   "y": 51.690000000000005,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain0",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.5,
+   "y": 51.650000000000006,
+   "w": 0.2,
+   "h": 0.1,
+   "z0": 2.9,
+   "z1": 3.0,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainBracket0",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.53,
+   "y": 51.68,
+   "w": 0.14,
+   "h": 0.04,
+   "z0": 1.1,
+   "z1": 1.3,
+   "color": "#e8a33d",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainHandle0",
+   "surface": "HazardSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.35,
+   "y": 51.690000000000005,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain1",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.43,
+   "y": 51.690000000000005,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain1",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.30000000000001,
+   "y": 51.650000000000006,
+   "w": 0.2,
+   "h": 0.1,
+   "z0": 2.9,
+   "z1": 3.0,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainBracket1",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.33000000000001,
+   "y": 51.68,
+   "w": 0.14,
+   "h": 0.04,
+   "z0": 1.1,
+   "z1": 1.3,
+   "color": "#e8a33d",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainHandle1",
+   "surface": "HazardSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.54999999999998,
+   "y": 52.29,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain2",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.63,
+   "y": 52.29,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain2",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.5,
+   "y": 52.25,
+   "w": 0.2,
+   "h": 0.1,
+   "z0": 2.9,
+   "z1": 3.0,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainBracket2",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 67.53,
+   "y": 52.279999999999994,
+   "w": 0.14,
+   "h": 0.04,
+   "z0": 1.1,
+   "z1": 1.3,
+   "color": "#e8a33d",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainHandle2",
+   "surface": "HazardSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.35,
+   "y": 52.29,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain3",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.43,
+   "y": 52.29,
+   "w": 0.02,
+   "h": 0.02,
+   "z0": 0.9,
+   "z1": 2.9,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChain3",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.30000000000001,
+   "y": 52.25,
+   "w": 0.2,
+   "h": 0.1,
+   "z0": 2.9,
+   "z1": 3.0,
+   "color": "#8f8b82",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainBracket3",
+   "surface": "MachineSteel"
+  },
+  {
+   "kind": "solid",
+   "x": 72.33000000000001,
+   "y": 52.279999999999994,
+   "w": 0.14,
+   "h": 0.04,
+   "z0": 1.1,
+   "z1": 1.3,
+   "color": "#e8a33d",
+   "shape": "box",
+   "collide": false,
+   "side": "C",
+   "name": "SouthDoorChainHandle3",
+   "surface": "HazardSteel"
+  },
+  {
+   "kind": "roof",
+   "x": 66,
+   "y": 52.25,
+   "w": 8,
+   "h": 1.75,
+   "z0": 3.0,
+   "z1": 3.3,
+   "color": "#c9c5bb",
+   "shape": "box",
+   "collide": true,
+   "side": "C",
+   "name": "SouthDoorCanopy",
+   "surface": "RoofSheet"
+  },
+  {
    "kind": "landmark",
    "x": 66,
    "y": -70,
@@ -29893,6 +30171,16 @@
    84,
    54,
    0.0
+  ],
+  "SouthDoorHallChain": [
+   67.6,
+   51.1,
+   0.0
+  ],
+  "SouthDoorRimChain": [
+   67.6,
+   52.9,
+   0.0
   ]
  },
  "routes": [
@@ -30037,6 +30325,36 @@
    "note": "doc 9 Q5"
   },
   {
+   "name": "West spawn -> South Door, hall-side chain",
+   "via": [
+    "WestSpawn",
+    "SouthDoorHallChain"
+   ],
+   "docCalm": 12,
+   "docSurge": 16.5,
+   "note": "doc 11.4"
+  },
+  {
+   "name": "West spawn -> South Door, Rim-side chain",
+   "via": [
+    "WestSpawn",
+    "SouthDoorRimChain"
+   ],
+   "docCalm": 12.5,
+   "docSurge": 12.5,
+   "note": "doc 11.4"
+  },
+  {
+   "name": "South Door, hall side -> Rim side",
+   "via": [
+    "HallSouthDoor",
+    "SouthDoorRimChain"
+   ],
+   "docCalm": null,
+   "docSurge": null,
+   "note": "doc 11.4: the detour when shut"
+  },
+  {
    "name": "Rotation Sluice -> Winch, Annex dock door and Winch Stair",
    "via": [
     "EastSluice",
@@ -30091,6 +30409,52 @@
  "shift": {
   "warningSeconds": 20
  },
+ "stations": [
+  {
+   "id": "south_door",
+   "label": "South Door",
+   "holdSeconds": 4,
+   "travelSeconds": 1,
+   "lockoutSeconds": 6,
+   "abortLockoutSeconds": 3,
+   "reach": 1.6,
+   "audible": 30,
+   "chains": [
+    [
+     67.6,
+     51.7,
+     1.2
+    ],
+    [
+     72.4,
+     51.7,
+     1.2
+    ],
+    [
+     67.6,
+     52.3,
+     1.2
+    ],
+    [
+     72.4,
+     52.3,
+     1.2
+    ]
+   ],
+   "doorway": [
+    [
+     68,
+     51.85,
+     0.0
+    ],
+    [
+     72,
+     52.15,
+     3.0
+    ]
+   ]
+  }
+ ],
  "surfaces": {
   "ConcreteWall": {
    "material": "/Game/Materials/MI_SG_ConcreteWall.MI_SG_ConcreteWall",
@@ -30605,6 +30969,24 @@
    "z": 1.7,
    "pitch": -2,
    "yaw": -65,
+   "top": false
+  },
+  {
+   "name": "south_door_from_hall",
+   "x": 70,
+   "y": 44,
+   "z": 1.7,
+   "pitch": -2,
+   "yaw": 90,
+   "top": false
+  },
+  {
+   "name": "south_door_from_rim",
+   "x": 63.5,
+   "y": 53.3,
+   "z": 1.7,
+   "pitch": 0,
+   "yaw": 0,
    "top": false
   },
   {
