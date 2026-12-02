@@ -570,28 +570,40 @@ void USGAudioSubsystem::FireTestShots(float DistanceM, int32 Count)
 	// comes from the nearest direction (turning 30 degrees at a time) that has a clear line, so the
 	// rounds really pass the listener instead of all stopping in a wall near the shooter.
 	const float DistanceCm = FMath::Max(1.f, DistanceM) * 100.f;
-	FVector Front = ListenerFront;
-	FVector Right = ListenerRight;
+	// Each round passes about 40 cm below head height whatever the range, so it clears the floor the
+	// listener stands on (a fixed drop at the aim point put long-range rounds into it).
+	const float AimDrop = 40.f * (DistanceCm + 1200.f) / DistanceCm;
+	// Level directions: with the view's pitch a far shooter would stand in the sky or under the floor.
+	const FVector LevelFront = ListenerFront.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : ListenerFront.GetSafeNormal2D();
+	const FVector LevelRight = FVector::CrossProduct(FVector::UpVector, LevelFront);
+	FVector Front = LevelFront;
+	FVector Right = LevelRight;
+	bool bClear = false;
 	for (const float Yaw : { 0.f, 30.f, -30.f, 60.f, -60.f, 90.f, -90.f, 120.f, -120.f, 150.f, -150.f, 180.f })
 	{
-		const FVector TryFront = ListenerFront.RotateAngleAxis(Yaw, FVector::UpVector);
-		const FVector TryRight = ListenerRight.RotateAngleAxis(Yaw, FVector::UpVector);
-		if (!TraceBlocked(*World, ListenerLocation + (TryFront - TryRight * 0.2f).GetSafeNormal() * DistanceCm, ListenerLocation))
+		const FVector TryFront = LevelFront.RotateAngleAxis(Yaw, FVector::UpVector);
+		const FVector TryRight = LevelRight.RotateAngleAxis(Yaw, FVector::UpVector);
+		// Along a typical round's path (aimed as below) to where it passes the listener.
+		const FVector TryOrigin = ListenerLocation + (TryFront - TryRight * 0.2f).GetSafeNormal() * DistanceCm;
+		const FVector TryAim = ListenerLocation + TryRight * 175.f - TryFront * 1200.f - FVector(0, 0, AimDrop);
+		if (!TraceBlocked(*World, TryOrigin, FMath::ClosestPointOnSegment(ListenerLocation, TryOrigin, TryAim)))
 		{
 			Front = TryFront;
 			Right = TryRight;
+			bClear = true;
 			break;
 		}
 	}
+	UE_CLOG(!bClear, LogSGAudio, Log, TEXT("Test shots: no clear line to the listener from %.0f m in any direction; firing from ahead."), DistanceCm / 100.f);
 	for (int32 Index = 0; Index < FMath::Clamp(Count, 1, 60); ++Index)
 	{
 		FTimerHandle Handle;
-		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, DistanceCm, Front, Right]()
+		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, DistanceCm, AimDrop, Front, Right]()
 		{
-			// Aimed 1 to 2.5 m to the right of the head and on past it. Like a real shot it stops at
-			// the first thing it hits, which may be before it reaches you.
+			// Aimed 1 to 2.5 m to the right of the head, a little low, and on past it. Like a real
+			// shot it stops at the first thing it hits, which may be before it reaches you.
 			const FVector Origin = ListenerLocation + (Front - Right * 0.2f).GetSafeNormal() * DistanceCm;
-			const FVector Aim = ListenerLocation + Right * FMath::FRandRange(100.f, 250.f) - Front * 1200.f - FVector(0, 0, 150.f);
+			const FVector Aim = ListenerLocation + Right * FMath::FRandRange(100.f, 250.f) - Front * 1200.f - FVector(0, 0, AimDrop);
 			const float Range = 10000.f;
 			const FVector Direction = (Aim - Origin).GetSafeNormal();
 			FCollisionObjectQueryParams Objects;
