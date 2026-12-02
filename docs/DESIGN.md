@@ -1,6 +1,6 @@
-# STORMGLASS — Design Document v0.4
+# STORMGLASS — Design Document v0.5
 
-> Working title (trademark search pending). Status: **direction approved 2026-11-30** (decisions in §7). Nothing here is built yet. §2 is kept as the record of why Unreal Engine 5 was chosen; where any section conflicts with §7, §7 wins. v0.3 applied an independent technical review. v0.4 adds the story campaign (§4.5, decision 8, 2026-12-02).
+> Working title (trademark search pending). Status: **direction approved 2026-11-30** (decisions in §7). Nothing here is built yet. §2 is kept as the record of why Unreal Engine 5 was chosen; where any section conflicts with §7, §7 wins. v0.3 applied an independent technical review. v0.4 adds the story campaign (§4.5, decision 8, 2026-12-02). v0.5 adds crew work as the game's signature hook (§4.2 pillar 5, decision 9, 2026-12-02).
 
 ---
 
@@ -196,6 +196,12 @@ Tone: grounded, near-future, weathered industrial tech. Bright, readable silhoue
    - Shifts with variants follow a fixed rotation, never a random pick.
 3. **One game everywhere.** Same maps, same rules, same servers on every device; fairness through input-based matchmaking.
 4. **Fluid but grounded movement.** Sprint, slide, mantle, lean, and a short **vault-kick**; no wall-running or jetpacks.
+5. **Crew work.** The game's signature (§7, decision 9; reasoning in [`docs/HOOK.md`](HOOK.md)): the tower runs each map on a schedule, and the crews run it by hand. Every map has one or two **crew stations**, pieces of the site's own machinery (a winch, a hand-cranked gate, a manual lift) that any player can operate in first person. The Hollow Peak bridge winch (`docs/maps/HOLLOWPEAK.md` §6.3) was the first, and Tidewall's South Door chain (`docs/maps/TIDEWALL.md` §11) is the one the M1 slice tests; the other maps' stations are not designed yet. Starting rules:
+   - A station is a fixed part of the map, the same every match, equally reachable by both teams (by every spawn in Free-for-all) and shown on the map screen.
+   - Operating one takes a few seconds (starting value 3–5 s), makes a distinct sound and lowers the weapon. Any player can do it: no abilities, operators or gadgets.
+   - Each station is either reversible by anyone or limited (once per round in round modes, a reset timer in respawn modes). It is never random and is server-authoritative.
+   - A station is not a weapon: the only harm it can do is a hazard the victim can see and hear coming. It never moves anything the Shift moves (a Shift may reset a station, as Ice Line restores the Hollow Peak bridge), and never changes light, mist or any other server-enforced visibility rule (§3.3). No player can trigger, delay or re-route a Shift.
+   - A station is added to a map only through that map's doc, with its route times and sightline checks re-run for the new states, starting with one station per map.
 
 ### 4.3 Core loop
 
@@ -236,6 +242,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Place:** A massive sea wall and pumping station protecting what's left of a coastal city. Rusted gantries, pump halls, a container dock on the ocean side.
 - **Layout:** Three lanes. Upper catwalks (long sightlines), mid pump hall (close quarters), lower spillway tunnels (flanks).
 - **Shift — Turbine Surge:** the offshore tower forces a surge. The pump hall turbines spin up, closing two hall doors and opening the turbine gallery as a new mid route; at the same time the spillway floods, turning the tunnels into slow wading routes while a gantry bridge lowers overhead.
+- **Crew station:** the South Door chain. Any player can shut or reopen the hall's South Door by hand with a 4 s hold, cutting or restoring the centre link between the hall and the Basin Rim (`docs/maps/TIDEWALL.md` §11). It is the M1 test of crew work.
 - **Notes:** Flagship map, built first for the vertical slice.
 
 ### 2. Glasshouse
@@ -271,7 +278,8 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Place:** A mountaintop observatory joined to a research station by a cable car over a chasm.
 - **Layout:** Two halves connected by a rope bridge, an inner tunnel, and the cable car.
 - **Layout detail:** `docs/maps/HOLLOWPEAK.md`.
-- **Shift — Ice Line:** the tower above freezes the chasm waterfall, opening an icy route across the bottom. The rope bridge can be cut once per round (server-authoritative).
+- **Shift — Ice Line:** the tower above freezes the chasm waterfall, opening an icy route across the bottom.
+- **Crew station:** the bridge winch drops the rope bridge (server-authoritative); once per round in Groundstrike, re-rigs after 45 s in Relay.
 - **Notes:** The cable car is a moving Relay point; riding it depends on the moving-platform spike.
 
 ### 7. Undertow
@@ -299,19 +307,19 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 | Milestone | Contents | Exit criteria |
 |---|---|---|
 | **M0 — Foundations** | Pinned source engine and Installed Build; repo, LFS; CI for Win/macOS/Linux client and Linux server; on-device empty-map builds for iOS and tvOS; spikes: movement system, EOS/EAC/App Attest coverage, Apple content delivery, moving-platform netcode | Two desktop clients and one iPhone connect to a Linux dedicated server and move; the tvOS build launches on device |
-| **M1 — Vertical slice** | Tidewall (graybox → art), Skirmish, 4 weapons, prediction and lag comp, the Turbine Surge Shift, bots, basic telemetry, measured bandwidth and server CPU | 6v6 playtest at 60 Hz on Win/macOS/Linux; Tidewall runs on iPhone and Apple TV at Mobile tier |
+| **M1 — Vertical slice** | Tidewall (graybox → art), Skirmish, 4 weapons, prediction and lag comp, the Turbine Surge Shift, one Tidewall crew station, bots, basic telemetry, measured bandwidth and server CPU | 6v6 playtest at 60 Hz on Win/macOS/Linux; Tidewall runs on iPhone and Apple TV at Mobile tier |
 | **M2 — Online alpha** | Account service, Steam and Apple sign-in, Steamworks/TestFlight setup, input-pool matchmaking, Agones in 1–2 regions, EAC on desktop, Relay mode, Lanternfall and Glasshouse graybox; iOS online; Steam Deck acquired. **Campaign C0:** mission 1 on Tidewall | External playtest of 50+ players across Steam and TestFlight |
 | **M3 — Content alpha** | Remaining maps graybox, all modes, kits, progression backend, tvOS online, content packs. **Campaign C1:** enemy and companion AI, missions 1 to 3 in graybox, hero characters commissioned | Every map and mode playable on every platform in graybox |
 | **M4 — Beta** | Art and audio per map in priority order (Tidewall, Lanternfall, Glasshouse, Cinder Yard, then the rest), ranked, per-tier performance and visibility-parity gates, load test, closed then open beta. **Campaign C2:** missions 4 to 8 in graybox, casting, name search, art for the mission 1 to 3 spaces, the campaign in the beta | Server soak at 2× expected peak; Steam Deck Verified submission; App Review pre-check |
 | **M5 — Launch** | Season pipeline, store pages, age ratings, day-one operations. **Campaign C3:** script lock, voice recording, remaining art and polish | The campaign's finish gate passes (`docs/CAMPAIGN.md` §9.1); the age rating, the App Review pre-check and the Steam Deck Verified submission are repeated on the build that includes the finished campaign |
 
-Durations are set once team size is fixed; each milestone gets a date and an owner at M0. All 8 maps stay in launch scope (§7); the art order defines what finishes first if the schedule slips. The campaign is in launch scope too: each campaign phase builds on the milestone before the one it runs in, and M5 does not end until the campaign is finished, which makes M5 longer than a multiplayer-only launch would need. If the same people build both, M2 to M4 get longer as well (`docs/CAMPAIGN.md` §9).
+Durations are set once team size is fixed; each milestone gets a date and an owner at M0. All 8 maps stay in launch scope (§7); the art order defines what finishes first if the schedule slips. Crew work adds about 8–14 person-months (`docs/HOOK.md` §3A). The campaign is in launch scope too: each campaign phase builds on the milestone before the one it runs in, and M5 does not end until the campaign is finished, which makes M5 longer than a multiplayer-only launch would need. If the same people build both, M2 to M4 get longer as well (`docs/CAMPAIGN.md` §9).
 
 **Verify in M0 week 1** (these change the most downstream): an LFS upload and lock on the SHA-256 repo; EOS SDK on tvOS and EAC coverage for iOS, tvOS and Linux arm64 servers; whether Mover and Iris are production-ready in the pinned engine.
 
 ---
 
-## 7. Decisions (1–7 made 2026-11-30; 8 made 2026-12-02)
+## 7. Decisions (1–7 made 2026-11-30; 8 and 9 made 2026-12-02)
 
 | # | Question | Decision |
 |---|---|---|
@@ -323,3 +331,4 @@ Durations are set once team size is fixed; each milestone gets a date and an own
 | 6 | Maps | Keep **all 8**; **Tidewall** is built first for the vertical slice. |
 | 7 | Art | **Marketplace kits (Fab/Quixel) for environments + commissioned hero art** (characters, weapons). Kits are non-exclusive, so every kit is re-textured and re-lit to the Stormglass palette, no map's landmark is a stock asset, and kit licence costs are budgeted per map. |
 | 8 | Campaign | A single-player **story campaign ships at launch** (§4.5, `docs/CAMPAIGN.md`): a grounded heist thriller, a named and voiced crew lead, solo at launch and built co-op ready. |
+| 9 | Signature hook | **Crew work** (§4.2 pillar 5, `docs/HOOK.md`): hand-operated crew stations on every map, in every mode played on the eight maps, alongside the scheduled Shifts; each station is gated on playtest telemetry and the set can be cut back map by map. Chosen over team-chosen map states, a weather and ballistics model, and rope work. Proven first with one station on Tidewall in the M1 slice. |
