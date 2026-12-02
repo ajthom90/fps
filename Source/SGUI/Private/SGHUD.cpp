@@ -22,6 +22,12 @@ void ASGHUD::DrawHUD()
 	{
 		return;
 	}
+	// Looking through something else (the bot chase camera, sg.Bots.Watch): the player's own health,
+	// ammo and crosshair do not belong on that view.
+	if (PlayerOwner->GetViewTarget() != Character)
+	{
+		return;
+	}
 
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
