@@ -158,6 +158,7 @@ void ASGHUD::OpenMenu(ESGMenuScreen Screen)
 		PlayerOwner->SetShowMouseCursor(true);
 	}
 	Menu->ShowScreen(Screen);
+	UE_LOG(LogSGMenu, Log, TEXT("Menu open: %s, screen %d"), IsFrontEnd() ? TEXT("main") : TEXT("pause"), static_cast<int32>(Screen));
 }
 
 void ASGHUD::CloseMenu()
@@ -172,6 +173,7 @@ void ASGHUD::CloseMenu()
 		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
 	}
 	Menu.Reset();
+	UE_LOG(LogSGMenu, Log, TEXT("Menu closed"));
 	SGUserSettings::Flush();
 	if (PlayerOwner)
 	{

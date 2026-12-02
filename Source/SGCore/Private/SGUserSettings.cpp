@@ -65,7 +65,7 @@ namespace SGUserSettings
 		static FAutoConsoleVariableRef* const CVars[NumSettings] = {
 			&CVarMouseSensitivity, &CVarInvertY, &CVarFov, &CVarMasterVolume, &CVarEffectsVolume, &CVarAmbienceVolume,
 		};
-		return CVars[Index]->AsVariable();
+		return &**CVars[Index];
 	}
 
 	static float Clamped(int32 Index)

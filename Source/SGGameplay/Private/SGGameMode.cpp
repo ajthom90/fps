@@ -26,6 +26,7 @@ void ASGGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	// the engine adds it again when it falls back to the default map after a failed or lost connection.
 	// A server started without a map gets the option too and must still run a game.
 	bFrontEnd = GetNetMode() == NM_Standalone && UGameplayStatics::HasOption(Options, TEXT("frontend"));
+	UE_LOG(LogSGGameMode, Log, TEXT("InitGame map=%s frontend=%d"), *MapName, bFrontEnd ? 1 : 0);
 }
 
 void ASGGameMode::RestartPlayer(AController* NewPlayer)

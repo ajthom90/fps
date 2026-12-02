@@ -99,8 +99,8 @@ bool SGKeyBindings::IsBindable(const FKey& Key)
 	{
 		return false;
 	}
-	// Escape opens the menu; the console keys open the console.
-	return Key != EKeys::Escape && Key != EKeys::Tilde && Key != EKeys::BackQuote;
+	// Escape opens the menu; Tilde (the ` key) opens the console.
+	return Key != EKeys::Escape && Key != EKeys::Tilde;
 }
 
 void SGKeyBindings::SetKey(ESGBindableAction Action, const FKey& Key)
