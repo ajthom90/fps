@@ -1,6 +1,6 @@
-# STORMGLASS Campaign: "Last Orders" — Design Proposal v0.2
+# STORMGLASS Campaign: "Last Orders" — Design v0.3
 
-> Status: **direction chosen 2026-12-02; scope and schedule not yet approved.** This adds a story mode to a game that was designed as multiplayer only (DESIGN.md v0.3). Andrew chose the tone, the protagonist and the co-op approach (§10); whether and when to build it at the cost in §9 is still open. Every name, number and estimate here is a starting value. Where this conflicts with DESIGN.md or a map doc, they win. Nothing here is built. v0.2 applies an independent review (listed at the end).
+> Status: **approved 2026-12-02, shipping at launch.** This adds a story mode to a game that was designed as multiplayer only (DESIGN.md up to v0.3). Andrew chose the tone, the protagonist, the co-op approach and to ship it with the game at launch (§10). Every name, number and estimate here is a starting value. Where this conflicts with DESIGN.md or a map doc, they win. Nothing here is built. v0.2 applied an independent review and v0.3 records the launch decision (both listed at the end).
 
 ---
 
@@ -20,7 +20,7 @@ The campaign is built to reuse what multiplayer already needs:
 
 It ships inside the premium purchase at no extra charge, on every platform, and is playable offline on platforms that allow it (§7.4).
 
-**The honest cost.** This is the largest addition to scope since the design was approved. For a conventional studio team the new work is in the order of **60 to 100 person-months**, plus outside costs for voice and performance (§9.2 breaks this down and says how uncertain it is). The campaign therefore runs one milestone behind multiplayer and most likely ships as a free update after launch, not with it (§9).
+**The honest cost.** This is the largest addition to scope since the design was approved. For a conventional studio team the new work is in the order of **60 to 100 person-months**, plus outside costs for voice and performance (§9.2 breaks this down and says how uncertain it is). The campaign runs one milestone behind multiplayer while it is being built and ships with the game at launch, so launch waits for it (§9).
 
 ---
 
@@ -261,7 +261,7 @@ The same encounters run on every tier, so the smallest device sets the budget.
 - **Checkpoints.** A checkpoint stores the mission step, the map's Shift state and timing, the crew's state and the player's loadout. Checkpoints are frequent (every objective step). There is no free save. On iOS and iPadOS, where an app in the background can be closed by the system at any time, the game also writes a checkpoint when it is sent to the background outside combat.
 - **Storage and sync.** Saves are written locally with a format version and synced through the account service. When two devices disagree, completed missions are merged and the furthest checkpoint in the current mission wins. On tvOS nothing may live only on the device (DESIGN.md §3.4), so tvOS needs a sign-in to keep campaign progress.
 - **Moving between devices** works within a store family. The premium purchase is per store with no cross-buy (DESIGN.md §3.3), so continuing a Steam campaign on an iPad means owning the game on both.
-- **Offline.** On desktop, iOS and iPadOS the campaign is fully playable offline and syncs when next online. Approving the campaign means amending two DESIGN.md rules, which DESIGN.md §4.5 notes: "no progression earned offline" (§4.3) and "clients only read" progression (§3.3). The campaign save is written by the client and could be edited by a determined player. That risk is accepted because the only thing it can unlock outside the campaign is a small set of cosmetics.
+- **Offline.** On desktop, iOS and iPadOS the campaign is fully playable offline and syncs when next online. The campaign amends two DESIGN.md rules, as DESIGN.md §4.5 records: "no progression earned offline" (§4.3) and "clients only read" progression (§3.3). The campaign save is written by the client and could be edited by a determined player. That risk is accepted because the only thing it can unlock outside the campaign is a small set of cosmetics.
 - **Apple content packs.** Each mission's campaign spaces and audio are a pack layered on that map's pack (DESIGN.md §3.4). Mission 1 is not in the 2 GB install; it downloads first.
 
 ---
@@ -280,7 +280,7 @@ Starting estimate: **2,500 to 4,000 recorded lines**. Story dialogue is the smal
 
 ### 8.3 Faces
 
-Facial animation is the most expensive part of a realistic story. The proposal keeps it small: the three companions and three other characters (Marrant, Wyatt, the council chair) are commissioned hero characters under DESIGN.md §7 decision 7. Everyone else wears what the weather makes them wear: respirators, storm hoods, goggles, dive masks. That fits the world and removes most facial work.
+Facial animation is the most expensive part of a realistic story. The design keeps it small: the three companions and three other characters (Marrant, Wyatt, the council chair) are commissioned hero characters under DESIGN.md §7 decision 7. Everyone else wears what the weather makes them wear: respirators, storm hoods, goggles, dive masks. That fits the world and removes most facial work.
 
 ### 8.4 Rating and content
 
@@ -296,25 +296,31 @@ Subtitles with speaker names and direction, adjustable size, on by default. Stor
 
 ### 9.1 Phases
 
-Each campaign phase starts **after** the multiplayer milestone that delivers what it builds on (DESIGN.md §6), so the campaign never competes with that milestone for the same unfinished systems. The price is that the campaign finishes one milestone later than multiplayer does.
+Each campaign phase starts **after** the multiplayer milestone that delivers what it builds on (DESIGN.md §6), so the campaign never competes with that milestone for the same unfinished systems. The price is that the campaign's last phase comes after the multiplayer beta, and launch waits for it.
 
 | Phase | Builds on | Runs during | Contents | Exit criteria |
 |---|---|---|---|---|
 | **C0 — Proof** | M1 (Tidewall, bots, the Surge) | M2 | The engine spike in §7.2; `SGAI` and `SGCampaign` modules; mission director, objectives, checkpoints; mission 1 on Tidewall without approach or exit spaces | "Low Water" is playable start to finish, offline, on macOS, Windows and Linux, with a scripted Surge and a checkpoint reload mid-Shift; the host-plus-client test runs in CI |
-| **C1 — Depth** | M2 (Lanternfall and Glasshouse graybox) | M3 | Awareness and stealth, squad tactics, companions, difficulty settings; approach and exit spaces for mission 1; missions 2 and 3 in graybox; the performance gate in §7.3 | Missions 1 to 3 playable in order with temporary voice; the gate passes on iPhone and Apple TV |
-| **C2 — Whole story** | M3 (all maps graybox) | M4 | Missions 4 to 8 in graybox; save sync; briefings; the full script in temporary voice | The whole campaign can be played start to finish on every platform in graybox |
-| **C3 — Finish** | M4 (map art and audio) | M5 and after | Art and audio for campaign spaces in map priority order; voice recording; hero characters; localised subtitles; rating review; difficulty and accessibility passes | A new player finishes the campaign on Standard without help; all tiers meet their frame-rate targets |
-| **C4 — Later** | C3 | after C3 | Co-op for up to four players (if approved), alternate starts, challenge runs | — |
+| **C1 — Depth** | M2 (Lanternfall and Glasshouse graybox) | M3 | Awareness and stealth, squad tactics, companions, difficulty settings; hero characters commissioned; approach and exit spaces for mission 1; missions 2 and 3 in graybox; the performance gate in §7.3 | Missions 1 to 3 playable in order with temporary voice; the gate passes on iPhone and Apple TV |
+| **C2 — Whole story** | M3 (all maps graybox) | M4 | Missions 4 to 8 in graybox; save sync; briefings; the full script in temporary voice; casting; the name search (§10); art for the mission 1 to 3 spaces; the campaign in the beta | The whole campaign can be played start to finish on every platform, missions 4 to 8 still in graybox |
+| **C3 — Finish** | M4 (map art and audio) | M5, before launch | Rating and originality review, then script lock; voice recording; remaining art and audio for campaign spaces; hero characters integrated; localised subtitles; rating review; difficulty and accessibility passes | A new player finishes the campaign on Standard without help; all tiers meet their frame-rate targets. **This is a launch gate.** |
+| **C4 — After launch** | C3 | after launch | Co-op for up to four players (if approved), alternate starts, challenge runs | — |
 
-**What this means for launch.** On this plan the campaign's finishing phase overlaps the multiplayer launch. The realistic expectation is that the game launches as multiplayer and the campaign follows as a free update. Launching both together means either a larger team or a later launch; that is a decision for when milestone dates exist (§10). Multiplayer launch is never held for the campaign.
+**What this means for launch.** The campaign ships at launch (decision D4, §10). Launch therefore waits for C3, and C3 cannot finish inside M4: voice is recorded from a script that is only locked once the whole story is playable (the end of C2 and of M4) and has passed its rating and originality review (the start of C3). Launch moves later than a multiplayer-only launch by at least the length of the C3 work that remains after beta. That minimum holds only if the campaign has its own people: the 60 to 100 person-months in §9.2 fall mostly in M2 to M4, and if the same people build both, those milestones get longer as well. To keep that as short as possible, three things start before C3:
 
-**If the campaign itself slips,** the cut order is: approach and exit spaces shrunk to the minimum, then briefings reduced to voice over the paper map. Missions are not cut individually, because the story needs all eight.
+- **Hero characters** are commissioned during C1, because they have the longest lead time of anything in the campaign. Their faces are designed, not scanned from the actors, so this does not wait for casting.
+- **Casting and the script's first full draft** happen during C2, so that recording can begin as soon as the script locks.
+- **Art for campaign spaces** starts in M4 for the spaces whose graybox is already signed off (missions 1 to 3, built in C1), directly behind those maps' art. This is the one deliberate exception to the rule that a phase only builds on the milestone before it. Spaces for missions 4 to 8 are grayboxed during C2 and get their art in C3.
 
-**First step if this is approved:** the only work before M1 finishes is paper: the mission 1 beat sheet and the Tidewall campaign section, once the Tidewall realism pass has merged.
+The beta in M4 includes the campaign in whatever state it has reached, so story missions get outside playtesting before launch.
+
+**If the schedule slips,** launch moves; the campaign is not split off into a later update. Inside the campaign the cut order is: approach and exit spaces shrunk to the minimum, then briefings reduced to voice over the paper map. Missions are not cut individually, because the story needs all eight.
+
+**First step:** the only work before M1 finishes is paper: the mission 1 beat sheet and the Tidewall campaign section, once the Tidewall realism pass has merged.
 
 ### 9.2 Cost estimate
 
-Order-of-magnitude figures for a conventional team, given so the size of the request is visible. They are not a schedule: DESIGN.md has not fixed team size or milestone dates, and no part of this has been prototyped. Treat each line as accurate to within a factor of two.
+Order-of-magnitude figures for a conventional team, given so the size of the work is visible. They are not a schedule: DESIGN.md has not fixed team size or milestone dates, and no part of this has been prototyped. Treat each line as accurate to within a factor of two.
 
 | Work | Person-months | Notes |
 |---|---|---|
@@ -338,25 +344,27 @@ Order-of-magnitude figures for a conventional team, given so the size of the req
 | D1 | Tone | **Grounded heist thriller**: one crew, human enemies, who controls the weather | Open war story; lonely survival mystery |
 | D2 | Protagonist | **Named, voiced crew lead** with a fixed crew of four | The player's own silent operator; a different crew member each mission |
 | D3 | Co-op | **Solo at launch, built co-op ready** | Solo only; co-op at launch |
+| D4 | When it ships | **At launch**, with the rest of the game | A free update after launch |
 
 **Open questions** (not blocking; each is answered before the phase shown):
 
 | Question | Proposal | Needed by |
 |---|---|---|
-| Does the campaign ship with the multiplayer launch? | Plan for a free update after launch; revisit when milestone dates exist (§9.1). | M2 |
 | One ending or a final choice? | One ending (§3.4). A choice doubles the last scene's cost. | C2 |
 | Can enemies surrender? | Not in the first version: they break and retreat. Surrender raises hard rating and design questions about what the player may then do. | C1 |
 | Do campaign cosmetics unlock in multiplayer? | Yes, a small set (the crew's gear), with the risk in §7.4 accepted. | C2 |
-| Names | Lowmark, Corvane Mutual, the mission titles and all character names need the same name search as the map names (DESIGN.md §5). "Last Orders" is already the title of a well-known novel and film, so it may not survive that search. | C3 |
+| Names | Lowmark, Corvane Mutual, the mission titles and all character names need the same name search as the map names (DESIGN.md §5). "Last Orders" is already the title of a well-known novel and film, so it may not survive that search. The beta shows these names publicly, so the search comes first. | C2, before the beta |
 
 ---
 
 ## 11. Originality
 
-The story, characters, factions and missions are written for this project and built from its own maps and Shifts. The shapes it uses are common ones: a crew of specialists, a stolen object, a corporation with a plan, a persuasive opponent on the radio, a last choice between managed order and none. Because they are common, the script gets a deliberate check before it is locked (phase C2) against the best-known works that use them, and anything that reads as taken from one specific game or film is rewritten. Two places are flagged for that check now: the ending in §3.4, and the market scene in mission 2, which must not resemble scenes in other shooters where the player walks among civilians under threat.
+The story, characters, factions and missions are written for this project and built from its own maps and Shifts. The shapes it uses are common ones: a crew of specialists, a stolen object, a corporation with a plan, a persuasive opponent on the radio, a last choice between managed order and none. Because they are common, the script gets a deliberate check before it is locked (the start of phase C3) against the best-known works that use them, and anything that reads as taken from one specific game or film is rewritten. Two places are flagged for that check now: the ending in §3.4, and the market scene in mission 2, which must not resemble scenes in other shooters where the player walks among civilians under threat.
 
 ---
 
 **What changed in v0.2.** Fable's review of v0.1 found that missions 4 and 5 contradicted their map docs (the Cinder Yard train stops at the furnace gate and cannot be ridden; the Undertow submarine sits in a module that floods second), that the ending switched off the Shifts multiplayer depends on, that the module order broke the layering rule, and that the plan was under-costed and its phases were not really a step behind multiplayer. v0.2 redesigns missions 4, 5, 7 and 8 around how each Shift actually works, rewrites the ending so every tower keeps running, adds the bot-provider interface, states what `ASGShiftDirector` lacks, keeps damage equal on every difficulty, drops the 90 m sightline cap, moves each phase one milestone later, adds a cost estimate and raises the voice estimate. It also names the two companion concessions to realism, the save risks and the navigation choice left to the spike.
 
 A second review then checked the rewrite against each map doc. It moved mission 7's objective to the governor housing that Saltreach already has in its Core Chamber, corrected the Tidewall Bridge and Cinder Yard crossing descriptions, and tightened the Shift-control, save and length statements.
+
+**What changed in v0.3.** Andrew decided on 2026-12-02 that the campaign ships at launch. §9.1 now makes the campaign's finishing phase a launch gate, starts the long-lead work (hero characters, casting, campaign-space art) earlier, and puts the campaign into the beta. DESIGN.md's roadmap and decisions carry the same change.

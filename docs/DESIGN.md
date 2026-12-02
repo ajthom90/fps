@@ -1,6 +1,6 @@
-# STORMGLASS — Design Document v0.3
+# STORMGLASS — Design Document v0.4
 
-> Working title (trademark search pending). Status: **direction approved 2026-11-30** (decisions in §7). Nothing here is built yet. §2 is kept as the record of why Unreal Engine 5 was chosen; where any section conflicts with §7, §7 wins. v0.3 applies an independent technical review.
+> Working title (trademark search pending). Status: **direction approved 2026-11-30** (decisions in §7). Nothing here is built yet. §2 is kept as the record of why Unreal Engine 5 was chosen; where any section conflicts with §7, §7 wins. v0.3 applied an independent technical review. v0.4 adds the story campaign (§4.5, decision 8, 2026-12-02).
 
 ---
 
@@ -118,7 +118,7 @@ Rules:
 | Friends, lobbies, voice, anti-cheat | **Epic Online Services** (free to use) where its SDK exists, behind `SGOnline` | Not required to log in or play. |
 | Matchmaking | Small custom service (Go) | Skill rating (Glicko-2/OpenSkill), region by ping, parties, **input pools** |
 | Game server orchestration | **Agones** on one Kubernetes cluster until M4, then multi-region | Open source, autoscaling fleets. Managed alternative: AWS GameLift. |
-| Progression, loadouts, stats | Go services + managed PostgreSQL + Redis | Game servers write results; clients only read |
+| Progression, loadouts, stats | Go services + managed PostgreSQL + Redis | Game servers write results; clients only read (the campaign save is the one exception, §4.5) |
 | Telemetry | OpenTelemetry → ClickHouse | Balance, heatmaps, performance by device. Opt-in where required; App Store privacy labels kept current. |
 
 **Purchases** are per store (Steam on desktop, StoreKit on Apple). The premium purchase is per store with no cross-buy. Cosmetic entitlements and progression are account-wide.
@@ -201,7 +201,7 @@ Tone: grounded, near-future, weathered industrial tech. Bright, readable silhoue
 - **Loadout:** primary, sidearm, one **kit** (deployable cover, recon drone, smoke launcher, breaching charge, heal beacon…), one throwable, one perk.
 - **Weapons at launch:** ~16 across ARs, SMGs, LMG, marksman, sniper, shotguns, pistols. Attachments change handling with clear trade-offs.
 - **Progression:** account level unlocks kits and perks early (all within ~10 hours), then weapon-mastery cosmetics. Optional paid cosmetic seasons; every gameplay item is earned in play.
-- **Bots:** the same bot AI runs on dedicated servers (casual backfill, practice queues, onboarding) and in a local server on the device (Firing Range and offline practice; no progression earned offline).
+- **Bots:** the same bot AI runs on dedicated servers (casual backfill, practice queues, onboarding) and in a local server on the device (Firing Range and offline practice; no progression earned offline, except the campaign's own progress, §4.5).
 
 ### 4.4 Modes
 
@@ -214,13 +214,15 @@ Tone: grounded, near-future, weathered industrial tech. Bright, readable silhoue
 | **Free-for-all** | 8–10 | Respawn, first to 30. |
 | **Duel** | 1v1 / 2v2 | Small arena variants of main maps, best of 9 rounds. |
 | **Firing Range** | solo | Training, bots, recoil and sensitivity tuning. |
-| **Campaign** (proposed) | solo | Eight story missions, one per map. See §4.5. |
+| **Campaign** | solo | Eight story missions, one per map. See §4.5. |
 
 Post-launch candidate: **Landfall**, a 16v16 large-map objective mode with light vehicles.
 
-### 4.5 Campaign (proposed; scope not yet approved)
+### 4.5 Campaign
 
-A single-player story mode, working title **"Last Orders"**: eight missions, one per launch map, in which a tower crew chases a stolen storm core and ends up deciding who controls the Array. It reuses the maps, Shifts, weapons, kits and bot AI, runs on the device with no dedicated server, and is phased one step behind the multiplayer milestones so it never blocks them. The full proposal, its costs and its open decisions are in [`docs/CAMPAIGN.md`](CAMPAIGN.md). Andrew chose its tone, protagonist and co-op approach on 2026-12-02; until its scope and schedule are approved, nothing else in this document depends on it. Approving it would amend two rules here: campaign progress is earned offline (§4.3 says no progression is earned offline), and the campaign save is written by the client (§3.3 says clients only read progression).
+A single-player story mode, working title **"Last Orders"**: eight missions, one per launch map, in which a tower crew chases a stolen storm core and ends up deciding who controls the Array. It reuses the maps, Shifts, weapons, kits and bot AI, and runs on the device with no dedicated server. It is built one step behind the multiplayer milestones and **ships at launch** (§7, decision 8), so launch waits for it. The full design, its cost and its open questions are in [`docs/CAMPAIGN.md`](CAMPAIGN.md).
+
+The campaign amends two rules in this document: campaign progress is earned offline (§4.3 otherwise allows no offline progression), and the campaign save is written by the client (§3.3 otherwise has clients only read progression). Anything the campaign unlocks outside itself is cosmetic.
 
 ---
 
@@ -297,18 +299,18 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 |---|---|---|
 | **M0 — Foundations** | Pinned source engine and Installed Build; repo, LFS; CI for Win/macOS/Linux client and Linux server; on-device empty-map builds for iOS and tvOS; spikes: movement system, EOS/EAC/App Attest coverage, Apple content delivery, moving-platform netcode | Two desktop clients and one iPhone connect to a Linux dedicated server and move; the tvOS build launches on device |
 | **M1 — Vertical slice** | Tidewall (graybox → art), Skirmish, 4 weapons, prediction and lag comp, the Turbine Surge Shift, bots, basic telemetry, measured bandwidth and server CPU | 6v6 playtest at 60 Hz on Win/macOS/Linux; Tidewall runs on iPhone and Apple TV at Mobile tier |
-| **M2 — Online alpha** | Account service, Steam and Apple sign-in, Steamworks/TestFlight setup, input-pool matchmaking, Agones in 1–2 regions, EAC on desktop, Relay mode, Lanternfall and Glasshouse graybox; iOS online; Steam Deck acquired | External playtest of 50+ players across Steam and TestFlight |
-| **M3 — Content alpha** | Remaining maps graybox, all modes, kits, progression backend, tvOS online, content packs | Every map and mode playable on every platform in graybox |
-| **M4 — Beta** | Art and audio per map in priority order (Tidewall, Lanternfall, Glasshouse, Cinder Yard, then the rest), ranked, per-tier performance and visibility-parity gates, load test, closed then open beta | Server soak at 2× expected peak; Steam Deck Verified submission; App Review pre-check |
-| **M5 — Launch** | Season pipeline, store pages, age ratings, day-one operations | — |
+| **M2 — Online alpha** | Account service, Steam and Apple sign-in, Steamworks/TestFlight setup, input-pool matchmaking, Agones in 1–2 regions, EAC on desktop, Relay mode, Lanternfall and Glasshouse graybox; iOS online; Steam Deck acquired. **Campaign C0:** mission 1 on Tidewall | External playtest of 50+ players across Steam and TestFlight |
+| **M3 — Content alpha** | Remaining maps graybox, all modes, kits, progression backend, tvOS online, content packs. **Campaign C1:** enemy and companion AI, missions 1 to 3 in graybox, hero characters commissioned | Every map and mode playable on every platform in graybox |
+| **M4 — Beta** | Art and audio per map in priority order (Tidewall, Lanternfall, Glasshouse, Cinder Yard, then the rest), ranked, per-tier performance and visibility-parity gates, load test, closed then open beta. **Campaign C2:** missions 4 to 8 in graybox, casting, name search, art for the mission 1 to 3 spaces, the campaign in the beta | Server soak at 2× expected peak; Steam Deck Verified submission; App Review pre-check |
+| **M5 — Launch** | Season pipeline, store pages, age ratings, day-one operations. **Campaign C3:** script lock, voice recording, remaining art and polish | The campaign's finish gate passes (`docs/CAMPAIGN.md` §9.1); the age rating, the App Review pre-check and the Steam Deck Verified submission are repeated on the build that includes the finished campaign |
 
-Durations are set once team size is fixed; each milestone gets a date and an owner at M0. All 8 maps stay in launch scope (§7); the art order defines what finishes first if the schedule slips.
+Durations are set once team size is fixed; each milestone gets a date and an owner at M0. All 8 maps stay in launch scope (§7); the art order defines what finishes first if the schedule slips. The campaign is in launch scope too: each campaign phase builds on the milestone before the one it runs in, and M5 does not end until the campaign is finished, which makes M5 longer than a multiplayer-only launch would need. If the same people build both, M2 to M4 get longer as well (`docs/CAMPAIGN.md` §9).
 
 **Verify in M0 week 1** (these change the most downstream): an LFS upload and lock on the SHA-256 repo; EOS SDK on tvOS and EAC coverage for iOS, tvOS and Linux arm64 servers; whether Mover and Iris are production-ready in the pinned engine.
 
 ---
 
-## 7. Decisions (all made 2026-11-30)
+## 7. Decisions (1–7 made 2026-11-30; 8 made 2026-12-02)
 
 | # | Question | Decision |
 |---|---|---|
@@ -319,3 +321,4 @@ Durations are set once team size is fixed; each milestone gets a date and an own
 | 5 | Setting and title | Keep the **Stormglass** world and working title. |
 | 6 | Maps | Keep **all 8**; **Tidewall** is built first for the vertical slice. |
 | 7 | Art | **Marketplace kits (Fab/Quixel) for environments + commissioned hero art** (characters, weapons). Kits are non-exclusive, so every kit is re-textured and re-lit to the Stormglass palette, no map's landmark is a stock asset, and kit licence costs are budgeted per map. |
+| 8 | Campaign | A single-player **story campaign ships at launch** (§4.5, `docs/CAMPAIGN.md`): a grounded heist thriller, a named and voiced crew lead, solo at launch and built co-op ready. |
