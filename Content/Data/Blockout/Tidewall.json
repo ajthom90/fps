@@ -7181,7 +7181,7 @@
     "t0": 0,
     "duration": 8
    },
-   "surface": "Water"
+   "surface": "WaterOpen"
   },
   {
    "kind": "solid",
@@ -30282,8 +30282,17 @@
   "Water": {
    "material": "/Game/Materials/MI_SG_WaterBasin.MI_SG_WaterBasin"
   },
+  "WaterOpen": {
+   "material": "/Game/Materials/MI_SG_WaterBasin.MI_SG_WaterBasin",
+   "scalars": {
+    "RainRings": 1.0
+   }
+  },
   "WaterSea": {
-   "material": "/Game/Materials/MI_SG_WaterSea.MI_SG_WaterSea"
+   "material": "/Game/Materials/MI_SG_WaterSea.MI_SG_WaterSea",
+   "scalars": {
+    "RainRings": 1.0
+   }
   }
  },
  "environment": {
@@ -30366,7 +30375,7 @@
    "slant": 0.05,
    "heightM": 24,
    "color": "#c6ced2",
-   "brightness": 1.0,
+   "brightness": 0.42,
    "layers": [
     [
      2.0,

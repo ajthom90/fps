@@ -10,6 +10,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SGShiftDirector.h"
 #include "TextureResource.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGRain, Log, All);
@@ -24,6 +25,8 @@ namespace
 	constexpr float CoverRangeCm = 4000.f;
 	// Above this the camera is a map overview (the top-down photo), not somebody standing in the rain.
 	constexpr float MaxCameraZCm = 6000.f;
+	// Cover counts as over the camera only when it is at least this far above it.
+	constexpr float CoverHeadroomCm = 30.f;
 
 	float RainScale = -1.f;
 #if !UE_BUILD_SHIPPING
@@ -56,6 +59,7 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 		FBox2D Rect;
 		float Low = 0.f, High = 0.f;   // cm; a ramp's top runs from Low to High along Rise
 		FVector2D Rise = FVector2D::ZeroVector;
+		bool bMoving = false;
 	};
 	TArray<FCover> Covers;
 	FBox2D Bounds(ForceInit);
@@ -67,12 +71,40 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 			continue;
 		}
 		const FString Kind = Box->GetStringField(TEXT("kind"));
-		// Drawn-only detail is thin, water and the sea are not cover, and the Shift's moving parts move.
-		if (Kind == TEXT("detail") || Kind == TEXT("water") || Kind == TEXT("landmark") || Box->HasField(TEXT("mover")))
+		// Drawn-only detail is thin, and water and the sea are not cover.
+		if (Kind == TEXT("detail") || Kind == TEXT("water") || Kind == TEXT("landmark"))
 		{
 			continue;
 		}
 		FCover Cover;
+		// The Shift's moving parts move. The doors, shutters and gates stand in or under fixed walls
+		// and roofs and are left out. A deck that only goes up and down (the bridge and its ramps) is
+		// cover wherever it is: it goes in a channel of its own at its Calm height, and Tick tells the
+		// material how far it has travelled. One such group is supported, the first one found.
+		const TSharedPtr<FJsonObject>* Mover = nullptr;
+		if (Box->TryGetObjectField(TEXT("mover"), Mover))
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Offset = nullptr;
+			if ((Kind != TEXT("floor") && Kind != TEXT("ramp")) || !(*Mover)->TryGetArrayField(TEXT("offset"), Offset) || Offset->Num() < 3
+				|| (*Offset)[0]->AsNumber() != 0.0 || (*Offset)[1]->AsNumber() != 0.0)
+			{
+				continue;
+			}
+			const float OffsetCm = static_cast<float>((*Offset)[2]->AsNumber()) * 100.f;
+			const float Start = RainNum(*Mover, TEXT("t0"), 0.f), Duration = RainNum(*Mover, TEXT("duration"), 0.f);
+			if (!bMovingCover)
+			{
+				bMovingCover = true;
+				MovingOffsetCm = OffsetCm;
+				MovingStart = Start;
+				MovingDuration = Duration;
+			}
+			else if (OffsetCm != MovingOffsetCm || Start != MovingStart || Duration != MovingDuration)
+			{
+				continue;
+			}
+			Cover.bMoving = true;
+		}
 		const FVector2D Min(RainNum(Box, TEXT("x"), 0.f) * 100.f, RainNum(Box, TEXT("y"), 0.f) * 100.f);
 		Cover.Rect = FBox2D(Min, Min + FVector2D(RainNum(Box, TEXT("w"), 0.f), RainNum(Box, TEXT("h"), 0.f)) * 100.f);
 		Cover.High = RainNum(Box, TEXT("z1"), 0.f) * 100.f;
@@ -94,8 +126,13 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 
 	const int32 Width = FMath::Clamp(FMath::CeilToInt32(Bounds.GetSize().X / CellCm), 1, 2048);
 	const int32 Height = FMath::Clamp(FMath::CeilToInt32(Bounds.GetSize().Y / CellCm), 1, 2048);
-	TArray<uint8> Cells;
+	TArray<uint8>& Cells = CoverCells;
 	Cells.SetNumZeroed(Width * Height);
+	TArray<uint8> MovingCells;
+	MovingCells.SetNumZeroed(Width * Height);
+	CoverWidth = Width;
+	CoverHeight = Height;
+	CoverOrigin = Bounds.Min;
 	for (const FCover& Cover : Covers)
 	{
 		const int32 X0 = FMath::Clamp(FMath::FloorToInt32((Cover.Rect.Min.X - Bounds.Min.X) / CellCm), 0, Width - 1);
@@ -116,7 +153,7 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 					Top = FMath::Lerp(Cover.Low, Cover.High, FMath::Clamp(Along, 0.f, 1.f));
 				}
 				const uint8 Level = static_cast<uint8>(FMath::Clamp(FMath::CeilToInt32((Top - CoverMinCm) / CoverRangeCm * 255.f), 0, 255));
-				uint8& Cell = Cells[Y * Width + X];
+				uint8& Cell = (Cover.bMoving ? MovingCells : Cells)[Y * Width + X];
 				Cell = FMath::Max(Cell, Level);
 			}
 		}
@@ -125,6 +162,7 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 	CoverMap = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8);
 	if (!CoverMap)
 	{
+		CoverCells.Reset();
 		return;
 	}
 	CoverMap->SRGB = false;
@@ -136,7 +174,10 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 	uint8* Pixels = static_cast<uint8*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
 	for (int32 Index = 0; Index < Cells.Num(); ++Index)
 	{
-		Pixels[Index * 4 + 0] = Pixels[Index * 4 + 1] = Pixels[Index * 4 + 2] = Cells[Index];
+		// BGRA: the material reads the fixed cover from red and the moving deck from green.
+		Pixels[Index * 4 + 0] = 0;
+		Pixels[Index * 4 + 1] = MovingCells[Index];
+		Pixels[Index * 4 + 2] = Cells[Index];
 		Pixels[Index * 4 + 3] = 255;
 	}
 	Mip.BulkData.Unlock();
@@ -144,7 +185,42 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 
 	OutRect = FLinearColor(Bounds.Min.X, Bounds.Min.Y, 1.f / (Width * CellCm), 1.f / (Height * CellCm));
 	OutZ = FLinearColor(CoverMinCm, CoverRangeCm, 0.f, 0.f);
-	UE_LOG(LogSGRain, Log, TEXT("Rain cover map: %d x %d cells of %.0f cm from %d pieces."), Width, Height, CellCm, Covers.Num());
+	UE_LOG(LogSGRain, Log, TEXT("Rain cover map: %d x %d cells of %.0f cm from %d pieces%s."), Width, Height, CellCm, Covers.Num(),
+		bMovingCover ? TEXT(", with a moving deck") : TEXT(""));
+}
+
+bool ASGRainActor::IsUnderCover(const FVector& Camera, float RadiusCm) const
+{
+	if (CoverCells.IsEmpty())
+	{
+		return false;
+	}
+	// A cell's level is its top rounded up, so one level is taken off before comparing: every cell
+	// that passes really is more than CoverHeadroomCm above the camera.
+	const int32 Needed = FMath::CeilToInt32((Camera.Z + CoverHeadroomCm - CoverMinCm) / CoverRangeCm * 255.f) + 1;
+	// One cell more than the radius: the material reads the map with bilinear filtering.
+	const float Reach = RadiusCm + CellCm;
+	const int32 X0 = FMath::FloorToInt32((Camera.X - Reach - CoverOrigin.X) / CellCm);
+	const int32 X1 = FMath::FloorToInt32((Camera.X + Reach - CoverOrigin.X) / CellCm);
+	const int32 Y0 = FMath::FloorToInt32((Camera.Y - Reach - CoverOrigin.Y) / CellCm);
+	const int32 Y1 = FMath::FloorToInt32((Camera.Y + Reach - CoverOrigin.Y) / CellCm);
+	// Off the edge of the map there is no cover.
+	if (Needed > 255 || X0 < 0 || Y0 < 0 || X1 >= CoverWidth || Y1 >= CoverHeight)
+	{
+		return false;
+	}
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		const uint8* Row = &CoverCells[Y * CoverWidth];
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			if (Row[X] < Needed)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 void ASGRainActor::Configure(const TSharedPtr<FJsonObject>& Rain, const TArray<TSharedPtr<FJsonValue>>& Boxes)
@@ -218,6 +294,8 @@ void ASGRainActor::Configure(const TSharedPtr<FJsonObject>& Rain, const TArray<T
 		Shells.Add(Shell);
 		Materials.Add(Material);
 		LayerOpacity.Add(L[4]->AsNumber());
+		LayerRadiusCm.Add(RadiusCm);
+		LayerCovered.Add(false);
 	}
 	UE_LOG(LogSGRain, Log, TEXT("Rain: %d layers, intensity %.2f."), Shells.Num(), Intensity);
 }
@@ -232,16 +310,66 @@ void ASGRainActor::Tick(float DeltaSeconds)
 	}
 	const FVector Camera = PC->PlayerCameraManager->GetCameraLocation();
 	SetActorLocation(Camera);
-	const float Scale = Camera.Z > MaxCameraZCm ? 0.f : (RainScale >= 0.f ? RainScale : 1.f) * Intensity;
-	if (Scale != AppliedScale)
+
+	// The moving deck: where it is now, from the Shift's clock, as the subsystem moves the deck itself.
+	if (bMovingCover)
 	{
+		if (!Director.IsValid())
+		{
+			DirectorRetrySeconds -= DeltaSeconds;
+			if (DirectorRetrySeconds <= 0.f)
+			{
+				DirectorRetrySeconds = 1.f;
+				Director = ASGShiftDirector::Find(GetWorld());
+			}
+		}
+		const float MovedCm = Director.IsValid() ? MovingOffsetCm * Director->GetStepAlpha(MovingStart, MovingDuration) : 0.f;
+		if (MovedCm != AppliedMovingCm)
+		{
+			AppliedMovingCm = MovedCm;
+			for (UMaterialInstanceDynamic* Material : Materials)
+			{
+				Material->SetVectorParameterValue(TEXT("CoverZ"), FLinearColor(CoverMinCm, CoverRangeCm, MovedCm, 0.f));
+			}
+		}
+	}
+
+	// Indoors, with a roof over the whole of a layer's footprint, nothing of that layer can be seen:
+	// do not draw it. Tested again only when the camera has moved a cell or 8 cm in height. Only the
+	// fixed pieces count, so a layer under nothing but the bridge is still drawn (and masked).
+	bool bCoverChanged = false;
+	const FIntVector CoverCell(FMath::FloorToInt32((Camera.X - CoverOrigin.X) / CellCm), FMath::FloorToInt32((Camera.Y - CoverOrigin.Y) / CellCm), FMath::FloorToInt32(Camera.Z / 8.f));
+	if (CoverCell != LastCoverCell)
+	{
+		LastCoverCell = CoverCell;
+		// A wider layer covers every cell a narrower one does: once one is open to the sky, so are those.
+		float OpenRadiusCm = TNumericLimits<float>::Max();
+		for (int32 Index = 0; Index < Shells.Num(); ++Index)
+		{
+			const bool bCovered = LayerRadiusCm[Index] < OpenRadiusCm && IsUnderCover(Camera, LayerRadiusCm[Index]);
+			if (!bCovered)
+			{
+				OpenRadiusCm = FMath::Min(OpenRadiusCm, LayerRadiusCm[Index]);
+			}
+			bCoverChanged |= bCovered != LayerCovered[Index];
+			LayerCovered[Index] = bCovered;
+		}
+	}
+
+	const float Scale = Camera.Z > MaxCameraZCm ? 0.f : (RainScale >= 0.f ? RainScale : 1.f) * Intensity;
+	if (Scale != AppliedScale || bCoverChanged)
+	{
+		const bool bScaleChanged = Scale != AppliedScale;
 		AppliedScale = Scale;
 		for (int32 Index = 0; Index < Shells.Num(); ++Index)
 		{
-			Shells[Index]->SetVisibility(Scale > 0.f);
-			// More rain is more streaks first, then brighter ones.
-			Materials[Index]->SetScalarParameterValue(TEXT("Density"), FMath::Clamp(Scale * 0.3f, 0.f, 1.f));
-			Materials[Index]->SetScalarParameterValue(TEXT("Opacity"), LayerOpacity[Index] * FMath::Clamp(Scale, 0.5f, 2.f));
+			Shells[Index]->SetVisibility(Scale > 0.f && !LayerCovered[Index]);
+			if (bScaleChanged)
+			{
+				// More rain is more streaks first, then brighter ones.
+				Materials[Index]->SetScalarParameterValue(TEXT("Density"), FMath::Clamp(Scale * 0.3f, 0.f, 1.f));
+				Materials[Index]->SetScalarParameterValue(TEXT("Opacity"), LayerOpacity[Index] * FMath::Clamp(Scale, 0.5f, 2.f));
+			}
 		}
 	}
 }
