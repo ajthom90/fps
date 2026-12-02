@@ -118,9 +118,11 @@ double ASGCrewStation::GetServerTime() const
 float ASGCrewStation::GetShutAlpha() const
 {
 	const double Into = GetServerTime() - MoveStartTime;
-	// A client whose clock has not synced yet (or has stepped back) can see a start time in its
-	// future: draw the door settled rather than back where it came from.
-	const float Moved = Config.TravelSeconds <= 0.f || Into < 0.0 ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
+	// A client's clock trails the server by about the one-way latency, so a move that has just
+	// arrived can start a few milliseconds in its future: that is the start of the travel. A start
+	// time well in its future means a clock that has not synced yet: draw the door settled rather
+	// than back where it came from.
+	const float Moved = Config.TravelSeconds <= 0.f || Into < -0.25 ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
 	return bShut ? Moved : 1.f - Moved;
 }
 

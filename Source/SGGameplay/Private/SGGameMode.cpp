@@ -3,6 +3,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "SGCharacter.h"
+#include "SGGameState.h"
 #include "SGHealthComponent.h"
 #include "SGPlayerController.h"
 #include "SGTypes.h"
@@ -14,6 +15,7 @@ ASGGameMode::ASGGameMode()
 {
 	DefaultPawnClass = ASGCharacter::StaticClass();
 	PlayerControllerClass = ASGPlayerController::StaticClass();
+	GameStateClass = ASGGameState::StaticClass();
 	// The HUD is chosen on the client (ASGPlayerController::ClientHUDClass).
 	HUDClass = nullptr;
 }
