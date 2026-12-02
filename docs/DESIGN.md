@@ -241,7 +241,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Place:** A massive sea wall and pumping station protecting what's left of a coastal city. Rusted gantries, pump halls, a container dock on the ocean side.
 - **Layout:** Three lanes. Upper catwalks (long sightlines), mid pump hall (close quarters), lower spillway tunnels (flanks).
 - **Shift — Turbine Surge:** the offshore tower forces a surge. The pump hall turbines spin up, closing two hall doors and opening the turbine gallery as a new mid route; at the same time the spillway floods, turning the tunnels into slow wading routes while a gantry bridge lowers overhead.
-- **Crew station:** the South Door chain. Any player can shut or reopen the hall's South Door by hand in 4 s, cutting or restoring the centre link between the hall and the Basin Rim (`docs/maps/TIDEWALL.md` §11). It is the M1 test of crew work.
+- **Crew station:** the South Door chain. Any player can shut or reopen the hall's South Door by hand with a 4 s hold, cutting or restoring the centre link between the hall and the Basin Rim (`docs/maps/TIDEWALL.md` §11). It is the M1 test of crew work.
 - **Notes:** Flagship map, built first for the vertical slice.
 
 ### 2. Glasshouse
