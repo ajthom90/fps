@@ -8,7 +8,7 @@ Short answer from measured routes (not yet a playtest): without help the defende
 
 The level is generated, not hand-placed, the same way as the test range:
 
-1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 492 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks, the South Door with its chains and canopy) plus 1566 drawn-only detail pieces (stair treads, handrails and posts, and the structural detail below; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, the crew station, lights, the navigation bounds and screenshot views.
+1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 492 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks, the South Door with its chains and canopy) plus 1546 drawn-only detail pieces (stair treads, handrails and posts, and the structural detail below; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, the crew station, lights, the navigation bounds and screenshot views.
 2. `Content/Maps/Tidewall.umap` is an empty level (made once by `Tools/tidewall/create_map.py`).
 3. `USGBlockoutSubsystem` builds the JSON at begin play on the server and on every client, in the same order, so each piece has the same name everywhere and works as a movement base over the network. Maps opt in through `[/Script/SGGameplay.SGBlockoutSubsystem] BlockoutMaps` in `DefaultGame.ini`.
 
@@ -37,7 +37,7 @@ Coordinates follow the doc: map x is east (UE +X), map y is south (UE +Y), metre
 
 A detail piece may carry `"rot": [pitch, yaw, roll]` (degrees, about its centre), which `USGBlockoutSubsystem` applies to detail pieces only, in the instanced path and in the per-actor measuring mode. The engine's cylinder stands on end, so a horizontal pipe is a cylinder pitched or rolled 90°: its `w` and `h` are the diameter and `z1 - z0` is its length, centred on its middle. Colliding pieces are never turned.
 
-**The South Door stays bare.** `RESERVED_OPENINGS` leaves the door (wall y = 52, x 68–72) without a frame, and `RESERVED_ZONES` keeps every detail piece out of x 66–74, y 51.75–54 (from the wall's inner face out over the Rim: the canopy zone); pipe runs also stop 60 cm short of it inside the hall. The generator asserts it. The crew-station work builds there.
+**The South Door stays bare.** `RESERVED_OPENINGS` leaves the door (wall y = 52, x 68–72) without a frame, and `RESERVED_ZONES` keeps every detail piece out of x 66–74, y 51.75–54 (from the wall's inner face out over the Rim: the canopy zone); pipe runs also stop 10 cm short of it inside the hall. The generator checks every detail piece against the zone at the end (`check_reserved_zones`). The crew-station work builds there.
 
 ## The Shift
 

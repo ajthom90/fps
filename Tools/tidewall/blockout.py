@@ -647,7 +647,8 @@ BEAM_W = 0.24         # flange width
 BEAM_WEB = 0.06
 BEAM_FLANGE = 0.05
 BEAM_SPACING = 4.0
-BEAM_HEADROOM = 2.4     # beams are drawn only, so none hangs where a head could pass through it
+BEAM_HEADROOM = 3.0     # beams are drawn only, so none hangs where a head could pass through it:
+                        # a 1.76 m player at the top of a 1.15 m jump reaches 2.91 m
 # Openings other threads build into: left without a frame. (axis, plane, a, b)
 RESERVED_OPENINGS = [("y", 52, 68, 72)]     # South Door: hand chains, lift door, canopy (TIDEWALL.md 11)
 # Keep-out boxes (x0, y0, x1, y1): no detail piece may reach into them. The South Door's canopy zone,
@@ -1026,9 +1027,25 @@ def mirrored_points(pts):
     return out
 
 
+def check_reserved_zones():
+    """No drawn-only piece of any kind may reach into a zone another thread builds in."""
+    for b in boxes:
+        if b["kind"] != "detail":
+            continue
+        x0, y0, x1, y1 = b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]
+        if "rot" in b:      # a turned piece lies along x or y: its length is its z extent
+            half = (b["z1"] - b["z0"]) / 2
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            x0, x1, y0, y1 = min(x0, cx - half), max(x1, cx + half), min(y0, cy - half), max(y1, cy + half)
+        for (rx0, ry0, rx1, ry1) in RESERVED_ZONES:
+            assert not (x0 < rx1 - 1e-6 and x1 > rx0 + 1e-6 and y0 < ry1 - 1e-6 and y1 > ry0 + 1e-6 and b["z0"] < 4.0), \
+                f"detail piece at ({b['x']}, {b['y']}) reaches into a reserved zone"
+
+
 def main():
     add_stair_details()
     add_structure_details()
+    check_reserved_zones()
     assign_surfaces()
     rain = environment.get("rain", {})
     for name in ("ConcreteFloorOpen", "ConcreteFloorWetOpen"):

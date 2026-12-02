@@ -16,7 +16,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGRain, Log, All);
 
 namespace
 {
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* RainCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 	const TCHAR* RainMaterialPath = TEXT("/Game/Materials/M_SG_Rain.M_SG_Rain");
 	constexpr float CellCm = 25.f;
 	// Heights in the cover map are 8 bits over this range (16 cm steps).
@@ -32,7 +32,7 @@ namespace
 		TEXT("Test only: scales the falling rain's intensity (0 hides it). -1: as the map's environment table says."));
 #endif
 
-	float Num(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, float Default)
+	float RainNum(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, float Default)
 	{
 		double Value = Default;
 		return Obj.IsValid() && Obj->TryGetNumberField(Field, Value) ? static_cast<float>(Value) : Default;
@@ -73,15 +73,15 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 			continue;
 		}
 		FCover Cover;
-		const FVector2D Min(Num(Box, TEXT("x"), 0.f) * 100.f, Num(Box, TEXT("y"), 0.f) * 100.f);
-		Cover.Rect = FBox2D(Min, Min + FVector2D(Num(Box, TEXT("w"), 0.f), Num(Box, TEXT("h"), 0.f)) * 100.f);
-		Cover.High = Num(Box, TEXT("z1"), 0.f) * 100.f;
+		const FVector2D Min(RainNum(Box, TEXT("x"), 0.f) * 100.f, RainNum(Box, TEXT("y"), 0.f) * 100.f);
+		Cover.Rect = FBox2D(Min, Min + FVector2D(RainNum(Box, TEXT("w"), 0.f), RainNum(Box, TEXT("h"), 0.f)) * 100.f);
+		Cover.High = RainNum(Box, TEXT("z1"), 0.f) * 100.f;
 		Cover.Low = Cover.High;
 		const TSharedPtr<FJsonObject>* Ramp = nullptr;
 		if (Box->TryGetObjectField(TEXT("ramp"), Ramp))
 		{
 			const FString Rise = (*Ramp)->GetStringField(TEXT("rise"));
-			Cover.Low = Num(Box, TEXT("z0"), 0.f) * 100.f;
+			Cover.Low = RainNum(Box, TEXT("z0"), 0.f) * 100.f;
 			Cover.Rise = Rise == TEXT("+x") ? FVector2D(1, 0) : Rise == TEXT("-x") ? FVector2D(-1, 0) : Rise == TEXT("+y") ? FVector2D(0, 1) : FVector2D(0, -1);
 		}
 		Covers.Add(Cover);
@@ -149,18 +149,18 @@ void ASGRainActor::BuildCoverMap(const TArray<TSharedPtr<FJsonValue>>& Boxes, FL
 
 void ASGRainActor::Configure(const TSharedPtr<FJsonObject>& Rain, const TArray<TSharedPtr<FJsonValue>>& Boxes)
 {
-	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, CylinderPath);
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, RainCylinderPath);
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, RainMaterialPath);
 	if (!Cylinder || !Base)
 	{
-		UE_LOG(LogSGRain, Warning, TEXT("No rain: %s or %s is missing (is /Game/Materials cooked?)."), CylinderPath, RainMaterialPath);
+		UE_LOG(LogSGRain, Warning, TEXT("No rain: %s or %s is missing (is /Game/Materials cooked?)."), RainCylinderPath, RainMaterialPath);
 		return;
 	}
 	FLinearColor Rect(0, 0, 0, 0), Z(CoverMinCm, CoverRangeCm, 0, 0);
 	BuildCoverMap(Boxes, Rect, Z);
 
-	Intensity = Num(Rain, TEXT("intensity"), 1.f);
-	const float HeightCm = Num(Rain, TEXT("heightM"), 24.f) * 100.f;
+	Intensity = RainNum(Rain, TEXT("intensity"), 1.f);
+	const float HeightCm = RainNum(Rain, TEXT("heightM"), 24.f) * 100.f;
 	FString Hex;
 	const FLinearColor Color = Rain->TryGetStringField(TEXT("color"), Hex) ? FLinearColor(FColor::FromHex(Hex)) : FLinearColor(0.6f, 0.65f, 0.68f);
 
@@ -202,10 +202,10 @@ void ASGRainActor::Configure(const TSharedPtr<FJsonObject>& Rain, const TArray<T
 		// The streak's half width as a share of its column.
 		Material->SetScalarParameterValue(TEXT("StreakWidth"), L[3]->AsNumber() * 0.05f / FMath::Max(0.01f, UE_TWO_PI * RadiusCm / Columns));
 		Material->SetScalarParameterValue(TEXT("Layer"), Index + 1.f);
-		Material->SetScalarParameterValue(TEXT("Speed"), Num(Rain, TEXT("speedMps"), 9.f));
-		Material->SetScalarParameterValue(TEXT("Slant"), Num(Rain, TEXT("slant"), 0.05f) * Columns / FMath::Max(0.01f, UE_TWO_PI * RadiusCm / 100.f));
+		Material->SetScalarParameterValue(TEXT("Speed"), RainNum(Rain, TEXT("speedMps"), 9.f));
+		Material->SetScalarParameterValue(TEXT("Slant"), RainNum(Rain, TEXT("slant"), 0.05f) * Columns / FMath::Max(0.01f, UE_TWO_PI * RadiusCm / 100.f));
 		Material->SetScalarParameterValue(TEXT("HalfHeight"), HeightCm * 0.5f);
-		Material->SetScalarParameterValue(TEXT("Brightness"), Num(Rain, TEXT("brightness"), 1.f));
+		Material->SetScalarParameterValue(TEXT("Brightness"), RainNum(Rain, TEXT("brightness"), 1.f));
 		Material->SetVectorParameterValue(TEXT("Color"), Color);
 		Material->SetVectorParameterValue(TEXT("CoverRect"), Rect);
 		Material->SetVectorParameterValue(TEXT("CoverZ"), Z);

@@ -245,6 +245,11 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 
 void SGEnvironment::SpawnRain(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const TArray<TSharedPtr<FJsonValue>>& Boxes)
 {
+	// Rain is only ever drawn; a dedicated server has nobody to draw it for.
+	if (World.GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
 	const TSharedPtr<FJsonObject> RainCfg = Child(Environment, TEXT("rain"));
 	if (!RainCfg.IsValid() || Num(RainCfg, TEXT("enabled"), 0.f) <= 0.f || Num(RainCfg, TEXT("intensity"), 1.f) <= 0.f)
 	{
