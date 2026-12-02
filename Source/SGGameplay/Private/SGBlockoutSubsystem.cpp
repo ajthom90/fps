@@ -20,12 +20,14 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "SGEnvironment.h"
 #include "SGShiftDirector.h"
 #include "SGTestRangeSubsystem.h"
 #include "TimerManager.h"
@@ -66,7 +68,22 @@ namespace SGBlockoutCVars
 
 	static int32 PhotosOnStart = 0;
 	static FAutoConsoleVariableRef CVarPhotosOnStart(TEXT("sg.Blockout.PhotosOnStart"), PhotosOnStart,
-		TEXT("Standalone game: save every screenshot view in Calm and Surge to Saved/Blockout, then quit."));
+		TEXT("Standalone game: save every screenshot view to Saved/Blockout, then quit. 1: Calm and Surge. 2: Calm only."));
+
+	static FString PhotoViews;
+	static FAutoConsoleVariableRef CVarPhotoViews(TEXT("sg.Blockout.PhotoViews"), PhotoViews,
+		TEXT("Plus-separated view names (a+b; -dpcvars splits on commas) to photograph (empty: all views)."));
+
+	static float PhotoSettleSeconds = 5.f;
+	static FAutoConsoleVariableRef CVarPhotoSettleSeconds(TEXT("sg.Blockout.PhotoSettleSeconds"), PhotoSettleSeconds,
+		TEXT("Seconds each screenshot view waits for exposure and Lumen to settle before it is saved."));
+
+	static int32 StairDetails = 1;
+#if !UE_BUILD_SHIPPING
+	// Not in Shipping: without the rails and treads a player would see through the stairs.
+	static FAutoConsoleVariableRef CVarStairDetails(TEXT("sg.Blockout.StairDetails"), StairDetails,
+		TEXT("For measuring what the stair detail costs. 0: leave out the drawn steps and handrails and show the collision ramps. 2: spawn each detail piece as its own actor instead of as an instance. Read when the map is built."));
+#endif
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdRoutes(TEXT("sg.Blockout.Routes"),
 		TEXT("Server/standalone: measure the blockout's routes on the navmesh in Calm and Surge (ROUTE log lines). Arg 'quit' exits afterwards."),
@@ -126,7 +143,15 @@ void USGBlockoutSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (InWorld.GetNetMode() != NM_DedicatedServer)
 	{
-		USGTestRangeSubsystem::SpawnGrayboxLighting(InWorld);
+		const TSharedPtr<FJsonObject>* Environment = nullptr;
+		if (Data->TryGetObjectField(TEXT("environment"), Environment))
+		{
+			SGEnvironment::SpawnSky(InWorld, *Environment);
+		}
+		else
+		{
+			USGTestRangeSubsystem::SpawnGrayboxLighting(InWorld);
+		}
 		SpawnLights(InWorld);
 		if (SGBlockoutCVars::PhotosOnStart > 0 && InWorld.GetNetMode() == NM_Standalone)
 		{
@@ -156,10 +181,17 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 		UE_LOG(LogSGBlockout, Error, TEXT("Blockout file %s has no boxes."), *Path);
 		return false;
 	}
+	const double BuildStart = FPlatformTime::Seconds();
 	for (const TSharedPtr<FJsonValue>& Value : *Boxes)
 	{
-		SpawnPiece(World, Value->AsObject());
+		const TSharedPtr<FJsonObject> Box = Value->AsObject();
+		if (SGBlockoutCVars::StairDetails == 0 && Box.IsValid() && Box->GetStringField(TEXT("kind")) == TEXT("detail"))
+		{
+			continue;
+		}
+		SpawnPiece(World, Box);
 	}
+	const double PieceSeconds = FPlatformTime::Seconds() - BuildStart;
 
 	const TSharedPtr<FJsonObject>* WaterObj = nullptr;
 	if (Data->TryGetObjectField(TEXT("water"), WaterObj))
@@ -185,7 +217,7 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 	}
 
 	bBuilt = true;
-	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers."), *File, NextPieceIndex, Movers.Num());
+	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers, %.0f ms to spawn the pieces."), *File, NextPieceIndex, Movers.Num(), PieceSeconds * 1000.0);
 	return true;
 }
 
@@ -235,6 +267,20 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		return;
 	}
 
+	// Drawn-only detail (stair treads, handrails, posts): nothing stands on it or collides with it,
+	// so the dedicated server skips it, and a client draws each surface's pieces as one instanced
+	// component instead of hundreds of actors. Details take no piece name, so the names of the
+	// colliding pieces match on server and client wherever details sit in the file. (The measuring
+	// mode sg.Blockout.StairDetails 2 does name them, which is only safe while details come last.)
+	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && SGBlockoutCVars::StairDetails != 2)
+	{
+		if (World.GetNetMode() != NM_DedicatedServer)
+		{
+			AddDetailInstance(World, Mesh, GetPieceMaterial(Box), FTransform(Rotation, Center, SizeCm / 100.f));
+		}
+		return;
+	}
+
 	// Built locally on every machine and never replicated. Players stand on these pieces (and on the
 	// moving bridge), so Character Movement sends them as movement bases: the same name on every
 	// machine plus SetNetAddressable lets server and clients resolve each other's references.
@@ -257,17 +303,34 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	{
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		MeshComp->SetCanEverAffectNavigation(false);
-		MeshComp->SetCastShadow(Kind != TEXT("water"));
+		// Water and the sea are lit by the sky and must not shadow what is under them.
+		FString SurfaceName;
+		Box->TryGetStringField(TEXT("surface"), SurfaceName);
+		const bool bWater = Kind == TEXT("water") || SurfaceName.StartsWith(TEXT("Water"));
+		MeshComp->SetCastShadow(!bWater);
+		if (bWater)
+		{
+			// Keep water out of Lumen's distance fields: the 6 km sea box gets a hopelessly coarse
+			// field that blocks the sky from everything near it, and water shouldn't occlude anyway.
+			MeshComp->SetAffectDistanceFieldLighting(false);
+			MeshComp->SetAffectDynamicIndirectLighting(false);
+		}
 	}
 
 	if (World.GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+		if (UMaterialInterface* Material = GetPieceMaterial(Box))
 		{
-			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, MeshComp);
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Box->GetStringField(TEXT("color")))));
 			MeshComp->SetMaterial(0, Material);
 		}
+	}
+
+	// A piece can be collision only: stairs collide as a ramp and are drawn as separate steps.
+	bool bHidden = false;
+	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden && SGBlockoutCVars::StairDetails != 0)
+	{
+		Actor->SetActorHiddenInGame(true);
+		MeshComp->SetCastShadow(false);
 	}
 
 	if (Kind == TEXT("roof"))
@@ -290,6 +353,108 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Mover.Duration = GetNum(*MoverObj, TEXT("duration"));
 		Movers.Add(Mover);
 	}
+}
+
+void USGBlockoutSubsystem::AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform)
+{
+	if (!DetailActor)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		DetailActor = World.SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+		USceneComponent* Root = NewObject<USceneComponent>(DetailActor, TEXT("Root"));
+		DetailActor->SetRootComponent(Root);
+		Root->RegisterComponent();
+	}
+	const FString Key = Mesh->GetName() + TEXT("|") + GetNameSafe(Material);
+	TObjectPtr<UInstancedStaticMeshComponent>& Instances = DetailInstances.FindOrAdd(Key);
+	if (!Instances)
+	{
+		Instances = NewObject<UInstancedStaticMeshComponent>(DetailActor);
+		Instances->SetMobility(EComponentMobility::Movable);
+		Instances->SetStaticMesh(Mesh);
+		if (Material)
+		{
+			Instances->SetMaterial(0, Material);
+		}
+		Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Instances->SetCanEverAffectNavigation(false);
+		Instances->SetupAttachment(DetailActor->GetRootComponent());
+		Instances->RegisterComponent();
+	}
+	Instances->AddInstance(Transform, /*bWorldSpace*/ true);
+}
+
+UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJsonObject>& Box)
+{
+	// A piece names a surface from the JSON's "surfaces" table (a material plus its parameters).
+	// Pieces with the same surface and tint share one material instance, so they batch together.
+	// Without a surface, or when its material is missing, the piece keeps its own flat graybox
+	// colour, shared with every other piece of that colour.
+	FString SurfaceName, Tint;
+	Box->TryGetStringField(TEXT("surface"), SurfaceName);
+	Box->TryGetStringField(TEXT("tint"), Tint);
+	const FString ColorHex = Box->GetStringField(TEXT("color"));
+	if (!SurfaceName.IsEmpty() && !MissingSurfaces.Contains(SurfaceName))
+	{
+		const FString Key = SurfaceName + TEXT("|") + Tint;
+		if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(Key))
+		{
+			return *Found;
+		}
+		const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+		const TSharedPtr<FJsonObject>* Surface = nullptr;
+		UMaterialInterface* Base = nullptr;
+		FString Path;
+		if (Data->TryGetObjectField(TEXT("surfaces"), Surfaces) && (*Surfaces)->TryGetObjectField(SurfaceName, Surface))
+		{
+			Path = (*Surface)->GetStringField(TEXT("material"));
+			Base = LoadObject<UMaterialInterface>(nullptr, *Path);
+		}
+		if (Base)
+		{
+			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, this);
+			const TSharedPtr<FJsonObject>* Scalars = nullptr;
+			if ((*Surface)->TryGetObjectField(TEXT("scalars"), Scalars))
+			{
+				for (const auto& Pair : (*Scalars)->Values)
+				{
+					double Value = 0.0;
+					if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Value))
+					{
+						Material->SetScalarParameterValue(FName(*FString(Pair.Key)), static_cast<float>(Value));
+					}
+				}
+			}
+			FString SurfaceTint;
+			if (Tint.IsEmpty() && (*Surface)->TryGetStringField(TEXT("tint"), SurfaceTint))
+			{
+				Tint = SurfaceTint;
+			}
+			if (!Tint.IsEmpty())
+			{
+				Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(FColor::FromHex(Tint)));
+			}
+			PieceMaterials.Add(Key, Material);
+			return Material;
+		}
+		// Warn once per surface, then give each of its pieces its own graybox colour.
+		MissingSurfaces.Add(SurfaceName);
+		UE_LOG(LogSGBlockout, Warning, TEXT("Surface %s: material %s not found (is /Game/Materials cooked?); using the graybox colours."), *SurfaceName, *Path);
+	}
+
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(ColorHex))
+	{
+		return *Found;
+	}
+	UMaterialInstanceDynamic* Material = nullptr;
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+	{
+		Material = UMaterialInstanceDynamic::Create(Base, this);
+		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
+	}
+	PieceMaterials.Add(ColorHex, Material);
+	return Material;
 }
 
 void USGBlockoutSubsystem::SpawnStarts(UWorld& World)
@@ -352,6 +517,8 @@ void USGBlockoutSubsystem::SpawnLights(UWorld& World)
 	{
 		return;
 	}
+	const TSharedPtr<FJsonObject>* Environment = nullptr;
+	const bool bFittings = Data->TryGetObjectField(TEXT("environment"), Environment);
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	for (const TSharedPtr<FJsonValue>& Value : *Lights)
@@ -362,7 +529,11 @@ void USGBlockoutSubsystem::SpawnLights(UWorld& World)
 			continue;
 		}
 		const FVector Location(L[0]->AsNumber() * CmPerM, L[1]->AsNumber() * CmPerM, L[2]->AsNumber() * CmPerM);
-		if (APointLight* Light = World.SpawnActor<APointLight>(Location, FRotator::ZeroRotator, Params))
+		if (bFittings)
+		{
+			SGEnvironment::SpawnFitting(World, *Environment, Location, L[3]->AsNumber() * CmPerM);
+		}
+		else if (APointLight* Light = World.SpawnActor<APointLight>(Location, FRotator::ZeroRotator, Params))
 		{
 			UPointLightComponent* Comp = Cast<UPointLightComponent>(Light->GetLightComponent());
 			Comp->SetMobility(EComponentMobility::Movable);
@@ -749,7 +920,7 @@ void USGBlockoutSubsystem::PhotoStep()
 		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s done."), *PhotoLabel);
 		if (SGBlockoutCVars::PhotosOnStart > 0)
 		{
-			if (PhotoLabel == TEXT("calm"))
+			if (PhotoLabel == TEXT("calm") && SGBlockoutCVars::PhotosOnStart != 2)
 			{
 				TakePhotos(TEXT("surge"));
 			}
@@ -762,11 +933,24 @@ void USGBlockoutSubsystem::PhotoStep()
 	}
 	const TSharedPtr<FJsonObject> View = (*Views)[ViewIndex]->AsObject();
 	const FString ViewName = View->GetStringField(TEXT("name"));
+	if (!SGBlockoutCVars::PhotoViews.IsEmpty())
+	{
+		TArray<FString> Wanted;
+		SGBlockoutCVars::PhotoViews.ParseIntoArray(Wanted, TEXT("+"));
+		if (!Wanted.Contains(ViewName))
+		{
+			PhotoIndex = (ViewIndex + 1) * 2;
+			PhotoStep();
+			return;
+		}
+	}
 	if (bShoot)
 	{
 		const FString File = FPaths::ProjectSavedDir() / TEXT("Blockout") / FString::Printf(TEXT("%s-%s.png"), *ViewName, *PhotoLabel);
 		FScreenshotRequest::RequestScreenshot(File, false, false);
-		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s"), *File);
+		const double Elapsed = FPlatformTime::Seconds() - PhotoStartSeconds;
+		const double Fps = Elapsed > 0.0 ? static_cast<double>(GFrameCounter - PhotoStartFrame) / Elapsed : 0.0;
+		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s (%.1f fps while settling)"), *File, Fps);
 	}
 	else
 	{
@@ -798,7 +982,9 @@ void USGBlockoutSubsystem::PhotoStep()
 			Hud->bShowHUD = false;
 		}
 		PC->SetViewTargetWithBlend(Camera);
+		PhotoStartFrame = GFrameCounter;
+		PhotoStartSeconds = FPlatformTime::Seconds();
 	}
 	++PhotoIndex;
-	World->GetTimerManager().SetTimer(PhotoTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::PhotoStep), bShoot ? 0.5f : 2.5f, false);
+	World->GetTimerManager().SetTimer(PhotoTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::PhotoStep), bShoot ? 0.5f : FMath::Max(0.5f, SGBlockoutCVars::PhotoSettleSeconds), false);
 }

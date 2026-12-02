@@ -6,10 +6,12 @@
 
 class UCameraComponent;
 class USGCharacterMovementComponent;
+class USGFigureComponent;
 class USGHealthComponent;
 class USGHitboxComponent;
 class USGHitscanWeaponComponent;
 class USGSnapshotInterpolationComponent;
+class USGWeaponViewComponent;
 class UStaticMeshComponent;
 
 /**
@@ -35,11 +37,15 @@ public:
 	void Move(const FVector2D& Value);
 	void Look(const FVector2D& Value);
 	void SetSprinting(bool bSprint);
+	void SetAiming(bool bAim);
+	/** The sprint key is down. Whether the character sprints is decided by the weapon (firing and aiming end a sprint). */
+	bool IsSprintHeld() const { return bSprintHeld; }
 
 	/** Server: kill effects; the game mode handles respawn. */
 	void HandleDeath();
 
 	virtual void BeginPlay() override;
+	virtual void NotifyControllerChanged() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
 	virtual void PostNetReceiveLocationAndRotation() override;
@@ -74,6 +80,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USGSnapshotInterpolationComponent> Interpolation;
 
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGWeaponViewComponent> WeaponView;
+
+	/** The visible body, posed in code. BodyMesh and HeadMesh remain as hidden references for the hitbox volumes. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USGFigureComponent> Figure;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> FirstPersonRifle;
+
 	/** Server frame the replicated state was captured on; sent with every update. */
 	UPROPERTY(ReplicatedUsing = OnRep_ServerFrame)
 	int32 ServerFrame = INDEX_NONE;
@@ -92,4 +108,8 @@ private:
 	void ApplyDeadState();
 
 	bool bSnapshotInterpolation = false;
+	bool bSprintHeld = false;
+
+	/** Colours the figure and, for the owning player, builds the first-person rifle. Safe to call again. */
+	void RefreshLocalLook();
 };

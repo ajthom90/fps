@@ -12,6 +12,7 @@
 #include "InputModifiers.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGDebugScript.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
@@ -106,6 +107,8 @@ namespace SGBotCVars
 	static FAutoConsoleVariableRef CVarStrafePeriod(TEXT("sg.Bot.StrafePeriod"), StrafePeriod, TEXT("Seconds per strafe direction."));
 	static int32 Fire = 0;
 	static FAutoConsoleVariableRef CVarFire(TEXT("sg.Bot.Fire"), Fire, TEXT("Test bot: aim at the nearest drawn enemy's body and hold fire."));
+	static int32 Aim = 0;
+	static FAutoConsoleVariableRef CVarAim(TEXT("sg.Bot.Aim"), Aim, TEXT("Test bot: aim down sights (1 hold, 2 raise and lower every 1.3 s, so the aim move flag changes mid-strafe)."));
 	static float ScreenshotInterval = 0.f;
 	static FAutoConsoleVariableRef CVarScreenshot(TEXT("sg.Debug.ScreenshotInterval"), ScreenshotInterval, TEXT("Save a screenshot every N seconds (0 = off). For unattended test runs."));
 	static float ReportInterval = 5.f;
@@ -152,6 +155,7 @@ void ASGPlayerController::BuildInput()
 	JumpAction = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	SprintAction = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	FireAction = MakeAction(TEXT("IA_Fire"), EInputActionValueType::Boolean);
+	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Boolean);
 	ReloadAction = MakeAction(TEXT("IA_Reload"), EInputActionValueType::Boolean);
 
 	MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Default"));
@@ -196,6 +200,8 @@ void ASGPlayerController::BuildInput()
 	MappingContext->MapKey(SprintAction, EKeys::Gamepad_LeftThumbstick);
 	MappingContext->MapKey(FireAction, EKeys::LeftMouseButton);
 	MappingContext->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
+	MappingContext->MapKey(AimAction, EKeys::RightMouseButton);
+	MappingContext->MapKey(AimAction, EKeys::Gamepad_LeftTrigger);
 	MappingContext->MapKey(ReloadAction, EKeys::R);
 	MappingContext->MapKey(ReloadAction, EKeys::Gamepad_FaceButton_Left);
 	MappingContext->MapKey(SensitivityDownAction, EKeys::Hyphen);
@@ -222,6 +228,8 @@ void ASGPlayerController::SetupInputComponent()
 	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnSprintStop);
 	Input->BindAction(FireAction, ETriggerEvent::Started, this, &ASGPlayerController::OnFireStart);
 	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnFireStop);
+	Input->BindAction(AimAction, ETriggerEvent::Started, this, &ASGPlayerController::OnAimStart);
+	Input->BindAction(AimAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnAimStop);
 	Input->BindAction(ReloadAction, ETriggerEvent::Started, this, &ASGPlayerController::OnReload);
 }
 
@@ -312,6 +320,22 @@ void ASGPlayerController::OnFireStop()
 	}
 }
 
+void ASGPlayerController::OnAimStart()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetAiming(true);
+	}
+}
+
+void ASGPlayerController::OnAimStop()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetAiming(false);
+	}
+}
+
 void ASGPlayerController::OnReload()
 {
 	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
@@ -334,6 +358,7 @@ void ASGPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	TickTestBots(DeltaTime);
+	SGDebugScript::Tick(this, DeltaTime);
 }
 
 void ASGPlayerController::TickTestBots(float DeltaTime)
@@ -360,6 +385,11 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 		{
 			Self->AddMovementInput(Self->GetActorForwardVector(), 1.f);
 		}
+	}
+
+	if (SGBotCVars::Aim)
+	{
+		Self->SetAiming(SGBotCVars::Aim == 1 || FMath::Fmod(GetWorld()->GetTimeSeconds(), 2.6) < 1.3);
 	}
 
 	if (SGBotCVars::Fire)
@@ -389,10 +419,13 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 				BotFireStartTime = GetWorld()->GetTimeSeconds();
 			}
 			// Every tick: the weapon drops the trigger when its owner dies, and this pawn may be new.
+			// No spread: the bot's hit counts measure hit registration, not the weapon's cone.
+			Self->GetWeapon()->SetSpreadEnabled(false);
 			Self->GetWeapon()->StartFire();
 		}
 		else if (bBotFiring)
 		{
+			Self->GetWeapon()->SetSpreadEnabled(true);
 			Self->GetWeapon()->StopFire();
 			bBotFiring = false;
 		}

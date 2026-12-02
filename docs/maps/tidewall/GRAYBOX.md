@@ -8,7 +8,7 @@ Short answer from measured routes (not yet a playtest): without help the defende
 
 The level is generated, not hand-placed, the same way as the test range:
 
-1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 457 boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
+1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
 2. `Content/Maps/Tidewall.umap` is an empty level (made once by `Tools/tidewall/create_map.py`).
 3. `USGBlockoutSubsystem` builds the JSON at begin play on the server and on every client, in the same order, so each piece has the same name everywhere and works as a movement base over the network. Maps opt in through `[/Script/SGGameplay.SGBlockoutSubsystem] BlockoutMaps` in `DefaultGame.ini`.
 
@@ -52,7 +52,17 @@ Console (server):
   ```
 
 - **Route times:** `sg.Blockout.Routes [quit]` (or `-dpcvars=sg.Blockout.RoutesOnStart=1` to measure once the map is built, `=2` to measure and then quit) builds the navmesh, waits for it to settle, measures every route in the JSON in Calm, switches to Surge, measures again, logs `ROUTE` lines and writes each leg's path, length and times to `Saved/Blockout/routes-<State>.json`. It changes the map's state for everyone on the server, ends in Calm, and cancels the automatic Shift, so use it on an empty server.
-- **Screenshots:** `sg.Blockout.Photo <label>` (or `-dpcvars=sg.Blockout.PhotosOnStart=1`) saves each view in the JSON to `Saved/Blockout/<view>-<label>.png`. The top view hides the roofs. Standalone game only.
+- **Stair detail cost:** `-dpcvars=sg.Blockout.StairDetails=0` leaves out the drawn steps and rails and shows the collision ramps; `=2` spawns each detail piece as its own actor instead of as an instance. Measured on the Mac Studio on 2026-12-02 (uncooked `-game`, 1080p, the 13 photo views): 41–54 fps in all three cases (means 48.0 instanced, 48.3 per actor, 48.5 without the detail; run-to-run noise is about 1 fps). Spawning the pieces takes about 35 ms without the detail or with it instanced, and 70–135 ms with 792 extra actors. The surface material needs its instanced-static-mesh usage flag (`make_materials.py` sets it); without it a game build draws the instanced steps and rails in the default grey.
+- **Feet on stairs:** `Tools/demo/run.sh stairs` then `Tools/demo/stairs_check.py` compares the player's feet with the drawn treads on the West Gatehouse, North and Winch stairs. The capsule's bottom rides 8.4 cm above the collision ramp (its round end on a 32° slope), so it is between 0.8 cm below and 17.7 cm above the tread under it. The drawn figure's legs reach down to the ramp itself, so by that arithmetic its boots are within half a riser (9.4 cm) of the tread, above or below; this is derived from the capsule's numbers, not measured on the figure.
+- **Scripted play-tests:** `Tools/demo/run.sh weapon|figure|stairs` drives the local player from a script (`sg.Debug.Script`), for checking weapon handling, the player figure and the stairs without anyone at the keyboard; see [Tools/demo/README.md](../../../Tools/demo/README.md).
+- **Screenshots:** `sg.Blockout.Photo <label>` (or `-dpcvars=sg.Blockout.PhotosOnStart=1`, or `=2` for Calm only) saves each view in the JSON to `Saved/Blockout/<view>-<label>.png`. The top view hides the roofs. Standalone game only. `sg.Blockout.PhotoViews=a+b` limits it to some views (`+`, because `-dpcvars` splits on commas), and `sg.Blockout.PhotoSettleSeconds` (default 5) is how long each view waits for exposure and Lumen before the shot. Each `PHOTO` log line gives the average fps while that view settled. For example, run windowed at 1080p:
+
+  ```bash
+  "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/Stormglass.uproject" /Game/Maps/Tidewall \
+      -game -windowed -ResX=1920 -ResY=1080 -dpcvars=sg.Blockout.PhotosOnStart=1
+  ```
+
+  The `fp_west_spawn` and `fp_east_spawn` views are at eye height on a player start, turned 40° towards the middle of the spawn yard, and `hall_from_west_main_door` stands just south of the door and looks across the hall past the drums. [shots/realism-1](shots/realism-1) has the set from the second realism round (storm light, wet slabs, water).
 
 The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when routes are measured, so normal matches don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots can use it later.
 
@@ -105,8 +115,8 @@ So the doc's §9 question 5 (do defenders win too often?) is back to where the d
 
 - **Modes:** no Relay points, Groundstrike grounding zones, barriers, round flow or Shift schedule; the Shift starts on a timer or by command.
 - **Movement:** no mantle, vault, slide or crouch rules from §6.3 yet (only wading speed). Fall damage is not modelled.
-- **Shift details:** the doors slide, but pushing a player in the doorway aside (§6.1) is not implemented or tested; there is no amber flash, siren, drum spin or splash audio. The water is a coloured slab with no collision; depth comes from the subsystem.
-- **Art:** flat colours per area and point lights for interiors. Stairs are ramps. Baffles and drums are simple boxes and cylinders.
+- **Shift details:** the doors slide, but pushing a player in the doorway aside (§6.1) is not implemented or tested; there is no amber flash, siren, drum spin or splash audio. The water is a flat slab with a water material and no collision; depth comes from the subsystem.
+- **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: no trim, edges, pipes or props. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
 - **Bots:** none yet. The navmesh setup they would use exists, but it is only built when `sg.Blockout.Routes` runs.

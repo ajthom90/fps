@@ -1,6 +1,7 @@
 {
 	"WalkSpeed": 450,
 	"SprintSpeed": 680,
+	"AimSpeed": 270,
 	"SprintMaxAngleDegrees": 50,
 	"MaxAcceleration": 3000,
 	"BrakingDecelerationWalking": 2400,

@@ -405,7 +405,8 @@ block(52, 56, 36, 24, WATER_CALM - 1.0, WATER_CALM, COLOR["water"], mirror=False
 # ---------------------------------------------------------------------------
 # Landmarks (visual only): the offshore tower marks north; a strip of sea.
 block(66, -70, 8, 8, -10, 60, COLOR["landmark"], mirror=False, kind="landmark", collide=False)
-block(-60, -260, 260, 260, -6.2, -6.0, COLOR["water"], mirror=False, kind="landmark", collide=False)
+# The sea reaches the horizon on every side (the drowned city to the south is under it too).
+block(-2930, -2960, 6000, 6000, -6.2, -6.0, COLOR["water"], mirror=False, kind="landmark", collide=False, name="Sea")
 
 # ---------------------------------------------------------------------------
 # Spawns (doc 4.1): behind each baffle, x < 6. Tags interleave West/East so join order alternates.
@@ -457,14 +458,178 @@ views = [
     ("east_annex_mezz", 116, 47, 1.7, 6, -125, False),
     ("winch_site_from_catwalk", 88, 10.5, 8.7, -4, 8, False),
     ("sluice_site", 99.5, 60.5, 0.2, 4, -35, False),
-    ("hall_from_west_main_door", 43, 38, 1.7, 0, 0, False),
+    ("hall_from_west_main_door", 42.5, 44.5, 1.7, 2, -18, False),
     ("gallery", 42, 25.7, 5.2, -6, 0, False),
     ("spillway_ledge", 16, 71, -0.8, -4, 0, False),
     ("basin_and_bridge", 60, 54.5, 1.7, -16, 55, False),
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
     ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
     ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
+    # Eye height at player starts: what a player sees first.
+    ("fp_west_spawn", 3, 28, 1.7, 0, 40, False),
+    ("fp_east_spawn", 137, 28, 1.7, 0, 140, False),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Look (clients only; gameplay never reads any of this). Surfaces name the materials built by
+# Tools/Editor/make_materials.py from the textures of Tools/art/make_textures.py. A surface's
+# "scalars" and "tint" are material parameters; a box may carry its own "tint".
+def _mat(name):
+    return f"/Game/Materials/{name}.{name}"
+
+
+surfaces = {
+    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.45, "MacroContrast": 0.2}},
+    "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.2}},
+    "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85, "Puddles": 1.0, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
+    # The spillway, basin and dock levels are never dry.
+    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0, "Puddles": 1.25, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
+    "ConcreteWet": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.6}},
+    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d9a21e"},
+    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#8a9e92", "scalars": {"SideTileMetres": 3.0}},
+    "RailSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#b8921f"},
+    "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}},
+    "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496"},
+    "Container": {"material": _mat("MI_SG_Corrugated")},
+    "Tower": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6f7780"},
+    "Water": {"material": _mat("MI_SG_WaterBasin")},
+    "WaterSea": {"material": _mat("MI_SG_WaterSea")},
+}
+CONTAINER_TINTS = ["#3d6a6c", "#8c4030", "#3f5d86", "#b7a23a"]
+
+
+def _area_tint(hex_colour, amount=0.16):
+    """Floors keep a trace of their diagram colour, as paint worn into the slab, so areas still read."""
+    rgb = [int(hex_colour[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(round(255 * (1 - amount + amount * c))):02x}" for c in rgb)
+
+
+def covered_fraction(b):
+    """Share of a floor's top (sampled every metre) that has something solid above it within 15 m."""
+    above = [o for o in boxes if o is not b and o["kind"] in ("floor", "roof", "solid", "wall") and o["z0"] >= b["z1"] + 0.5
+             and o["z0"] <= b["z1"] + 15]
+    pts = [(b["x"] + (i + 0.5) * b["w"] / nx, b["y"] + (j + 0.5) * b["h"] / ny)
+           for nx in [max(1, int(b["w"]))] for ny in [max(1, int(b["h"]))] for i in range(nx) for j in range(ny)]
+    hit = sum(1 for (px, py) in pts if any(o["x"] <= px <= o["x"] + o["w"] and o["y"] <= py <= o["y"] + o["h"] for o in above))
+    return hit / len(pts)
+
+
+RISER = 0.18       # doc 7.1 stair riser
+RAIL_H = 1.0
+RAIL_T = 0.05
+
+
+def add_stair_details():
+    """Draws every stair as steps with handrails. Collision stays the smooth ramp, which is hidden:
+    step tops sit within half a riser (9.4 cm at most) of it. Detail pieces never collide or move:
+    the game draws them as instances on clients, skips them on the dedicated server, and gives
+    them no piece name, so the names the network uses for movement bases do not change."""
+    details = []
+    for b in boxes:
+        rp = b.get("ramp")
+        if not rp or "mover" in b or rp["slopeDeg"] < 25.0:
+            continue        # shallow ramps stay ramps; the bridge's ramps move
+        b["hidden"] = True
+        rise, along_x = rp["rise"], rp["rise"].endswith("x")
+        up = rise.startswith("+")
+        run = b["w"] if along_x else b["h"]
+        height = b["z1"] - b["z0"]
+        n = max(1, round(height / RISER))
+        d, r = run / n, height / n
+
+        def piece(lo, length, across0, across, z0, z1, surface, ramp=None):
+            """A box given along the run (lo from the low end) and across the flight."""
+            start = (b["x"] if along_x else b["y"])
+            a0 = start + lo if up else start + run - lo - length
+            c0 = (b["y"] if along_x else b["x"]) + across0
+            x, y, w, h = (a0, c0, length, across) if along_x else (c0, a0, across, length)
+            p = {"kind": "detail", "x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4),
+                 "z0": round(z0, 4), "z1": round(z1, 4), "color": b["color"], "shape": "box", "collide": False,
+                 "side": b["side"], "surface": surface}
+            if ramp:
+                p["ramp"] = ramp
+            details.append(p)
+
+        width = b["h"] if along_x else b["w"]
+        for i in range(n):
+            top = b["z0"] + (i + 0.5) * r
+            piece(i * d, d, 0.0, width, top - 0.30, top, "TreadPlate")
+        for across0 in (0.06, width - 0.06 - RAIL_T):
+            piece(0.0, run, across0, RAIL_T, b["z0"] + RAIL_H, b["z1"] + RAIL_H, "RailSteel",
+                  ramp={"rise": rise, "thickness": RAIL_T, "slopeDeg": rp["slopeDeg"]})
+            posts = max(2, round(run / 1.4) + 1)
+            for k in range(posts):
+                at = (run - RAIL_T) * k / (posts - 1)
+                z = b["z0"] + height * (at + RAIL_T / 2) / run
+                piece(at, RAIL_T, across0, RAIL_T, z - 0.1, z + RAIL_H - RAIL_T, "RailSteel")
+    boxes.extend(details)
+
+
+def assign_surfaces():
+    containers = 0
+    for b in boxes:
+        if "surface" in b:
+            continue
+        kind, low = b["kind"], b["z1"] <= S + 0.01
+        if kind == "water":
+            b["surface"] = "Water"
+        elif kind == "landmark":
+            b["surface"] = "WaterSea" if b.get("name") == "Sea" else "Tower"
+        elif "mover" in b or b["color"] == COLOR["mover"]:
+            b["surface"] = "TreadPlate" if kind in ("floor", "ramp") else "HazardSteel"
+        elif kind == "ramp":
+            b["surface"] = "TreadPlate"
+        elif kind == "roof":
+            b["surface"] = "RoofSheet"
+        elif kind == "floor":
+            # Rain reaches the open slabs (puddles); covered floors are only damp.
+            b["surface"] = "ConcreteFloorWet" if low else ("ConcreteFloor" if covered_fraction(b) > 0.5 else "ConcreteFloorOpen")
+            b["tint"] = _area_tint(b["color"])
+        elif kind == "cover":
+            if b["z0"] <= T + 0.01:          # the basin's concrete baffles
+                b["surface"] = "ConcreteWet"
+            else:
+                b["surface"] = "Container"
+                b["tint"] = CONTAINER_TINTS[(containers // (1 if b["side"] == "C" else 2)) % len(CONTAINER_TINTS)]
+                containers += 1
+        elif b["shape"] == "cylinder":
+            b["surface"] = "MachineSteel"
+        else:
+            b["surface"] = "ConcreteWet" if low else "ConcreteWall"
+
+
+# Late afternoon under a storm deck. The sky lights the yard: the sun is a weak, wide source low in
+# the south-west that only adds soft shadows (cloudShadowStrength is how much of it the deck stops at
+# the map). The air is grey, not blue (little Rayleigh scattering, no ozone, more haze), and the sea
+# fades into it. Interiors run on a few cool fittings and an exposure floor: rooms far from a fitting
+# stay darker than the yard, but a room with a fitting close by exposes about as bright as the yard. Field meanings are in Source/SGGameplay/Private/SGEnvironment.cpp. Tune here,
+# rerun this script, and restart the game.
+environment = {
+    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 6500, "sourceAngle": 12, "shaftIntensity": 1.5,
+            "cloudShadowStrength": 0.5},
+    "atmosphere": {"mieScale": 0.035, "mieAnisotropy": 0.8, "aerialPerspective": 2.0, "rayleighScale": 0.004, "otherAbsorptionScale": 0.0,
+                   "skyLuminance": "#e6eee2"},
+    # Parameters of the engine's m_SimpleVolumetricCloud (numbers are scalars, [r, g, b, a] are vectors):
+    # a low, dense, grey deck. Layout_CloudGlobalScale (default 256) is the size of the cloud pattern:
+    # smaller puts more shapes in the sky. Its StormClouds switch turns the sky black; leave it at 0.
+    # The wind is off so the clouds hold still: every player gets the same light for the whole match.
+    "clouds": {"enabled": 1, "bottomKm": 0.6, "heightKm": 5, "params": {
+        "Cloud_GlobalCoverage": 0.12, "Cloud_GlobalDensity": 0.03, "Cloud_AlbedoColor": [0.60, 0.62, 0.63, 0.5],
+        "Layout_CloudGlobalScale": 100, "Layout_WindControls": [0, 0, 0, 0]}},
+    "skyLight": {"intensity": 1.0, "color": "#eef2e8"},
+    # Fog is unchanged from the first pass: thin inside the 55 m sightline cap. The far haze comes from
+    # the atmosphere's Mie scattering, which works over kilometres.
+    "fog": {"baseZ": -6, "density": 0.035, "heightFalloff": 0.06, "startM": 10, "maxOpacity": 0.9, "volumetric": 1,
+            "scatteringDistribution": 0.6, "extinctionScale": 1.0, "volumetricDistanceM": 120},
+    # lumenSkylightLeaking is a small floor of sky light inside closed rooms.
+    "post": {"exposureMinEV": -2.2, "exposureMaxEV": 3.0, "exposureBias": -0.3, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
+             "saturation": 0.85, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
+             "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2, "lumenSkylightLeaking": 0.08},
+    # indirect > 1: each fitting bounces more than it should, standing in for the fittings a real station
+    # would have. dropM is how far below the tube the light sits (too close and the ceiling burns out).
+    "fittings": {"lumens": 260, "indirect": 3.0, "kelvin": 5600, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5, "dropM": 0.45},
+}
 
 
 def mirrored_points(pts):
@@ -477,6 +642,8 @@ def mirrored_points(pts):
 
 
 def main():
+    add_stair_details()
+    assign_surfaces()
     data = {
         "comment": "Generated by Tools/tidewall/blockout.py from docs/maps/TIDEWALL.md. Do not edit by hand.",
         "units": "metres; Unreal = x100. x east, y south, z up.",
@@ -490,6 +657,8 @@ def main():
             "floorZ": T, "calmTop": WATER_CALM, "surgeTop": WATER_SURGE, "t0": 0, "duration": 8,
         },
         "shift": {"warningSeconds": 20},
+        "surfaces": surfaces,
+        "environment": environment,
         "lights": [list(p) for p in mirrored_points(lights)],
         "navBounds": [[-2, -2, -6], [142, 82, 14]],
         "views": [{"name": n, "x": x, "y": y, "z": z, "pitch": p, "yaw": yw, "top": t} for (n, x, y, z, p, yw, t) in views],

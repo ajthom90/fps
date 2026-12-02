@@ -9,18 +9,20 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGFigureComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitboxComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
 #include "SGTypes.h"
+#include "SGWeaponViewComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-	// Capsule 34 x 88. Body and head volumes are shared by the visible meshes and the hitboxes,
-	// so what players see is what they can hit.
+	// Capsule 34 x 88. Body and head volumes for the hitboxes. The visible figure (USGFigureComponent)
+	// is sized to stay inside them.
 	constexpr float BodyRadius = 30.f;
 	constexpr float BodyHalfHeight = 72.f;
 	constexpr float BodyCenterZ = -16.f;
@@ -93,9 +95,15 @@ ASGCharacter::ASGCharacter(const FObjectInitializer& ObjectInitializer)
 	GunMesh = MakeVisual(this, TEXT("GunMesh"), Cube.Object, ShapeMaterial.Object);
 	GunMesh->SetupAttachment(Camera);
 	GunMesh->SetRelativeLocation(FVector(40.f, 16.f, -17.f));
-	GunMesh->SetRelativeScale3D(FVector(0.4f, 0.04f, 0.06f));
+	// A pivot only: the first-person rifle is built from parts under it at BeginPlay.
+	GunMesh->SetStaticMesh(nullptr);
 	GunMesh->SetOnlyOwnerSee(true);
 	GunMesh->SetCastShadow(false);
+	BodyMesh->SetVisibility(false);
+	HeadMesh->SetVisibility(false);
+
+	Figure = CreateDefaultSubobject<USGFigureComponent>(TEXT("Figure"));
+	Figure->SetupAttachment(GetCapsuleComponent());
 
 	BodyHitbox = CreateDefaultSubobject<USGHitboxComponent>(TEXT("BodyHitbox"));
 	BodyHitbox->SetupAttachment(GetCapsuleComponent());
@@ -115,6 +123,8 @@ ASGCharacter::ASGCharacter(const FObjectInitializer& ObjectInitializer)
 	Health = CreateDefaultSubobject<USGHealthComponent>(TEXT("Health"));
 	Weapon = CreateDefaultSubobject<USGHitscanWeaponComponent>(TEXT("Weapon"));
 	Interpolation = CreateDefaultSubobject<USGSnapshotInterpolationComponent>(TEXT("Interpolation"));
+	WeaponView = CreateDefaultSubobject<USGWeaponViewComponent>(TEXT("WeaponView"));
+	WeaponView->Setup(Camera, GunMesh);
 }
 
 USGCharacterMovementComponent* ASGCharacter::GetSGMovement() const
@@ -151,18 +161,36 @@ void ASGCharacter::BeginPlay()
 		}
 	}
 
-	if (GetNetMode() != NM_DedicatedServer)
-	{
-		// Graybox colours: every other player is an enemy until teams exist.
-		const FLinearColor BodyColor = IsLocallyControlled() ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f);
-		BodyMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), BodyColor);
-		HeadMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), BodyColor * 1.3f);
-		GunMesh->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.04f, 0.04f, 0.05f));
-	}
+	RefreshLocalLook();
 
 	if (bIsDead)
 	{
 		ApplyDeadState();
+	}
+}
+
+void ASGCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	// On a client the controller arrives after BeginPlay, and only then is this known to be the local player.
+	if (HasActorBegunPlay())
+	{
+		RefreshLocalLook();
+	}
+}
+
+void ASGCharacter::RefreshLocalLook()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	// Every other player is an enemy until teams exist.
+	const bool bLocal = IsLocallyControlled();
+	Figure->SetAccentColor(bLocal ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f));
+	if (bLocal && FirstPersonRifle.IsEmpty())
+	{
+		USGFigureComponent::BuildRifle(this, GunMesh, true, FirstPersonRifle);
 	}
 }
 
@@ -232,16 +260,20 @@ void ASGCharacter::Move(const FVector2D& Value)
 
 void ASGCharacter::Look(const FVector2D& Value)
 {
-	AddControllerYawInput(Value.X);
-	AddControllerPitchInput(Value.Y);
+	// Slower when zoomed, in proportion to the zoom.
+	const float Scale = WeaponView->GetLookScale();
+	AddControllerYawInput(Value.X * Scale);
+	AddControllerPitchInput(Value.Y * Scale);
 }
 
 void ASGCharacter::SetSprinting(bool bSprint)
 {
-	if (USGCharacterMovementComponent* Movement = GetSGMovement())
-	{
-		Movement->SetWantsToSprint(bSprint);
-	}
+	bSprintHeld = bSprint;
+}
+
+void ASGCharacter::SetAiming(bool bAim)
+{
+	Weapon->SetAimHeld(bAim);
 }
 
 void ASGCharacter::HandleDeath()
@@ -270,8 +302,6 @@ void ASGCharacter::ApplyDeadState()
 	Weapon->StopFire();
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	// Graybox death: drop the body flat.
-	BodyMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-	BodyMesh->SetRelativeLocation(FVector(0, 0, -88.f + BodyRadius));
-	HeadMesh->SetVisibility(false);
+	Figure->SetDead(true);
+	GunMesh->SetVisibility(false, true);
 }

@@ -7,6 +7,10 @@
 class AActor;
 class ASGShiftDirector;
 class FJsonObject;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UStaticMesh;
 
 USTRUCT()
 struct FSGBlockoutMap
@@ -81,6 +85,7 @@ private:
 
 	bool Build(UWorld& World, const FString& File);
 	void SpawnPiece(UWorld& World, const TSharedPtr<FJsonObject>& Box);
+	UMaterialInterface* GetPieceMaterial(const TSharedPtr<FJsonObject>& Box);
 	void SpawnStarts(UWorld& World);
 	void RestartEarlyPlayers(UWorld& World);
 	void SpawnLights(UWorld& World);
@@ -99,6 +104,23 @@ private:
 	void PhotoStep();
 
 	TSharedPtr<FJsonObject> Data;
+
+	/** One instance per surface and tint, shared by every piece that uses it. */
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> PieceMaterials;
+
+	/** Surfaces whose material failed to load: warned about once, then drawn in graybox colours. */
+	TSet<FString> MissingSurfaces;
+
+	/** Drawn-only detail pieces, one instanced component per mesh and material (clients only). */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> DetailActor;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UInstancedStaticMeshComponent>> DetailInstances;
+
+	void AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform);
+
 	TArray<FMover> Movers;
 	TArray<TWeakObjectPtr<AActor>> Roofs;
 	FWater Water;
@@ -116,6 +138,9 @@ private:
 
 	int32 PhotoIndex = -1;
 	FString PhotoLabel;
+	/** Frame counter and time when the current view was placed, for the PHOTO fps log line. */
+	uint64 PhotoStartFrame = 0;
+	double PhotoStartSeconds = 0.0;
 	TWeakObjectPtr<AActor> PhotoCamera;
 	FTimerHandle PhotoTimer;
 };
