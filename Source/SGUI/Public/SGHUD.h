@@ -32,7 +32,7 @@ public:
 	void StartTour(bool bQuitWhenDone);
 
 private:
-	bool IsFrontEnd() const;
+	bool IsFrontEnd() const { return bFrontEnd; }
 	void TourStep();
 
 	TSharedPtr<SSGMenu> Menu;
@@ -40,4 +40,6 @@ private:
 	FTimerHandle TourTimer;
 	int32 TourIndex = 0;
 	bool bTourQuits = false;
+	/** Decided once in BeginPlay: while a join is pending the world already reports itself as a client. */
+	bool bFrontEnd = false;
 };

@@ -6,6 +6,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/IConsoleManager.h"
@@ -40,18 +41,20 @@ namespace
 			return;
 		}
 		bListening = true;
-		GEngine->OnNetworkFailure().AddLambda([](UWorld* World, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
+		GEngine->OnNetworkFailure().AddLambda([](UWorld* World, UNetDriver* Driver, ENetworkFailure::Type Type, const FString& Error)
 		{
 			// A host hears about every client that drops; only this machine's own connection is news here.
 			if (World && World->GetNetMode() != NM_Client && World->GetNetMode() != NM_Standalone)
 			{
 				return;
 			}
+			// A join that never got an answer ends as a timeout of the pending connection, not as a pending connection failure.
+			const bool bNeverConnected = Driver && Driver->NetDriverName == NAME_PendingNetDriver;
 			switch (Type)
 			{
 			case ENetworkFailure::ConnectionLost:
 			case ENetworkFailure::ConnectionTimeout:
-				PendingNotice = TEXT("The server stopped answering.");
+				PendingNotice = bNeverConnected ? TEXT("Could not reach a server at that address.") : TEXT("The server stopped answering.");
 				break;
 			case ENetworkFailure::OutdatedClient:
 			case ENetworkFailure::OutdatedServer:
@@ -96,19 +99,52 @@ namespace
 			else if (Arg == TEXT("audio")) { Hud->OpenMenu(ESGMenuScreen::SettingsAudio); }
 			else { Hud->ToggleMenu(); }
 		}));
-#endif
-}
 
-bool ASGHUD::IsFrontEnd() const
-{
-	// Config/DefaultEngine.ini adds ?frontend to the default map (ASGGameMode::InitGame has the details).
-	const UWorld* World = GetWorld();
-	return World && World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("frontend")) && ASGGameMode::IsDefaultMap(World);
+	FAutoConsoleCommandWithWorldAndArgs CmdKey(TEXT("sg.UI.Key"),
+		TEXT("Test only: send a key press (1) or release (0) through Slate as the keyboard would, e.g. sg.UI.Key W 1."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld*)
+		{
+			const FKey Key(Args.Num() > 0 ? *Args[0] : TEXT(""));
+			if (!Key.IsValid() || !FSlateApplication::IsInitialized())
+			{
+				return;
+			}
+			const uint32* KeyCode = nullptr;
+			const uint32* CharCode = nullptr;
+			FInputKeyManager::Get().GetCodesFromKey(Key, KeyCode, CharCode);
+			const FKeyEvent Event(Key, FModifierKeysState(), 0, false, CharCode ? *CharCode : 0, KeyCode ? *KeyCode : 0);
+			if (Args.Num() > 1 && Args[1] == TEXT("0"))
+			{
+				FSlateApplication::Get().ProcessKeyUpEvent(Event);
+			}
+			else
+			{
+				FSlateApplication::Get().ProcessKeyDownEvent(Event);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdState(TEXT("sg.UI.State"),
+		TEXT("Test only: log who has the input (menu or game), the cursor and the keyboard focus."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			const ASGHUD* Hud = PC ? Cast<ASGHUD>(PC->GetHUD()) : nullptr;
+			const UGameViewportClient* Viewport = GEngine ? GEngine->GameViewport : nullptr;
+			const TSharedPtr<SWidget> Focused = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetKeyboardFocusedWidget() : nullptr;
+			UE_LOG(LogSGMenu, Log, TEXT("UISTATE map=%s menu=%d cursor=%d viewportIgnoresInput=%d captureMode=%d focus=%s pawn=%s"),
+				World ? *World->GetMapName() : TEXT("none"), Hud && Hud->IsMenuOpen() ? 1 : 0, PC && PC->ShouldShowMouseCursor() ? 1 : 0,
+				Viewport && const_cast<UGameViewportClient*>(Viewport)->IgnoreInput() ? 1 : 0, Viewport ? static_cast<int32>(Viewport->GetMouseCaptureMode()) : -1,
+				Focused.IsValid() ? *Focused->GetTypeAsString() : TEXT("none"), PC ? *GetNameSafe(PC->GetPawn()) : TEXT("none"));
+		}));
+#endif
 }
 
 void ASGHUD::BeginPlay()
 {
 	Super::BeginPlay();
+	// Config/DefaultEngine.ini adds ?frontend to the default map (ASGGameMode::InitGame has the details).
+	const UWorld* World = GetWorld();
+	bFrontEnd = World && World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("frontend")) && ASGGameMode::IsDefaultMap(World);
 	SGUserSettings::Load();
 	ListenForConnectionProblems();
 	if (ASGPlayerController* PC = Cast<ASGPlayerController>(PlayerOwner))
@@ -171,7 +207,6 @@ void ASGHUD::OpenMenu(ESGMenuScreen Screen)
 	}
 	if (!Menu.IsValid())
 	{
-		const bool bFrontEnd = IsFrontEnd();
 		Menu = SNew(SSGMenu)
 			.Player(PlayerOwner)
 			.FrontEnd(bFrontEnd)

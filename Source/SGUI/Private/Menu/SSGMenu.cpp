@@ -48,6 +48,8 @@ void SSGMenu::Construct(const FArguments& InArgs)
 		: StaticCastSharedRef<SWidget>(
 			SNew(SBackgroundBlur)
 			.BlurStrength(14.f)
+			// The default is 2, which leaves a bright undimmed rim around the screen.
+			.Padding(0.f)
 			[
 				SNew(SImage).Image(&Style.White).ColorAndOpacity(Style.Scrim)
 			]);
@@ -62,7 +64,7 @@ void SSGMenu::Construct(const FArguments& InArgs)
 		// A panel down the left for the lists; the settings screen is wider.
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill)
 		[
-			SNew(SBox).WidthOverride_Lambda([this]() { return FOptionalSize(bShowingSettings ? 980.f : 620.f); })
+			SNew(SBox).WidthOverride_Lambda([this]() { return FOptionalSize(bShowingSettings ? 980.f : 740.f); })
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot()
@@ -129,7 +131,7 @@ TSharedRef<SWidget> SSGMenu::MakeHome()
 			[
 				SAssignNew(AddressBox, SEditableTextBox)
 				.Style(&Style.TextBox)
-				.HintText(LOCTEXT("AddressHint", "Server IP address, e.g. 192.168.0.20:7777"))
+				.HintText(LOCTEXT("AddressHint", "IP address, e.g. 192.168.0.20:7777"))
 				.Text(FText::FromString(SGUserSettings::GetString(LastAddressKey)))
 				.ClearKeyboardFocusOnCommit(false)
 				.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type Type)
@@ -288,7 +290,7 @@ void SSGMenu::Join()
 		return;
 	}
 	SGUserSettings::SetString(LastAddressKey, Address);
-	Status = FText::Format(LOCTEXT("Connecting", "Connecting to {0}. If the server does not answer, the game gives up after a short wait."), FText::FromString(Address));
+	Status = FText::Format(LOCTEXT("Connecting", "Connecting to {0}. If the server does not answer, the game gives up after about 20 seconds."), FText::FromString(Address));
 	bStatusIsProblem = false;
 	Player->ClientTravel(Address, TRAVEL_Absolute);
 }

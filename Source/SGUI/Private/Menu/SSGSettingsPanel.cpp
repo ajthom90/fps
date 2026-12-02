@@ -99,6 +99,24 @@ namespace
 		}
 	}
 
+	// The engine's own answer (GetOverallScalabilityLevel) is "custom" unless the render scale is exactly
+	// the preset's, and a fresh install has it at 0 (the project default). The render scale has its own
+	// row here, so the preset is whatever level every other group agrees on.
+	int32 OverallQuality(const UGameUserSettings* Settings)
+	{
+		if (!Settings)
+		{
+			return -1;
+		}
+		const int32 Level = Settings->GetViewDistanceQuality();
+		const bool bSame = Level == Settings->GetAntiAliasingQuality() && Level == Settings->GetShadowQuality()
+			&& Level == Settings->GetGlobalIlluminationQuality() && Level == Settings->GetReflectionQuality()
+			&& Level == Settings->GetPostProcessingQuality() && Level == Settings->GetTextureQuality()
+			&& Level == Settings->GetVisualEffectQuality() && Level == Settings->GetFoliageQuality()
+			&& Level == Settings->GetShadingQuality();
+		return bSame ? Level : -1;
+	}
+
 	FText QualityText(int32 Level)
 	{
 		switch (Level)
@@ -382,13 +400,13 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 	[
 		SGMenuWidgets::MakeRow(LOCTEXT("QualityPreset", "Graphics quality"),
 			SNew(SSGStepper)
-			.Text_Lambda([]() { return QualityText(Video() ? Video()->GetOverallScalabilityLevel() : -1); })
+			.Text_Lambda([]() { return QualityText(OverallQuality(Video())); })
 			.OnStep_Lambda([](int32 Direction)
 			{
 				if (UGameUserSettings* Settings = Video())
 				{
 					// From a custom mix, step to the nearest end of the list.
-					const int32 Current = Settings->GetOverallScalabilityLevel();
+					const int32 Current = OverallQuality(Settings);
 					Settings->SetOverallScalabilityLevel(Current < 0 ? (Direction > 0 ? 3 : 0) : FMath::Clamp(Current + Direction, 0, 3));
 					ApplyVideo();
 				}

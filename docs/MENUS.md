@@ -57,7 +57,9 @@ A sensitivity saved by an older build (in `[/Script/SGGameplay.SGInputSettings]`
 Tools/demo/menus.sh        # screenshots of every screen to Saved/Demo/menu_*.png
 ```
 
-`sg.UI.Tour` (non-shipping builds, set at launch with `-dpcvars=sg.UI.Tour=2`) shows each screen in turn, saves a screenshot of each and quits. `sg.UI.Menu home|controls|video|audio|close` opens a screen from the console.
+`sg.UI.Tour` (non-shipping builds, set at launch with `-dpcvars=sg.UI.Tour=2`) shows each screen in turn, saves a screenshot of each and quits. `sg.UI.Menu home|controls|video|audio|close` opens a screen from the console. `sg.UI.State` logs who has the input (menu or game), the cursor, the keyboard focus and the pawn; `sg.UI.Key <key> 1|0` sends a key press or release through Slate as the keyboard would, so a script can press Escape or W and show where the key went.
+
+Screenshots of every screen from the Mac Studio (1920x1080) are in `docs/menus/shots/`.
 
 ## Not done yet
 
