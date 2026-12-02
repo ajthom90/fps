@@ -8,7 +8,7 @@ Short answer from measured routes (not yet a playtest): without help the defende
 
 The level is generated, not hand-placed, the same way as the test range:
 
-1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
+1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 492 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks, the South Door with its chains and canopy) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, the crew station, lights, the navigation bounds and screenshot views.
 2. `Content/Maps/Tidewall.umap` is an empty level (made once by `Tools/tidewall/create_map.py`).
 3. `USGBlockoutSubsystem` builds the JSON at begin play on the server and on every client, in the same order, so each piece has the same name everywhere and works as a movement base over the network. Maps opt in through `[/Script/SGGameplay.SGBlockoutSubsystem] BlockoutMaps` in `DefaultGame.ini`.
 
@@ -51,10 +51,10 @@ Console (server):
   MAP=/Game/Maps/Tidewall SERVER_ARGS="-dpcvars=sg.Shift.AutoStartSeconds=25" Tools/netcheck-mac.sh 60 30 1 editor
   ```
 
-- **Route times:** `sg.Blockout.Routes [quit]` (or `-dpcvars=sg.Blockout.RoutesOnStart=1` to measure once the map is built, `=2` to measure and then quit) builds the navmesh, waits for it to settle, measures every route in the JSON in Calm, switches to Surge, measures again, logs `ROUTE` lines and writes each leg's path, length and times to `Saved/Blockout/routes-<State>.json`. It changes the map's state for everyone on the server, ends in Calm, and cancels the automatic Shift, so use it on an empty server.
+- **Route times:** `sg.Blockout.Routes [quit]` (or `-dpcvars=sg.Blockout.RoutesOnStart=1` to measure once the map is built, `=2` to measure and then quit) builds the navmesh, waits for it to settle, measures every route in the JSON in Calm, switches to Surge, measures again, returns to Calm and measures a third time with every crew station shut (`CalmStationsShut`), logs `ROUTE` lines and writes each leg's path, length and times to `Saved/Blockout/routes-<State>.json`. It changes the map's state for everyone on the server, ends in Calm with the stations open, and cancels the automatic Shift, so use it on an empty server.
 - **Stair detail cost:** `-dpcvars=sg.Blockout.StairDetails=0` leaves out the drawn steps and rails and shows the collision ramps; `=2` spawns each detail piece as its own actor instead of as an instance. Measured on the Mac Studio on 2026-12-02 (uncooked `-game`, 1080p, the 13 photo views): 41–54 fps in all three cases (means 48.0 instanced, 48.3 per actor, 48.5 without the detail; run-to-run noise is about 1 fps). Spawning the pieces takes about 35 ms without the detail or with it instanced, and 70–135 ms with 792 extra actors. The surface material needs its instanced-static-mesh usage flag (`make_materials.py` sets it); without it a game build draws the instanced steps and rails in the default grey.
 - **Feet on stairs:** `Tools/demo/run.sh stairs` then `Tools/demo/stairs_check.py` compares the player's feet with the drawn treads on the West Gatehouse, North and Winch stairs. The capsule's bottom rides 8.4 cm above the collision ramp (its round end on a 32° slope), so it is between 0.8 cm below and 17.7 cm above the tread under it. The drawn figure's legs reach down to the ramp itself, so by that arithmetic its boots are within half a riser (9.4 cm) of the tread, above or below; this is derived from the capsule's numbers, not measured on the figure.
-- **Scripted play-tests:** `Tools/demo/run.sh weapon|figure|stairs` drives the local player from a script (`sg.Debug.Script`), for checking weapon handling, the player figure and the stairs without anyone at the keyboard; see [Tools/demo/README.md](../../../Tools/demo/README.md).
+- **Scripted play-tests:** `Tools/demo/run.sh weapon|figure|stairs|station` drives the local player from a script (`sg.Debug.Script`), for checking weapon handling, the player figure, the stairs and the crew station without anyone at the keyboard; see [Tools/demo/README.md](../../../Tools/demo/README.md).
 - **Screenshots:** `sg.Blockout.Photo <label>` (or `-dpcvars=sg.Blockout.PhotosOnStart=1`, or `=2` for Calm only) saves each view in the JSON to `Saved/Blockout/<view>-<label>.png`. The top view hides the roofs. Standalone game only. `sg.Blockout.PhotoViews=a+b` limits it to some views (`+`, because `-dpcvars` splits on commas), and `sg.Blockout.PhotoSettleSeconds` (default 5) is how long each view waits for exposure and Lumen before the shot. Each `PHOTO` log line gives the average fps while that view settled. For example, run windowed at 1080p:
 
   ```bash
@@ -110,6 +110,37 @@ So the doc's §9 question 5 (do defenders win too often?) is back to where the d
 
 - The navmesh does not use drops or jumps. Jump height is about 1.15 m, enough to clear the 1.0 m parapets, so a defender dropping from the East Mezz may cut more off their rotation.
 - These are ideal single-runner times. They say how fast players can move between sites, not what teams will do.
+
+## Crew station: the South Door
+
+The map's first crew station ([TIDEWALL.md](../TIDEWALL.md) §11) is in the graybox. Screenshots are in [shots/station-1](shots/station-1).
+
+**How it is built.** `blockout.py` writes a `stations` entry (id, timings, the four chain positions, the doorway box) and tags the door piece with `"station": {"id", "offset"}`. On the server the subsystem spawns one `ASGCrewStation` per entry. The actor owns the hold, its timer, the lockouts and the open or shut state, and replicates the state and the server time the door started moving. Every machine moves the door piece from that clock, the same way the Shift's parts follow the Shift director. Open, the door sits in the wall above the doorway.
+
+**Playing it.** Stand at a chain, face it and hold **F** (gamepad: the top face button). The rifle lowers and cannot fire, aim, reload or sprint; you can look around but not step away. After 4 s the door travels for 1 s, then nobody can start a hold for 6 s. Letting go early makes that player wait 3 s. The HUD shows the door's state at the top right for everyone, and a prompt, a progress bar or "wait" at a chain. The chain rattles while it is hauled, the door runs and slams, all heard to 30 m. The door passes through players as it comes down and blocks them once seated; anyone in the doorway then is moved to the side they were nearer. `sg.Station.Set south_door open|shut` (server) sets it at once.
+
+**Checked on 2026-12-02** (Mac Studio, standalone, `Tools/demo/run.sh station`): a full hold shuts the door; fire during the hold is refused; a hold during the lockout and one inside the 3 s wait are refused; an aborted hold leaves the door alone; looking away does not end a hold; the Rim side works under the canopy; a player in the doorway is pushed out. The navmesh rebuilds around the shut door.
+
+**Measured routes** (game speed; Calm / Surge / Calm with the door shut):
+
+| Route | Calm | Surge | Calm, door shut |
+|---|---|---|---|
+| West spawn → hall-side chain | 11.7 s, 79.4 m | 11.9 s, 81.1 m | 11.7 s |
+| West spawn → Rim-side chain | 11.4 s, 77.9 m | 11.4 s | 11.4 s |
+| Hall side → Rim side of the doorway | 0.6 s, 4.0 m | 0.6 s | 11.8 s, 80.9 m |
+| Rotation Winch → Sluice through the centre | 18.0 s, 124.6 m | 18.0 s | 25.6 s, 176.7 m |
+| Rotation Sluice → Winch through the centre | 18.0 s, 124.6 m | 18.0 s | 25.4 s, 175.3 m |
+
+Every other route is the same in all three passes.
+
+**Not built or not checked yet:**
+
+- The Groundstrike limits (once per team per round, not in the first 25 s) and the bots' nav link: neither Groundstrike nor bots use the station yet.
+- The wait after an aborted hold is per player, not per team as §11.2 says, because the game has no teams in code yet.
+- Other players see the hauling player with the rifle still shouldered; only the first-person rifle lowers.
+- Only run standalone so far: the client's predicted rifle-lowering and the push out of the doorway have not been watched on a client of a dedicated server. The scripted run has sound off, so the chain sound has not been heard in game.
+- Surge with the door shut is not measured, and `sg.Blockout.PhotosOnStart` takes no shut pass (use `sg.Blockout.Photo <label with "shut" in it>`).
+- The §11.7 telemetry is only `STATION` log lines so far. Each client is told which player holds the chain (for the sound's position), which a cheat could read; §11.2 says it is never shown.
 
 ## What the graybox leaves out
 

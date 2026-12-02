@@ -142,6 +142,8 @@ private:
 	float BobAmount = 0.f;
 	float SprintAlpha = 0.f;
 	float ReloadAlpha = 0.f;
+	/** 0..1: the rifle is lowered while both hands work a crew station. */
+	float StationAlpha = 0.f;
 	float FlashTimeLeft = 0.f;
 	float FovPunch = 0.f;
 	bool bWasFalling = false;

@@ -14,7 +14,7 @@ The game has a main menu, a pause menu and a settings screen. They are built in 
 |---|---|---|
 | Controls | Mouse sensitivity | 0.05 to 5 on a logarithmic slider. 1.0 turns 0.175 degrees per mouse count. The `-` and `=` keys still step it in game |
 | Controls | Invert vertical look | Mouse and gamepad |
-| Controls | Key bindings | Move, jump, sprint, fire, aim, reload. Click a key, then press the new key or mouse button. A key already in use swaps. Escape and the console keys cannot be bound. Gamepad buttons are fixed |
+| Controls | Key bindings | Move, jump, sprint, fire, aim, reload, use. Click a key, then press the new key or mouse button. A key already in use swaps. Escape and the console keys cannot be bound. Gamepad buttons are fixed |
 | Video | Field of view | 70 to 110 degrees at the hip, default 95. Aiming keeps the weapon's zoom factor |
 | Video | Window mode, resolution | Fullscreen, borderless window or windowed. Applied together with Apply display. A borderless window always uses the desktop resolution, and the rows show the saved setting, not a size forced with `-ResX`/`-windowed` |
 | Video | Graphics quality | The engine's Low, Medium, High and Epic presets. A preset also sets the render scale |

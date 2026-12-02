@@ -15,6 +15,7 @@ enum class ESGBindableAction : uint8
 	Fire,
 	Aim,
 	Reload,
+	Interact,
 	Count
 };
 

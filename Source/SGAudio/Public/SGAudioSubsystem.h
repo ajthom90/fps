@@ -53,6 +53,8 @@ struct FSGAudioCounters
 	int32 ReloadParts = 0;
 	int32 SirenStarts = 0;
 	int32 MoverStops = 0;
+	int32 StationHauls = 0;
+	int32 StationStops = 0;
 	int32 Thunder = 0;
 	int32 MissingSounds = 0;
 };
@@ -141,6 +143,7 @@ private:
 	void TickReload();
 	void TickAmbience(float DeltaTime);
 	void TickShift();
+	void TickStations();
 	void StopRecording();
 	void LogDemoSummary() const;
 
@@ -167,6 +170,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> SeaAttenuation;
 	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> SirenAttenuation;
 	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> MachineAttenuation;
+	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> StationAttenuation;
 	UPROPERTY(Transient) TObjectPtr<USoundAttenuation> PanOnlyAttenuation;
 
 	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> ShotConcurrency;
@@ -188,6 +192,8 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> TurbineLoops;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> SirenLoops;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> MoverLoops;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> StationChainLoops;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> StationDoorLoops;
 
 	FSGAudioMapData MapData;
 	FSGAudioCounters Counters;
@@ -205,6 +211,9 @@ private:
 	TMap<TWeakObjectPtr<ASGCharacter>, FStepState> StepStates;
 	TArray<bool> MoverWasMoving;
 	TArray<bool> MoverSeated;
+	TArray<bool> StationWasMoving;
+	TArray<double> StationStoppedFor;
+	TSet<int32> StationWasHeld;
 
 	bool bWasReloading = false;
 	TArray<FTimerHandle> ReloadTimers;

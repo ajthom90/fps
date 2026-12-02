@@ -41,6 +41,7 @@ Adding a variation needs no code change; adding a group needs a line that plays 
 | `Amb_Wind`, `Amb_Rain`, `Amb_RainRoof`, `Amb_Sea`, `Thunder` | Weather and sea |
 | `Amb_WaterLap`, `Amb_WaterSurge`, `Amb_Turbine` | Channel water (calm, flooding) and the turbine drums |
 | `Siren_Loop`, `Mover_Loop`, `Mover_Stop` | The Shift: siren, door and bridge drives, the slam when they seat |
+| `Station_Chain` | A crew station's hand chain while someone hauls on it. The station's door reuses `Mover_Loop` and `Mover_Stop`, pitched up; all three are heard to 30 m |
 
 ## How the game plays them
 

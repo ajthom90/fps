@@ -126,6 +126,8 @@ public:
 	int32 GetDisplayedAmmo() const { return LocalAmmo; }
 	int32 GetMagazineSize() const { return Stats.MagazineSize; }
 	bool IsReloading() const { return bLocalReloading; }
+	/** Server: a reload is running. */
+	bool IsServerReloading() const { return bReloading; }
 	const FSGWeaponClientStats& GetClientStats() const { return ClientStats; }
 	const FSGHitscanWeaponStats& GetStats() const { return Stats; }
 	const FString& GetTuningName() const { return TuningName; }

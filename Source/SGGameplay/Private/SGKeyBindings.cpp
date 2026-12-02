@@ -27,6 +27,7 @@ namespace SGKeyBindings
 			{ TEXT("Fire"), LOCTEXT("Fire", "Fire"), EKeys::LeftMouseButton },
 			{ TEXT("Aim"), LOCTEXT("Aim", "Aim down sights (hold)"), EKeys::RightMouseButton },
 			{ TEXT("Reload"), LOCTEXT("Reload", "Reload"), EKeys::R },
+			{ TEXT("Interact"), LOCTEXT("Interact", "Use (hold)"), EKeys::F },
 		};
 		return Entries[Index];
 	}
