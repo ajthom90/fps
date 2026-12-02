@@ -85,7 +85,7 @@ struct FSGBotTuning
 	/** Below this share of health, being hit sends the bot to cover. */
 	UPROPERTY() float CoverHealthFraction = 0.5f;
 	UPROPERTY() float CoverSearchRadiusCm = 1500.f;
-	/** At the start of a fight the bot only takes cover this close: a step aside, not a run with its back turned. */
+	/** At the start of a fight the bot only takes cover this close (the search rings inside it are at 2.5 m and 5 m): a step aside, not a run with its back turned. */
 	UPROPERTY() float FightCoverRadiusCm = 600.f;
 	/** Time behind cover between peeks, and time out of cover per peek (min, max). */
 	UPROPERTY() float HoldSecondsMin = 0.8f;

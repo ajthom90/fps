@@ -38,7 +38,7 @@ Not to be confused with `sg.Bot.Strafe` and `sg.Bot.Fire` (no "s"): those turn a
 | **Patrol** | Nothing known | Walks or runs between the map's named places, looking where it is going and glancing aside every few seconds. Stops and looks around on arrival. |
 | **Investigate** | Heard something | Turns to face it, then goes to look, at a run if it is far and carefully if it is near. If there is no way there, it looks that way and searches the nearest place it can reach. |
 | **Engage** | Enemy in sight | Aims, fires bursts sized to the range, strafes in short runs (less at range, where it aims down sights), closes in if the enemy is too far to trade shots with. |
-| **Cover** | Reloading, hurt, shot at by someone it cannot see, or (by temperament, and only if there is cover within 6 m) when a fight starts | Runs to the nearest spot the enemy cannot see, holds there, then steps out to a place it can shoot from, fires, and steps back. After two peeks with nobody in sight it goes looking. |
+| **Cover** | Reloading, hurt, shot at by someone it cannot see, or (by temperament, and only if there is cover within about 5 m) when a fight starts | Runs to the nearest spot the enemy cannot see, holds there, then steps out to a place it can shoot from, fires, and steps back. After two peeks with nobody in sight it goes looking. |
 | **Hunt** | Enemy out of sight | Goes to where it last saw or heard the enemy, weapon on the spot as it arrives. |
 | **Search** | Arrived and found nobody | Checks a few places nearby, then goes back to patrolling. More noise from the place it is searching makes it look that way, not start over. |
 
@@ -56,7 +56,7 @@ The bot turns the same view a player turns and fires through the weapon's ordina
 
 - Its view closes on the aim point with a lag and a top turning speed, so it takes time to swing onto a target. It follows a target in sight by part of that target's own motion across its view (its `TrackingLead`), so it trails a crossing target by about (1 − `TrackingLead`) × the target's speed × the lag: about 15 cm on someone walking past a Regular, about 45 cm past a Recruit.
 - A wandering error is added to the aim point. It is larger on a new target and settles, and it grows with the target's sideways speed, the bot's own movement and being hit.
-- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (roughly 3.5° for a Recruit, 1.7° for a Regular and 1.2° for a Veteran with the carbine), which is why it fires bursts. When the climb takes the view off the target the burst ends early. After a burst the weapon settles back by itself; the bot does not let that pull its view under the target.
+- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (measured with the carbine on bursts of ten rounds or more: about 2.8° for a Recruit, 1.8° for a Regular and 1.4° for a Veteran), which is why it fires bursts. When the climb takes the view off the target the burst ends early. After a burst the weapon settles back by itself; the bot does not let that pull its view under the target.
 - It pulls the trigger when it believes it is on target, and holds fire when a teammate is in the line.
 
 ### Moving
