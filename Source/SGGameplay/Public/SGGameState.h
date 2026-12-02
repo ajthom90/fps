@@ -15,4 +15,8 @@ class SGGAMEPLAY_API ASGGameState : public AGameStateBase
 
 protected:
 	virtual void OnRep_ReplicatedWorldTimeSecondsDouble() override;
+
+private:
+	/** Consecutive clock samples well below the current estimate. */
+	int32 LowSamples = 0;
 };

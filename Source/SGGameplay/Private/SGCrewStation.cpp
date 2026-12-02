@@ -36,8 +36,9 @@ namespace SGStationCVars
 	static const float ReachHeightCm = 150.f;
 	/**
 	 * A holder whose client has sent nothing for this long has let go: a crashed or cut-off client
-	 * stays connected until the network timeout (about a minute), with its use input still down.
-	 * Well above a client's ordinary hitches.
+	 * stays connected until the network timeout (about a minute), with its use input still down. A
+	 * live client frozen this long mid-hold also lets go (and must press again); the stalls seen
+	 * during holds in testing were up to about 1.2 s.
 	 */
 	static const double SilentHolderSeconds = 2.0;
 
