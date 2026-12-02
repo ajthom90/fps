@@ -405,7 +405,8 @@ block(52, 56, 36, 24, WATER_CALM - 1.0, WATER_CALM, COLOR["water"], mirror=False
 # ---------------------------------------------------------------------------
 # Landmarks (visual only): the offshore tower marks north; a strip of sea.
 block(66, -70, 8, 8, -10, 60, COLOR["landmark"], mirror=False, kind="landmark", collide=False)
-block(-60, -260, 260, 260, -6.2, -6.0, COLOR["water"], mirror=False, kind="landmark", collide=False)
+# The sea reaches the horizon on every side (the drowned city to the south is under it too).
+block(-2930, -2960, 6000, 6000, -6.2, -6.0, COLOR["water"], mirror=False, kind="landmark", collide=False, name="Sea")
 
 # ---------------------------------------------------------------------------
 # Spawns (doc 4.1): behind each baffle, x < 6. Tags interleave West/East so join order alternates.
@@ -467,6 +468,86 @@ views = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# Look (clients only; gameplay never reads any of this). Surfaces name the materials built by
+# Tools/Editor/make_materials.py from the textures of Tools/art/make_textures.py. A surface's
+# "scalars" and "tint" are material parameters; a box may carry its own "tint".
+def _mat(name):
+    return f"/Game/Materials/{name}.{name}"
+
+
+surfaces = {
+    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.15}},
+    "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.25}},
+    # The spillway, basin and dock levels are never dry.
+    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85}},
+    "ConcreteWet": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.6}},
+    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d08a1c"},
+    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#47584f"},
+    "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}},
+    "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496"},
+    "Container": {"material": _mat("MI_SG_Corrugated")},
+    "Tower": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6f7780"},
+    "Water": {"material": _mat("MI_SG_WaterBasin")},
+    "WaterSea": {"material": _mat("MI_SG_WaterSea")},
+}
+CONTAINER_TINTS = ["#3d6a6c", "#8c4030", "#3f5d86", "#b7a23a"]
+
+
+def _area_tint(hex_colour, amount=0.16):
+    """Floors keep a trace of their diagram colour, as paint worn into the slab, so areas still read."""
+    rgb = [int(hex_colour[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(round(255 * (1 - amount + amount * c))):02x}" for c in rgb)
+
+
+def assign_surfaces():
+    containers = 0
+    for b in boxes:
+        kind, low = b["kind"], b["z1"] <= S + 0.01
+        if kind == "water":
+            b["surface"] = "Water"
+        elif kind == "landmark":
+            b["surface"] = "WaterSea" if b.get("name") == "Sea" else "Tower"
+        elif "mover" in b or b["color"] == COLOR["mover"]:
+            b["surface"] = "TreadPlate" if kind in ("floor", "ramp") else "HazardSteel"
+        elif kind == "ramp":
+            b["surface"] = "TreadPlate"
+        elif kind == "roof":
+            b["surface"] = "RoofSheet"
+        elif kind == "floor":
+            b["surface"] = "ConcreteFloorWet" if low else "ConcreteFloor"
+            b["tint"] = _area_tint(b["color"])
+        elif kind == "cover":
+            if b["z0"] <= T + 0.01:          # the basin's concrete baffles
+                b["surface"] = "ConcreteWet"
+            else:
+                b["surface"] = "Container"
+                b["tint"] = CONTAINER_TINTS[(containers // (1 if b["side"] == "C" else 2)) % len(CONTAINER_TINTS)]
+                containers += 1
+        elif b["shape"] == "cylinder":
+            b["surface"] = "MachineSteel"
+        else:
+            b["surface"] = "ConcreteWet" if low else "ConcreteWall"
+
+
+# Late afternoon under broken storm cloud: a low sun from the south-west rakes along the wall and
+# reaches into the hall through the south openings; the sea side is in haze. Field meanings are in
+# Source/SGGameplay/Private/SGEnvironment.cpp. Tune here, rerun this script, and restart the game.
+environment = {
+    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 5200, "sourceAngle": 0.8, "shaftIntensity": 1.5,
+            "cloudShadowStrength": 0.8},
+    "atmosphere": {"mieScale": 0.012, "mieAnisotropy": 0.8, "aerialPerspective": 1.5},
+    "clouds": {"enabled": 1, "bottomKm": 1.2, "heightKm": 6, "params": {}},
+    "skyLight": {"intensity": 1.0},
+    "fog": {"baseZ": -6, "density": 0.012, "heightFalloff": 0.08, "startM": 15, "maxOpacity": 0.9, "volumetric": 1,
+            "scatteringDistribution": 0.6, "extinctionScale": 1.0, "volumetricDistanceM": 120},
+    "post": {"exposureMinEV": -1, "exposureMaxEV": 3, "exposureBias": 0, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
+             "saturation": 0.92, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
+             "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2},
+    "fittings": {"lumens": 900, "kelvin": 4300, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5},
+}
+
+
 def mirrored_points(pts):
     out = []
     for (x, y, z, r) in pts:
@@ -477,6 +558,7 @@ def mirrored_points(pts):
 
 
 def main():
+    assign_surfaces()
     data = {
         "comment": "Generated by Tools/tidewall/blockout.py from docs/maps/TIDEWALL.md. Do not edit by hand.",
         "units": "metres; Unreal = x100. x east, y south, z up.",
@@ -490,6 +572,8 @@ def main():
             "floorZ": T, "calmTop": WATER_CALM, "surgeTop": WATER_SURGE, "t0": 0, "duration": 8,
         },
         "shift": {"warningSeconds": 20},
+        "surfaces": surfaces,
+        "environment": environment,
         "lights": [list(p) for p in mirrored_points(lights)],
         "navBounds": [[-2, -2, -6], [142, 82, 14]],
         "views": [{"name": n, "x": x, "y": y, "z": z, "pitch": p, "yaw": yw, "top": t} for (n, x, y, z, p, yw, t) in views],

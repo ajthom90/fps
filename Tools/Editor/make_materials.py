@@ -1,0 +1,355 @@
+# Imports Art/Textures (made by Tools/art/make_textures.py) and builds Stormglass's surface materials
+# in /Game/Materials. Safe to rerun: existing assets are rebuilt in place.
+#
+# Run headless from the repo root (macOS shown; see docs/ART.md):
+#   $UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor "$PWD/Stormglass.uproject" \
+#       -ExecutePythonScript="$PWD/Tools/Editor/make_materials.py" -unattended -nosplash
+#
+# What it makes:
+#   M_SG_Surface    world-aligned (triplanar) PBR surface. The graybox is built from scaled cubes whose
+#                   UVs stretch, so textures are projected in world space at a fixed size in metres.
+#                   Side faces and top faces can use different texture sets (a wall's top is a slab).
+#   MI_SG_*         one instance per surface: ConcreteWall, ConcreteFloor, PaintedSteel, TreadPlate, Corrugated.
+#   M_SG_Water      single-layer water with two panning ripple normals; MI_SG_WaterBasin, MI_SG_WaterSea.
+#   M_SG_Emissive   glowing light fittings.
+import os
+
+import unreal
+
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+SRC = os.path.join(ROOT, "Art", "Textures")
+DEST = "/Game/Materials"
+TEX = DEST + "/Textures"
+
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+
+
+# ---------------------------------------------------------------------------- textures
+def import_textures():
+    tasks = []
+    for f in sorted(os.listdir(SRC)):
+        if not f.endswith(".png"):
+            continue
+        t = unreal.AssetImportTask()
+        t.filename = os.path.join(SRC, f)
+        t.destination_path = TEX
+        t.automated = True
+        t.replace_existing = True
+        t.save = False
+        tasks.append(t)
+    tools.import_asset_tasks(tasks)
+    for f in sorted(os.listdir(SRC)):
+        if not f.endswith(".png"):
+            continue
+        name = f[:-4]
+        tex = eal.load_asset(f"{TEX}/{name}")
+        if not tex:
+            raise RuntimeError("import failed: " + f)
+        if name.endswith("_N"):
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+            tex.set_editor_property("srgb", False)
+        elif name.endswith("_ORM") or name.endswith("Macro"):
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+            tex.set_editor_property("srgb", False)
+        else:
+            tex.set_editor_property("srgb", True)
+        eal.save_loaded_asset(tex)
+    unreal.log("SG: imported textures")
+
+
+def tex(name):
+    asset = eal.load_asset(f"{TEX}/T_SG_{name}")
+    if not asset:
+        raise RuntimeError("missing texture T_SG_" + name)
+    return asset
+
+
+# ---------------------------------------------------------------------------- helpers
+def fresh_material(name):
+    path = f"{DEST}/{name}"
+    mat = eal.load_asset(path)
+    if mat:
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = tools.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
+    return mat
+
+
+def node(mat, cls, x, y, **props):
+    e = mel.create_material_expression(mat, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def scalar(mat, name, value, x, y, group="Surface"):
+    return node(mat, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=value, group=group)
+
+
+def texture_object(mat, name, texture, x, y, sampler):
+    return node(mat, unreal.MaterialExpressionTextureObjectParameter, x, y, parameter_name=name, texture=texture,
+                sampler_type=sampler, group="Textures")
+
+
+def link(a, out, b, inp):
+    if not mel.connect_material_expressions(a, out, b, inp):
+        raise RuntimeError(f"connect failed: {a.get_name()}.{out} -> {b.get_name()}.{inp}")
+
+
+def out(mat, a, out_name, prop):
+    if not mel.connect_material_property(a, out_name, prop):
+        raise RuntimeError(f"connect failed: {a.get_name()}.{out_name} -> {prop}")
+
+
+def instance(name, parent, textures=None, scalars=None, vectors=None):
+    path = f"{DEST}/{name}"
+    mi = eal.load_asset(path)
+    if not mi:
+        mi = tools.create_asset(name, DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, parent)
+    for k, v in (textures or {}).items():
+        if not mel.set_material_instance_texture_parameter_value(mi, k, v):
+            raise RuntimeError(f"{name}: no texture parameter {k}")
+    for k, v in (scalars or {}).items():
+        if not mel.set_material_instance_scalar_parameter_value(mi, k, v):
+            raise RuntimeError(f"{name}: no scalar parameter {k}")
+    for k, v in (vectors or {}).items():
+        if not mel.set_material_instance_vector_parameter_value(mi, k, v):
+            raise RuntimeError(f"{name}: no vector parameter {k}")
+    mel.update_material_instance(mi)
+    eal.save_loaded_asset(mi)
+    return mi
+
+
+# ---------------------------------------------------------------------------- M_SG_Surface
+# One Custom node does the projection: nine texture samples (three per axis), blended by the face
+# normal. Normals are swizzled from each projection's texture axes straight to world axes, so the
+# material outputs a world-space normal (Tangent Space Normal is off).
+#
+# Texture axes: side projections map U to the horizontal world axis and V to world down, so streaks
+# painted down the image run down the wall. The top projection maps U to world X and V to world Y.
+SURFACE_HLSL = r"""
+float3 n = normalize(Normal);
+float3 w = pow(abs(n), 8.0);
+w /= (w.x + w.y + w.z);
+float3 s = sign(n + 1e-5);
+float3 p = WorldPos / 100.0;
+
+float2 uvX = float2(p.y, -p.z) / SideTile;
+float2 uvY = float2(p.x, -p.z) / SideTile;
+float2 uvZ = float2(p.x, p.y) / TopTile;
+
+float4 bcX = Texture2DSample(SideBC, SideBCSampler, uvX);
+float4 bcY = Texture2DSample(SideBC, SideBCSampler, uvY);
+float4 bcZ = Texture2DSample(TopBC, TopBCSampler, uvZ);
+float4 bc = bcX * w.x + bcY * w.y + bcZ * w.z;
+
+float3 ormX = Texture2DSample(SideORM, SideORMSampler, uvX).rgb;
+float3 ormY = Texture2DSample(SideORM, SideORMSampler, uvY).rgb;
+float3 ormZ = Texture2DSample(TopORM, TopORMSampler, uvZ).rgb;
+float3 orm = ormX * w.x + ormY * w.y + ormZ * w.z;
+
+float3 tX = UnpackNormalMap(Texture2DSample(SideN, SideNSampler, uvX)).xyz;
+float3 tY = UnpackNormalMap(Texture2DSample(SideN, SideNSampler, uvY)).xyz;
+float3 tZ = UnpackNormalMap(Texture2DSample(TopN, TopNSampler, uvZ)).xyz;
+tX.xy *= NormalStrength; tY.xy *= NormalStrength; tZ.xy *= NormalStrength;
+// +U and +V of each projection in world axes (V is world down on the sides).
+float3 nX = float3(s.x * tX.z, tX.x, -tX.y);
+float3 nY = float3(tY.x, s.y * tY.z, -tY.y);
+float3 nZ = float3(tZ.x, tZ.y, s.z * tZ.z);
+float3 nrm = normalize(nX * w.x + nY * w.y + nZ * w.z);
+
+// Variation over tens of metres, so the tiling never shows as a grid.
+float3 macro = Texture2DSample(Macro, MacroSampler, (p.xy + p.z * float2(0.37, 0.61)) / MacroTile).rgb;
+float3 base = bc.rgb * lerp(float3(1, 1, 1), Tint, bc.a);
+base *= lerp(1.0 - MacroContrast, 1.0 + MacroContrast, macro.r);
+
+// Wetness: water darkens porous surfaces and fills the low spots with a smooth film. Damp patches
+// come from the macro map; upward faces hold more water than walls.
+float up = saturate(n.z);
+float wet = saturate(Wetness * (0.35 + 0.65 * up) + (macro.g - 0.5) * Wetness * 1.2);
+float porous = 1.0 - orm.b;
+base *= lerp(1.0, 0.55, wet * porous);
+float rough = lerp(orm.g, 0.08, wet * (0.45 + 0.55 * up));
+// A puddle is flat: fade the surface detail out under standing water.
+float puddle = saturate((wet - 0.6) * 4.0) * up;
+nrm = normalize(lerp(nrm, n, puddle * 0.85));
+rough = lerp(rough, 0.03, puddle);
+
+OutNormal = nrm;
+OutORM = float3(orm.r, rough, orm.b);
+return base;
+"""
+
+
+def build_surface():
+    mat = fresh_material("M_SG_Surface")
+    mat.set_editor_property("tangent_space_normal", False)
+
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -900, -200)
+    vn = node(mat, unreal.MaterialExpressionVertexNormalWS, -900, -100)
+    color = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    normal = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+    inputs = [
+        ("WorldPos", wp), ("Normal", vn),
+        ("SideBC", texture_object(mat, "SideBC", tex("ConcreteWall_BC"), -900, 0, color)),
+        ("SideN", texture_object(mat, "SideN", tex("ConcreteWall_N"), -900, 100, normal)),
+        ("SideORM", texture_object(mat, "SideORM", tex("ConcreteWall_ORM"), -900, 200, masks)),
+        ("TopBC", texture_object(mat, "TopBC", tex("ConcreteFloor_BC"), -900, 300, color)),
+        ("TopN", texture_object(mat, "TopN", tex("ConcreteFloor_N"), -900, 400, normal)),
+        ("TopORM", texture_object(mat, "TopORM", tex("ConcreteFloor_ORM"), -900, 500, masks)),
+        ("Macro", texture_object(mat, "Macro", tex("Macro"), -900, 600, masks)),
+        ("SideTile", scalar(mat, "SideTileMetres", 4.8, -900, 700)),
+        ("TopTile", scalar(mat, "TopTileMetres", 6.0, -900, 780)),
+        ("MacroTile", scalar(mat, "MacroTileMetres", 31.0, -900, 860)),
+        ("MacroContrast", scalar(mat, "MacroContrast", 0.14, -900, 940)),
+        ("NormalStrength", scalar(mat, "NormalStrength", 1.0, -900, 1020)),
+        ("Wetness", scalar(mat, "Wetness", 0.0, -900, 1100)),
+        ("Tint", node(mat, unreal.MaterialExpressionVectorParameter, -900, 1180, parameter_name="Tint",
+                      default_value=unreal.LinearColor(1, 1, 1, 1), group="Surface")),
+    ]
+    custom = node(mat, unreal.MaterialExpressionCustom, -400, 300)
+    custom.set_editor_property("description", "Triplanar PBR")
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("inputs", [unreal.CustomInput(input_name=n) for n, _ in inputs])
+    custom.set_editor_property("additional_outputs", [
+        unreal.CustomOutput(output_name="OutNormal", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+        unreal.CustomOutput(output_name="OutORM", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+    ])
+    custom.set_editor_property("code", SURFACE_HLSL)
+    for name, expr in inputs:
+        link(expr, "RGB" if name == "Tint" else "", custom, name)
+
+    orm = node(mat, unreal.MaterialExpressionComponentMask, -100, 500, r=True, g=False, b=False, a=False)
+    rough = node(mat, unreal.MaterialExpressionComponentMask, -100, 600, r=False, g=True, b=False, a=False)
+    metal = node(mat, unreal.MaterialExpressionComponentMask, -100, 700, r=False, g=False, b=True, a=False)
+    for m in (orm, rough, metal):
+        link(custom, "OutORM", m, "")
+    out(mat, custom, "return", unreal.MaterialProperty.MP_BASE_COLOR)
+    out(mat, custom, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    out(mat, orm, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    out(mat, rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    out(mat, metal, "", unreal.MaterialProperty.MP_METALLIC)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    return mat
+
+
+def build_surface_instances(parent):
+    def tset(side, top):
+        return {"SideBC": tex(side + "_BC"), "SideN": tex(side + "_N"), "SideORM": tex(side + "_ORM"),
+                "TopBC": tex(top + "_BC"), "TopN": tex(top + "_N"), "TopORM": tex(top + "_ORM")}
+    instance("MI_SG_ConcreteWall", parent, tset("ConcreteWall", "ConcreteFloor"), {"SideTileMetres": 4.8, "TopTileMetres": 6.0})
+    instance("MI_SG_ConcreteFloor", parent, tset("ConcreteWall", "ConcreteFloor"), {"SideTileMetres": 4.8, "TopTileMetres": 6.0})
+    instance("MI_SG_PaintedSteel", parent, tset("PaintedSteel", "PaintedSteel"),
+             {"SideTileMetres": 2.0, "TopTileMetres": 2.0, "MacroContrast": 0.08})
+    instance("MI_SG_TreadPlate", parent, tset("PaintedSteel", "TreadPlate"),
+             {"SideTileMetres": 2.0, "TopTileMetres": 0.8, "MacroContrast": 0.10},
+             vectors={"Tint": unreal.LinearColor(0.10, 0.11, 0.12, 1)})
+    instance("MI_SG_Corrugated", parent, tset("Corrugated", "Corrugated"),
+             {"SideTileMetres": 2.0, "TopTileMetres": 2.0, "MacroContrast": 0.10})
+
+
+# ---------------------------------------------------------------------------- M_SG_Water
+def build_water():
+    mat = fresh_material("M_SG_Water")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+
+    wp = node(mat, unreal.MaterialExpressionWorldPosition, -1500, 0)
+    xy = node(mat, unreal.MaterialExpressionComponentMask, -1300, 0, r=True, g=True, b=False, a=False)
+    link(wp, "", xy, "")
+    tile = scalar(mat, "RippleTileMetres", 8.0, -1500, 150, "Water")
+    cm = node(mat, unreal.MaterialExpressionConstant, -1500, 230, r=100.0)
+    tile_cm = node(mat, unreal.MaterialExpressionMultiply, -1300, 180)
+    link(tile, "", tile_cm, "A")
+    link(cm, "", tile_cm, "B")
+    uv = node(mat, unreal.MaterialExpressionDivide, -1100, 50)
+    link(xy, "", uv, "A")
+    link(tile_cm, "", uv, "B")
+
+    samples = []
+    for i, (scale, sx, sy) in enumerate([(1.0, 0.020, 0.008), (0.37, -0.013, 0.021)]):
+        k = node(mat, unreal.MaterialExpressionConstant, -1100, 250 + i * 250, r=1.0 / scale)
+        suv = node(mat, unreal.MaterialExpressionMultiply, -900, 100 + i * 250)
+        link(uv, "", suv, "A")
+        link(k, "", suv, "B")
+        pan = node(mat, unreal.MaterialExpressionPanner, -700, 100 + i * 250, speed_x=sx, speed_y=sy)
+        link(suv, "", pan, "Coordinate")
+        s = node(mat, unreal.MaterialExpressionTextureSampleParameter2D, -500, 100 + i * 250,
+                 parameter_name="RippleNormal" if i == 0 else "RippleNormal2", texture=tex("Water_N"),
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, group="Water")
+        link(pan, "", s, "UVs")
+        samples.append(s)
+    add = node(mat, unreal.MaterialExpressionAdd, -250, 200)
+    link(samples[0], "RGB", add, "A")
+    link(samples[1], "RGB", add, "B")
+    strength = scalar(mat, "RippleStrength", 0.5, -500, 600, "Water")
+    one = node(mat, unreal.MaterialExpressionConstant, -500, 680, r=1.0)
+    scale3 = node(mat, unreal.MaterialExpressionAppendVector, -250, 620)
+    sxy = node(mat, unreal.MaterialExpressionAppendVector, -380, 600)
+    link(strength, "", sxy, "A")
+    link(strength, "", sxy, "B")
+    link(sxy, "", scale3, "A")
+    link(one, "", scale3, "B")
+    scaled = node(mat, unreal.MaterialExpressionMultiply, -100, 300)
+    link(add, "", scaled, "A")
+    link(scale3, "", scaled, "B")
+    nrm = node(mat, unreal.MaterialExpressionNormalize, 50, 300)
+    link(scaled, "", nrm, "VectorInput")
+    out(mat, nrm, "", unreal.MaterialProperty.MP_NORMAL)
+
+    base = node(mat, unreal.MaterialExpressionVectorParameter, -250, -300, parameter_name="WaterColor",
+                default_value=unreal.LinearColor(0.012, 0.03, 0.032, 1), group="Water")
+    out(mat, base, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    out(mat, scalar(mat, "Roughness", 0.04, -250, -100, "Water"), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    out(mat, node(mat, unreal.MaterialExpressionConstant, -250, -20, r=0.0), "", unreal.MaterialProperty.MP_METALLIC)
+    out(mat, node(mat, unreal.MaterialExpressionConstant, -250, 40, r=0.255), "", unreal.MaterialProperty.MP_SPECULAR)
+
+    # Murky harbour water: you see a hand's depth into it, then silt. Coefficients are per centimetre.
+    slw = node(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, 300, 600)
+    scatter = node(mat, unreal.MaterialExpressionVectorParameter, 0, 550, parameter_name="Scattering",
+                   default_value=unreal.LinearColor(0.004, 0.007, 0.006, 1), group="Water")
+    absorb = node(mat, unreal.MaterialExpressionVectorParameter, 0, 750, parameter_name="Absorption",
+                  default_value=unreal.LinearColor(0.020, 0.009, 0.010, 1), group="Water")
+    link(scatter, "RGB", slw, "Scattering Coefficients")
+    link(absorb, "RGB", slw, "Absorption Coefficients")
+    link(node(mat, unreal.MaterialExpressionConstant, 0, 950, r=0.0), "", slw, "Phase G")
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+
+    instance("MI_SG_WaterBasin", mat, scalars={"RippleTileMetres": 5.0, "RippleStrength": 0.35})
+    instance("MI_SG_WaterSea", mat, scalars={"RippleTileMetres": 22.0, "RippleStrength": 0.9, "Roughness": 0.08},
+             vectors={"Scattering": unreal.LinearColor(0.002, 0.004, 0.004, 1),
+                      "Absorption": unreal.LinearColor(0.030, 0.012, 0.010, 1)})
+
+
+# ---------------------------------------------------------------------------- M_SG_Emissive
+def build_emissive():
+    mat = fresh_material("M_SG_Emissive")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    col = node(mat, unreal.MaterialExpressionVectorParameter, -500, 0, parameter_name="Color",
+               default_value=unreal.LinearColor(1, 0.9, 0.8, 1))
+    inten = node(mat, unreal.MaterialExpressionScalarParameter, -500, 200, parameter_name="Intensity", default_value=30.0)
+    mul = node(mat, unreal.MaterialExpressionMultiply, -250, 100)
+    link(col, "RGB", mul, "A")
+    link(inten, "", mul, "B")
+    out(mat, mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+
+
+try:
+    import_textures()
+    build_surface_instances(build_surface())
+    build_water()
+    build_emissive()
+    eal.save_directory(DEST)
+    unreal.log("SG: materials built in " + DEST)
+except Exception as e:  # make the failure visible in the log, then still quit
+    unreal.log_error("SG: make_materials failed: " + str(e))
+    raise
+finally:
+    unreal.SystemLibrary.quit_editor()

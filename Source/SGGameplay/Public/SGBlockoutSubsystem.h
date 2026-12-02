@@ -7,6 +7,8 @@
 class AActor;
 class ASGShiftDirector;
 class FJsonObject;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 
 USTRUCT()
 struct FSGBlockoutMap
@@ -81,6 +83,7 @@ private:
 
 	bool Build(UWorld& World, const FString& File);
 	void SpawnPiece(UWorld& World, const TSharedPtr<FJsonObject>& Box);
+	UMaterialInterface* GetPieceMaterial(const TSharedPtr<FJsonObject>& Box);
 	void SpawnStarts(UWorld& World);
 	void RestartEarlyPlayers(UWorld& World);
 	void SpawnLights(UWorld& World);
@@ -99,6 +102,11 @@ private:
 	void PhotoStep();
 
 	TSharedPtr<FJsonObject> Data;
+
+	/** One instance per surface and tint, shared by every piece that uses it. */
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> PieceMaterials;
+
 	TArray<FMover> Movers;
 	TArray<TWeakObjectPtr<AActor>> Roofs;
 	FWater Water;

@@ -26,6 +26,7 @@
 #include "NavMesh/RecastNavMesh.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "SGEnvironment.h"
 #include "SGShiftDirector.h"
 #include "SGTestRangeSubsystem.h"
 #include "TimerManager.h"
@@ -126,7 +127,15 @@ void USGBlockoutSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (InWorld.GetNetMode() != NM_DedicatedServer)
 	{
-		USGTestRangeSubsystem::SpawnGrayboxLighting(InWorld);
+		const TSharedPtr<FJsonObject>* Environment = nullptr;
+		if (Data->TryGetObjectField(TEXT("environment"), Environment))
+		{
+			SGEnvironment::SpawnSky(InWorld, *Environment);
+		}
+		else
+		{
+			USGTestRangeSubsystem::SpawnGrayboxLighting(InWorld);
+		}
 		SpawnLights(InWorld);
 		if (SGBlockoutCVars::PhotosOnStart > 0 && InWorld.GetNetMode() == NM_Standalone)
 		{
@@ -257,15 +266,16 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	{
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		MeshComp->SetCanEverAffectNavigation(false);
-		MeshComp->SetCastShadow(Kind != TEXT("water"));
+		// Water and the sea are lit by the sky and must not shadow what is under them.
+		FString SurfaceName;
+		Box->TryGetStringField(TEXT("surface"), SurfaceName);
+		MeshComp->SetCastShadow(Kind != TEXT("water") && !SurfaceName.StartsWith(TEXT("Water")));
 	}
 
 	if (World.GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+		if (UMaterialInterface* Material = GetPieceMaterial(Box))
 		{
-			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, MeshComp);
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Box->GetStringField(TEXT("color")))));
 			MeshComp->SetMaterial(0, Material);
 		}
 	}
@@ -290,6 +300,69 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Mover.Duration = GetNum(*MoverObj, TEXT("duration"));
 		Movers.Add(Mover);
 	}
+}
+
+UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJsonObject>& Box)
+{
+	// A piece names a surface from the JSON's "surfaces" table (a material plus its parameters).
+	// Pieces with the same surface and tint share one material instance, so they batch together.
+	// Without a surface, or when its material is missing, the piece keeps its flat graybox colour.
+	FString SurfaceName, Tint;
+	Box->TryGetStringField(TEXT("surface"), SurfaceName);
+	Box->TryGetStringField(TEXT("tint"), Tint);
+	const FString ColorHex = Box->GetStringField(TEXT("color"));
+	const FString Key = SurfaceName.IsEmpty() ? ColorHex : SurfaceName + TEXT("|") + Tint;
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(Key))
+	{
+		return *Found;
+	}
+
+	UMaterialInstanceDynamic* Material = nullptr;
+	const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+	const TSharedPtr<FJsonObject>* Surface = nullptr;
+	if (!SurfaceName.IsEmpty() && Data->TryGetObjectField(TEXT("surfaces"), Surfaces) && (*Surfaces)->TryGetObjectField(SurfaceName, Surface))
+	{
+		const FString Path = (*Surface)->GetStringField(TEXT("material"));
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, *Path))
+		{
+			Material = UMaterialInstanceDynamic::Create(Base, this);
+			const TSharedPtr<FJsonObject>* Scalars = nullptr;
+			if ((*Surface)->TryGetObjectField(TEXT("scalars"), Scalars))
+			{
+				for (const auto& Pair : (*Scalars)->Values)
+				{
+					double Value = 0.0;
+					if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Value))
+					{
+						Material->SetScalarParameterValue(FName(*FString(Pair.Key)), static_cast<float>(Value));
+					}
+				}
+			}
+			FString SurfaceTint;
+			if (Tint.IsEmpty() && (*Surface)->TryGetStringField(TEXT("tint"), SurfaceTint))
+			{
+				Tint = SurfaceTint;
+			}
+			if (!Tint.IsEmpty())
+			{
+				Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(FColor::FromHex(Tint)));
+			}
+		}
+		else
+		{
+			UE_LOG(LogSGBlockout, Warning, TEXT("Surface %s: material %s not found (is /Game/Materials cooked?); using the graybox colour."), *SurfaceName, *Path);
+		}
+	}
+	if (!Material)
+	{
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+		{
+			Material = UMaterialInstanceDynamic::Create(Base, this);
+			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
+		}
+	}
+	PieceMaterials.Add(Key, Material);
+	return Material;
 }
 
 void USGBlockoutSubsystem::SpawnStarts(UWorld& World)
@@ -352,6 +425,8 @@ void USGBlockoutSubsystem::SpawnLights(UWorld& World)
 	{
 		return;
 	}
+	const TSharedPtr<FJsonObject>* Environment = nullptr;
+	const bool bFittings = Data->TryGetObjectField(TEXT("environment"), Environment);
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	for (const TSharedPtr<FJsonValue>& Value : *Lights)
@@ -362,7 +437,11 @@ void USGBlockoutSubsystem::SpawnLights(UWorld& World)
 			continue;
 		}
 		const FVector Location(L[0]->AsNumber() * CmPerM, L[1]->AsNumber() * CmPerM, L[2]->AsNumber() * CmPerM);
-		if (APointLight* Light = World.SpawnActor<APointLight>(Location, FRotator::ZeroRotator, Params))
+		if (bFittings)
+		{
+			SGEnvironment::SpawnFitting(World, *Environment, Location, L[3]->AsNumber() * CmPerM);
+		}
+		else if (APointLight* Light = World.SpawnActor<APointLight>(Location, FRotator::ZeroRotator, Params))
 		{
 			UPointLightComponent* Comp = Cast<UPointLightComponent>(Light->GetLightComponent());
 			Comp->SetMobility(EComponentMobility::Movable);
