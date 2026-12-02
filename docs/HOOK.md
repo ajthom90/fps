@@ -1,6 +1,6 @@
-# STORMGLASS: the signature hook — proposal v0.2
+# STORMGLASS: the signature hook — v0.3 (decided)
 
-> Status: **proposal, awaiting Andrew's decision** (2026-12-02). Question asked: what makes this game different from the popular shooters? This document assesses what is already distinctive, proposes four hooks and recommends one. Nothing here is built. Costs are rough person-month estimates for a small team and are starting values. Where this conflicts with DESIGN.md, CAMPAIGN.md or a map doc, they win until a decision is recorded in DESIGN.md §7. v0.2 applies an independent Fable review of v0.1 (§6).
+> Status: **decided 2026-12-02: Andrew chose option A, crew work** (DESIGN.md §7, decision 9; rules in DESIGN.md §4.2 pillar 5). The rest of this document is kept as the record of the options and the reasoning. Question asked: what makes this game different from the popular shooters? This document assesses what is already distinctive, proposes four hooks and recommends one. Nothing here is built. Costs are rough person-month estimates for a small team and are starting values. Where this conflicts with DESIGN.md, CAMPAIGN.md or a map doc, they win. v0.2 applies an independent Fable review of v0.1 (§6).
 
 ---
 
@@ -48,7 +48,7 @@ Sources: [PC Gamer, "Welcome to the FPS vibe shift"](https://www.pcgamer.com/gam
 
 ## 3. The options
 
-### A. Crew work: run the site's machinery by hand (recommended)
+### A. Crew work: run the site's machinery by hand (chosen)
 
 **The sentence:** "Every map is a machine. The tower runs it on a schedule; your crew runs it by hand."
 
@@ -150,10 +150,10 @@ In a Skirmish match it might go like this: your team is being flanked through a 
 
 **Recommendation: A, crew work.** It is the only option that every player meets in every mode, that the realistic tone makes better rather than worse, and that agrees with the story. It pairs with the Shift into one identity: the tower runs the map on a schedule, and the crews run it by hand. It already exists in one place (the bridge cut), can be proven with a single Tidewall station in the M1 slice, and can be cut back to a few maps if it does not earn its place. It is not the cheapest option: B costs less, but B is the one that contradicts the story and most players would never see.
 
-## 5. If A is chosen: next steps
+## 5. Next steps (A was chosen)
 
-1. Record the decision in DESIGN.md §7 and add crew work to the pillars (§4.2).
-2. Write the station rules once, in DESIGN.md: interaction time, sound, limits, lockouts, what bots do, touch and controller handling.
+1. Done in v0.3: the decision is recorded in DESIGN.md §7 and crew work is pillar 5 in §4.2, with the starting rules.
+2. Still to write: lockouts, what bots and campaign enemies do with stations, touch and controller handling.
 3. Design the first station on Tidewall in its map doc, re-run its route and sightline checks, and coordinate with the Tidewall realism pass (PR #21) so the two do not collide.
 4. Playtest it in the M1 Skirmish slice, then add one station to each remaining map in art-priority order.
 
