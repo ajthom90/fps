@@ -178,6 +178,16 @@ namespace SGBotMath
 	}
 
 	/**
+	 * Whether a heard footstep may move where the bot believes a noticed enemy is. Not while the
+	 * sighting is fresh: for LostSeconds after losing sight the bot is still fighting the place it
+	 * last saw them, exactly, and a guess that is off by up to 30% of the distance must not replace that.
+	 */
+	inline bool MayStepsReplaceSighting(double SecondsSinceSeen, double LostSeconds)
+	{
+		return SecondsSinceSeen > LostSeconds;
+	}
+
+	/**
 	 * Whether a bot drops what it knows about one enemy.
 	 *   bOutOfReach   the enemy is dead or gone from the world, so nothing more can be sensed of it
 	 *   bWitnessed    the bot saw that happen, or did it itself

@@ -207,6 +207,14 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("half-noticed, faded but heard a moment ago"), SGBotMath::ShouldForget(false, false, false, false, 100.0, Memory, 0.f, 2.9));
 		TestTrue(TEXT("half-noticed, faded and quiet"), SGBotMath::ShouldForget(false, false, false, false, 100.0, Memory, 0.f, 3.1));
 
+		// Steps do not overwrite a fresh sighting: an enemy that has just gone round a corner is
+		// still, for LostSeconds, exactly where the bot last saw it.
+		const FSGBotTuning StepTuning;
+		TestFalse(TEXT("steps a moment after losing sight do not move the enemy"), SGBotMath::MayStepsReplaceSighting(0.5, StepTuning.LostSeconds));
+		TestFalse(TEXT("nor at exactly LostSeconds"), SGBotMath::MayStepsReplaceSighting(StepTuning.LostSeconds, StepTuning.LostSeconds));
+		TestTrue(TEXT("once the sighting is stale they do"), SGBotMath::MayStepsReplaceSighting(StepTuning.LostSeconds + 0.1, StepTuning.LostSeconds));
+		TestTrue(TEXT("an enemy never seen is placed by its steps"), SGBotMath::MayStepsReplaceSighting(1e9, StepTuning.LostSeconds));
+
 		// Sounds re-place an unseen enemy only now and then.
 		TestFalse(TEXT("a second shot a tenth of a second later does not re-place"), SGBotMath::MayFixPosition(0.1, SGBotMath::ShotFixSeconds));
 		TestTrue(TEXT("half a second later it does"), SGBotMath::MayFixPosition(0.5, SGBotMath::ShotFixSeconds));
@@ -376,7 +384,7 @@ bool FSGBotProfilesTest::RunTest(const FString& Parameters)
 	Ordered(TEXT("TurnSpeedDegPerSec"), Recruit.TurnSpeedDegPerSec, Regular.TurnSpeedDegPerSec, Veteran.TurnSpeedDegPerSec, true);
 	Ordered(TEXT("TrackingLead"), Recruit.TrackingLead, Regular.TrackingLead, Veteran.TrackingLead, true);
 	Ordered(TEXT("RecoilControl"), Recruit.RecoilControl, Regular.RecoilControl, Veteran.RecoilControl, true);
-	Ordered(TEXT("HeadshotChance"), Recruit.HeadshotChance - 0.001f, Regular.HeadshotChance, Veteran.HeadshotChance, true);
+	Ordered(TEXT("HeadshotChance"), Recruit.HeadshotChance, Regular.HeadshotChance, Veteran.HeadshotChance, true);
 	Ordered(TEXT("CoverSeeking"), Recruit.CoverSeeking, Regular.CoverSeeking, Veteran.CoverSeeking, true);
 
 	// Sanity on every profile: the numbers the rules divide by or treat as shares.

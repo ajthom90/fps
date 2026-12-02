@@ -367,6 +367,8 @@ void ASGBotController::TickSenses()
 	// Forget anyone not seen or heard for too long, and the dead and gone the bot knows about: those
 	// it saw fall or killed itself. An enemy killed out of its sight by someone else is still
 	// believed to be where it was, until the memory runs out or the bot goes there and finds nobody.
+	// "Saw it happen" is bVisible still being true here: the loop below skips the dead, so an enemy
+	// that was in sight when it died keeps bVisible from its last living sense tick until this runs.
 	Known.RemoveAll([this, Now](const FKnown& K)
 	{
 		const ASGCharacter* Who = K.Who.Get();
@@ -469,9 +471,14 @@ void ASGBotController::TickSenses()
 				const FVector Where = EstimateOnNav(Centre, Distance * 0.3);
 				if (Heard.bNoticed)
 				{
-					// Someone the bot is already after: the steps say roughly where they have got to.
-					Heard.Location = Where;
+					// Someone the bot is already after: the steps say they are still about, and
+					// roughly where they have got to, unless the bot saw them a moment ago and
+					// still knows better than its ears do.
 					Heard.LastInfoTime = Now;
+					if (SGBotMath::MayStepsReplaceSighting(Now - Heard.LastSeenTime, Tuning.LostSeconds))
+					{
+						Heard.Location = Where;
+					}
 				}
 				else
 				{

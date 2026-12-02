@@ -470,6 +470,8 @@ void USGBotSubsystem::Watch(int32 Index)
 		return;
 	}
 	WatchIndex = Index;
+	WatchSince = World->GetTimeSeconds();
+	bWarnedNoWatchedBot = false;
 	if (!WatchCamera)
 	{
 		FActorSpawnParameters Params;
@@ -490,6 +492,12 @@ void USGBotSubsystem::TickWatch()
 	APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
 	const ASGBotController* Bot = Bots.IsValidIndex(WatchIndex) ? Bots[WatchIndex].Get() : nullptr;
 	const APawn* Pawn = IsValid(Bot) ? Bot->GetPawn() : nullptr;
+	if (World && !IsValid(Bot) && !bWarnedNoWatchedBot && World->GetTimeSeconds() - WatchSince > 3.0)
+	{
+		// Waiting is right for bots that are about to be added, but not for ever without a word.
+		bWarnedNoWatchedBot = true;
+		UE_LOG(LogSGBots, Warning, TEXT("sg.Bots.Watch %d: there is no bot %d yet (%d bots). Still waiting for one; sg.Bots.Watch off gives the view back."), WatchIndex, WatchIndex, Bots.Num());
+	}
 	if (!Player || !WatchCamera || !Pawn)
 	{
 		return;

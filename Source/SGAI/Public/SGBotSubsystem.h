@@ -84,6 +84,9 @@ private:
 	TObjectPtr<ACameraActor> WatchCamera;
 
 	int32 WatchIndex = INDEX_NONE;
+	/** When Watch was last asked for, and whether the "no such bot" warning has been given since. */
+	double WatchSince = 0.0;
+	bool bWarnedNoWatchedBot = false;
 	double NextStatsTime = 0.0;
 	bool bWarnedNoNavigation = false;
 	FTimerHandle StartupTimer;
