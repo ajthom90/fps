@@ -611,7 +611,9 @@ void ASGBotController::NoteUnderFire(ASGCharacter* Shooter, const FVector& From)
 		// shooter is still there; like any other sound it re-places them only now and then, or a
 		// burst would track an unseen shooter round by round.
 		K.LastInfoTime = Now;
-		if (SGBotMath::MayFixPosition(Now - K.LastShotFixTime, SGBotMath::ShotFixSeconds))
+		// The round that makes the bot notice its shooter always places them: until then the entry
+		// has no position worth the name (their reports were only sounds to look into).
+		if (!K.bNoticed || SGBotMath::MayFixPosition(Now - K.LastShotFixTime, SGBotMath::ShotFixSeconds))
 		{
 			K.LastShotFixTime = Now;
 			K.Location = EstimateOnNav(From, FVector::Dist(Bot->GetActorLocation(), From) * 0.08);
