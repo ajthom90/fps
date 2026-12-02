@@ -27,6 +27,7 @@
 #include "NavMesh/RecastNavMesh.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "SGCrewStation.h"
 #include "SGEnvironment.h"
 #include "SGShiftDirector.h"
 #include "SGTestRangeSubsystem.h"
@@ -37,9 +38,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGBlockout, Log, All);
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+	const TCHAR* BlockoutCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* BlockoutCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* BlockoutShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	constexpr float CmPerM = 100.f;
 
 	// Route timing models (docs/maps/TIDEWALL.md 6.3, 6.4).
@@ -77,6 +78,13 @@ namespace SGBlockoutCVars
 	static float PhotoSettleSeconds = 5.f;
 	static FAutoConsoleVariableRef CVarPhotoSettleSeconds(TEXT("sg.Blockout.PhotoSettleSeconds"), PhotoSettleSeconds,
 		TEXT("Seconds each screenshot view waits for exposure and Lumen to settle before it is saved."));
+
+	static int32 StairDetails = 1;
+#if !UE_BUILD_SHIPPING
+	// Not in Shipping: without the rails and treads a player would see through the stairs.
+	static FAutoConsoleVariableRef CVarStairDetails(TEXT("sg.Blockout.StairDetails"), StairDetails,
+		TEXT("For measuring what the stair detail costs. 0: leave out the drawn steps and handrails and show the collision ramps. 2: spawn each detail piece as its own actor instead of as an instance. Read when the map is built."));
+#endif
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdRoutes(TEXT("sg.Blockout.Routes"),
 		TEXT("Server/standalone: measure the blockout's routes on the navmesh in Calm and Surge (ROUTE log lines). Arg 'quit' exits afterwards."),
@@ -129,6 +137,7 @@ void USGBlockoutSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		ASGShiftDirector* Director = InWorld.SpawnActor<ASGShiftDirector>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
 		CachedDirector = Director;
+		SpawnStations(InWorld);
 		if (SGBlockoutCVars::RoutesOnStart > 0)
 		{
 			MeasureRoutes(SGBlockoutCVars::RoutesOnStart > 1);
@@ -140,6 +149,11 @@ void USGBlockoutSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (Data->TryGetObjectField(TEXT("environment"), Environment))
 		{
 			SGEnvironment::SpawnSky(InWorld, *Environment);
+			const TArray<TSharedPtr<FJsonValue>>* Boxes = nullptr;
+			if (Data->TryGetArrayField(TEXT("boxes"), Boxes))
+			{
+				SGEnvironment::SpawnRain(InWorld, *Environment, *Boxes);
+			}
 		}
 		else
 		{
@@ -174,10 +188,17 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 		UE_LOG(LogSGBlockout, Error, TEXT("Blockout file %s has no boxes."), *Path);
 		return false;
 	}
+	const double BuildStart = FPlatformTime::Seconds();
 	for (const TSharedPtr<FJsonValue>& Value : *Boxes)
 	{
-		SpawnPiece(World, Value->AsObject());
+		const TSharedPtr<FJsonObject> Box = Value->AsObject();
+		if (SGBlockoutCVars::StairDetails == 0 && Box.IsValid() && Box->GetStringField(TEXT("kind")) == TEXT("detail"))
+		{
+			continue;
+		}
+		SpawnPiece(World, Box);
 	}
+	const double PieceSeconds = FPlatformTime::Seconds() - BuildStart;
 
 	const TSharedPtr<FJsonObject>* WaterObj = nullptr;
 	if (Data->TryGetObjectField(TEXT("water"), WaterObj))
@@ -203,7 +224,7 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 	}
 
 	bBuilt = true;
-	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers."), *File, NextPieceIndex, Movers.Num());
+	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers, %d crew station movers, %.0f ms to spawn the pieces."), *File, NextPieceIndex, Movers.Num(), StationMovers.Num(), PieceSeconds * 1000.0);
 	return true;
 }
 
@@ -246,18 +267,28 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Rotation = FRotator(FMath::RadiansToDegrees(Angle), Yaw, 0.f);
 	}
 
-	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Shape == TEXT("cylinder") ? CylinderPath : CubePath);
+	// Drawn-only detail may be turned ("rot": [pitch, yaw, roll] in degrees, about its centre): a
+	// cylinder stands on end as given, so a pipe along a wall is a cylinder pitched 90 degrees.
+	// Colliding pieces are never turned: movement and the route timings assume boxes and ramps.
+	const TArray<TSharedPtr<FJsonValue>>* Rot = nullptr;
+	if (Kind == TEXT("detail") && !bCollide && !Ramp && Box->TryGetArrayField(TEXT("rot"), Rot) && Rot->Num() == 3)
+	{
+		Rotation = FRotator((*Rot)[0]->AsNumber(), (*Rot)[1]->AsNumber(), (*Rot)[2]->AsNumber());
+	}
+
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Shape == TEXT("cylinder") ? BlockoutCylinderPath : BlockoutCubePath);
 	if (!Mesh)
 	{
-		UE_LOG(LogSGBlockout, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), CubePath);
+		UE_LOG(LogSGBlockout, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), BlockoutCubePath);
 		return;
 	}
 
 	// Drawn-only detail (stair treads, handrails, posts): nothing stands on it or collides with it,
 	// so the dedicated server skips it, and a client draws each surface's pieces as one instanced
 	// component instead of hundreds of actors. Details take no piece name, so the names of the
-	// colliding pieces match on server and client wherever details sit in the file.
-	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")))
+	// colliding pieces match on server and client wherever details sit in the file. (The measuring
+	// mode sg.Blockout.StairDetails 2 does name them, which is only safe while details come last.)
+	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && SGBlockoutCVars::StairDetails != 2)
 	{
 		if (World.GetNetMode() != NM_DedicatedServer)
 		{
@@ -308,11 +339,21 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		{
 			MeshComp->SetMaterial(0, Material);
 		}
+		// What a bullet leaves on this piece: the surface's "mark" in the JSON ("steel"; none means
+		// masonry). USGWeaponViewComponent reads the tag off whatever a shot's trace stopped on.
+		const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+		const TSharedPtr<FJsonObject>* Surface = nullptr;
+		FString SurfaceName, Mark;
+		if (Box->TryGetStringField(TEXT("surface"), SurfaceName) && Data->TryGetObjectField(TEXT("surfaces"), Surfaces)
+			&& (*Surfaces)->TryGetObjectField(SurfaceName, Surface) && (*Surface)->TryGetStringField(TEXT("mark"), Mark))
+		{
+			MeshComp->ComponentTags.Add(FName(*(TEXT("SGMark.") + Mark)));
+		}
 	}
 
 	// A piece can be collision only: stairs collide as a ramp and are drawn as separate steps.
 	bool bHidden = false;
-	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden)
+	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden && SGBlockoutCVars::StairDetails != 0)
 	{
 		Actor->SetActorHiddenInGame(true);
 		MeshComp->SetCastShadow(false);
@@ -337,6 +378,21 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Mover.Start = GetNum(*MoverObj, TEXT("t0"));
 		Mover.Duration = GetNum(*MoverObj, TEXT("duration"));
 		Movers.Add(Mover);
+	}
+
+	const TSharedPtr<FJsonObject>* StationObj = nullptr;
+	if (Box->TryGetObjectField(TEXT("station"), StationObj))
+	{
+		FStationMover Mover;
+		Mover.Actor = Actor;
+		Mover.OpenLocation = Center;
+		Mover.StationId = FName(*(*StationObj)->GetStringField(TEXT("id")));
+		const TArray<TSharedPtr<FJsonValue>>* Offset = nullptr;
+		if ((*StationObj)->TryGetArrayField(TEXT("offset"), Offset))
+		{
+			Mover.Offset = GetVec3(*Offset) * CmPerM;
+		}
+		StationMovers.Add(Mover);
 	}
 }
 
@@ -433,7 +489,7 @@ UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJso
 		return *Found;
 	}
 	UMaterialInstanceDynamic* Material = nullptr;
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, BlockoutShapeMaterialPath))
 	{
 		Material = UMaterialInstanceDynamic::Create(Base, this);
 		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
@@ -462,6 +518,78 @@ void USGBlockoutSubsystem::SpawnStarts(UWorld& World)
 		}
 		// Join order alternates West / East (ASGGameMode picks starts by sorted tag).
 		Start->PlayerStartTag = *FString::Printf(TEXT("Start%02d"), Index);
+	}
+}
+
+void USGBlockoutSubsystem::SpawnStations(UWorld& World)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Stations = nullptr;
+	if (!Data->TryGetArrayField(TEXT("stations"), Stations))
+	{
+		return;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Stations)
+	{
+		const TSharedPtr<FJsonObject> S = Value->AsObject();
+		if (!S.IsValid())
+		{
+			continue;
+		}
+		FSGCrewStationConfig Config;
+		Config.Id = FName(*S->GetStringField(TEXT("id")));
+		Config.Label = S->GetStringField(TEXT("label"));
+		Config.HoldSeconds = GetNum(S, TEXT("holdSeconds"), Config.HoldSeconds);
+		Config.TravelSeconds = GetNum(S, TEXT("travelSeconds"), Config.TravelSeconds);
+		Config.LockoutSeconds = GetNum(S, TEXT("lockoutSeconds"), Config.LockoutSeconds);
+		Config.AbortLockoutSeconds = GetNum(S, TEXT("abortLockoutSeconds"), Config.AbortLockoutSeconds);
+		Config.ReachCm = GetNum(S, TEXT("reach"), Config.ReachCm / CmPerM) * CmPerM;
+		Config.AudibleCm = GetNum(S, TEXT("audible"), Config.AudibleCm / CmPerM) * CmPerM;
+		const TArray<TSharedPtr<FJsonValue>>* Chains = nullptr;
+		if (S->TryGetArrayField(TEXT("chains"), Chains))
+		{
+			for (const TSharedPtr<FJsonValue>& Chain : *Chains)
+			{
+				Config.Chains.Add(GetVec3(Chain->AsArray()) * CmPerM);
+			}
+		}
+		const TArray<TSharedPtr<FJsonValue>>* Doorway = nullptr;
+		if (S->TryGetArrayField(TEXT("doorway"), Doorway) && Doorway->Num() == 2)
+		{
+			Config.DoorwayMin = GetVec3((*Doorway)[0]->AsArray()) * CmPerM;
+			Config.DoorwayMax = GetVec3((*Doorway)[1]->AsArray()) * CmPerM;
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ASGCrewStation* Station = World.SpawnActor<ASGCrewStation>(Config.DoorwayMin, FRotator::ZeroRotator, Params);
+		Station->Configure(Config);
+		CachedStations.Add(Config.Id, Station);
+	}
+}
+
+ASGCrewStation* USGBlockoutSubsystem::GetStation(FName Id) const
+{
+	TWeakObjectPtr<ASGCrewStation>& Cached = CachedStations.FindOrAdd(Id);
+	if (!Cached.IsValid())
+	{
+		// On a client the station arrives by replication some time after the pieces are built.
+		Cached = ASGCrewStation::FindById(GetWorld(), Id);
+	}
+	return Cached.Get();
+}
+
+void USGBlockoutSubsystem::SetAllStations(bool bShut)
+{
+	TSet<FName> Done;
+	for (const FStationMover& Mover : StationMovers)
+	{
+		if (!Done.Contains(Mover.StationId))
+		{
+			Done.Add(Mover.StationId);
+			if (ASGCrewStation* Station = GetStation(Mover.StationId))
+			{
+				Station->SetStateImmediate(bShut);
+			}
+		}
 	}
 }
 
@@ -593,6 +721,28 @@ void USGBlockoutSubsystem::UpdateMovers(bool bForce)
 			Actor->SetActorLocation(Mover.CalmLocation + Mover.Offset * Alpha);
 		}
 	}
+	for (FStationMover& Mover : StationMovers)
+	{
+		AActor* Actor = Mover.Actor.Get();
+		if (!Actor)
+		{
+			continue;
+		}
+		const ASGCrewStation* Station = GetStation(Mover.StationId);
+		const float Alpha = Station ? Station->GetShutAlpha() : 0.f;
+		if (bForce || Alpha != Mover.LastAlpha)
+		{
+			Mover.LastAlpha = Alpha;
+			Actor->SetActorLocation(Mover.OpenLocation + Mover.Offset * Alpha);
+			// A moving door does not sweep, so it must not catch a player half way down: it blocks
+			// players only once it is seated shut, when the station moves anyone in the doorway out.
+			// It stops bullets and sight wherever it is.
+			if (UPrimitiveComponent* Root = Cast<UPrimitiveComponent>(Actor->GetRootComponent()))
+			{
+				Root->SetCollisionResponseToChannel(ECC_Pawn, Alpha >= 1.f ? ECR_Block : ECR_Ignore);
+			}
+		}
+	}
 }
 
 float USGBlockoutSubsystem::GetWaterTopZ() const
@@ -684,6 +834,7 @@ void USGBlockoutSubsystem::MeasureRoutes(bool bQuitWhenDone)
 	{
 		Director->SetStateImmediate(false);
 	}
+	SetAllStations(false);
 	UpdateMovers(true);
 	World->GetTimerManager().SetTimer(RouteTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::RouteStep), 0.5f, true);
 }
@@ -733,13 +884,32 @@ void USGBlockoutSubsystem::RouteStep()
 		return;
 	}
 
-	MeasureAllRoutes(TEXT("Surge"));
+	if (RouteStage == 1)
+	{
+		MeasureAllRoutes(TEXT("Surge"));
+		if (ASGShiftDirector* Director = GetDirector())
+		{
+			Director->SetStateImmediate(false);
+		}
+		if (!StationMovers.IsEmpty())
+		{
+			// Once more in Calm with every crew station shut (TIDEWALL.md 11.4): the routes that used a
+			// station's doorway now show the way round.
+			RouteStage = 2;
+			RouteStageStart = FPlatformTime::Seconds();
+			SetAllStations(true);
+			UpdateMovers(true);
+			return;
+		}
+	}
+	else
+	{
+		MeasureAllRoutes(TEXT("CalmStationsShut"));
+		SetAllStations(false);
+	}
+	UpdateMovers(true);
 	World->GetTimerManager().ClearTimer(RouteTimer);
 	RouteStage = -1;
-	if (ASGShiftDirector* Director = GetDirector())
-	{
-		Director->SetStateImmediate(false);
-	}
 	UE_LOG(LogSGBlockout, Log, TEXT("ROUTE done."));
 	if (bQuitAfterRoutes && !GIsEditor)
 	{
@@ -904,6 +1074,8 @@ void USGBlockoutSubsystem::TakePhotos(const FString& Label)
 	{
 		Director->SetStateImmediate(Label.Equals(TEXT("surge"), ESearchCase::IgnoreCase));
 	}
+	// A label with "shut" in it (e.g. sg.Blockout.Photo calm-shut) photographs the crew stations shut.
+	SetAllStations(Label.Contains(TEXT("shut")));
 	UpdateMovers(true);
 	World->GetTimerManager().SetTimer(PhotoTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::PhotoStep), 3.f, false);
 }

@@ -33,6 +33,11 @@
 			"Name": "SGUI",
 			"Type": "ClientOnly",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "SGAudio",
+			"Type": "ClientOnly",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [

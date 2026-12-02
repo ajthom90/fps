@@ -1,0 +1,58 @@
+# The stand-in figure seen from outside, in the West spawn hall's long west lane, then the
+# player's own shadow outdoors. Run with Tools/demo/run.sh figure.
+0    tp 2.8 24.5 0 90 0
+0    hud 0
+0    trace 1
+0    cam orbit 260 150 -5 0      # from the front-left
+7    shot tp-standing
+7.4  cam orbit 260 90 -5 0       # from the side
+8    shot tp-standing-side
+8.4  look 90 35
+9.2  shot tp-aim-up
+9.6  look 90 -35
+10.4 shot tp-aim-down
+10.8 look 90 0
+# Strafe left and back.
+11   cam orbit 260 180 -5 0
+11.2 move 0 -1
+11.8 shot tp-strafe-front
+12.2 move 0 1
+12.9 move 0 0
+# Walk.
+13.2 cam orbit 260 90 -5 0
+13.4 move 1 0
+14.2 shot tp-walk-side
+14.8 cam orbit 260 150 -5 0
+15.3 shot tp-walk-front
+15.8 move 0 0
+# Sprint.
+16.3 cam orbit 260 90 -5 0
+16.5 sprint 1
+16.5 move 1 0
+17.3 shot tp-sprint-side
+17.8 cam orbit 260 150 -5 0
+18.2 shot tp-sprint-front
+18.6 sprint 0
+18.6 move 0 0
+# Jump.
+19.4 cam orbit 260 120 -5 0
+20   jump
+20.38 shot tp-jump
+# Firing, seen from behind: muzzle flash and tracer.
+21.5 cam orbit 330 25 -8 30
+22.2 shotonfire tp-firing 3
+22.2 fire 1
+22.7 fire 0
+# Death.
+24   cam orbit 300 140 -14 -40
+24.8 kill
+25.05 shot tp-dying
+26.4 shot tp-dead
+# After the respawn: first person outdoors, looking down along the sun: a shadow, but no body.
+30.5 cam fp
+30.5 hud 1
+30.5 tp 50 22.9 0 -38 -50
+33   shot fp-own-shadow-a
+33.5 tp 63.5 4.5 7 -38 -50
+36   shot fp-own-shadow-b
+36.5 quit

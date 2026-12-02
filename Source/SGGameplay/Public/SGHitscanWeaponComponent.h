@@ -100,6 +100,16 @@ class SGGAMEPLAY_API USGHitscanWeaponComponent : public UActorComponent
 public:
 	USGHitscanWeaponComponent();
 
+	/**
+	 * Fires on each client that draws a shot: the shooter's own machine when it predicts the shot,
+	 * every other machine when the server's multicast arrives. End is where the shot stopped and
+	 * bHitPlayer whether a player stopped it (predicted for the shooter's own shots, the server's
+	 * result for everyone else). For client-only modules that add to the shot (SGAudio), which
+	 * gameplay must not depend on.
+	 */
+	DECLARE_MULTICAST_DELEGATE_FourParams(FOnShotFx, const USGHitscanWeaponComponent* /*Weapon*/, const FVector& /*Origin*/, const FVector& /*End*/, bool /*bHitPlayer*/);
+	static FOnShotFx OnShotFx;
+
 	// ---- Owning client ----
 	void StartFire();
 	void StopFire();
@@ -116,6 +126,8 @@ public:
 	int32 GetDisplayedAmmo() const { return LocalAmmo; }
 	int32 GetMagazineSize() const { return Stats.MagazineSize; }
 	bool IsReloading() const { return bLocalReloading; }
+	/** Server: a reload is running. */
+	bool IsServerReloading() const { return bReloading; }
 	const FSGWeaponClientStats& GetClientStats() const { return ClientStats; }
 	const FSGHitscanWeaponStats& GetStats() const { return Stats; }
 	const FString& GetTuningName() const { return TuningName; }
@@ -143,9 +155,9 @@ protected:
 	UFUNCTION(Client, Reliable)
 	void ClientConfirmHit(int32 ShotId, float Damage, bool bHeadshot, bool bKilled);
 
-	/** Tracer for everyone except the shooter, who already drew theirs. */
+	/** Tracer for everyone except the shooter, who already drew theirs. End is on the player hit, if any. */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastShotFx(FVector_NetQuantize Origin, FVector_NetQuantize End);
+	void MulticastShotFx(FVector_NetQuantize Origin, FVector_NetQuantize End, bool bHitPlayer);
 
 	UFUNCTION()
 	void OnRep_Ammo();

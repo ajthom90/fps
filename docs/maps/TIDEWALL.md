@@ -1,6 +1,6 @@
 # Tidewall: Level Design Document v0.5
 
-> Map 1 of 8 and the vertical-slice map (DESIGN.md §5.1, §6 M1). Modes: **Skirmish, Relay, Groundstrike**. Shift: **Turbine Surge**. Status: **paper design, ready for graybox.** Every number here is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. v0.2 and v0.3 apply two rounds of independent review. v0.4 adds the Annex dock doors and resizes the Winch Stair tower after graybox route measurements. v0.5 adds the map's first crew station, the South Door chain (§11; DESIGN.md §4.2 pillar 5).
+> Map 1 of 8 and the vertical-slice map (DESIGN.md §5.1, §6 M1). Modes: **Skirmish, Relay, Groundstrike**. Shift: **Turbine Surge**. Status: **paper design, ready for graybox.** Every number here is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. v0.2 and v0.3 apply two rounds of independent review. v0.4 adds the Annex dock doors and resizes the Winch Stair tower after graybox route measurements. v0.5 adds the map's first crew station, the South Door chain (§11; DESIGN.md §4.2 pillar 5). The station is built in the graybox and §11.4 holds its measured timings.
 
 ---
 
@@ -406,16 +406,21 @@ Nobody can be shut in, but the hall floor in Surge gets tight: with the door shu
 
 ### 11.4 Timings
 
-Estimates from the graybox figures in [tidewall/GRAYBOX.md](tidewall/GRAYBOX.md). They are not measurements: measuring them in the graybox, with the door open and shut, is a gate before the station is playtested.
+Measured in the graybox on 2026-12-02 with `sg.Blockout.Routes`, which now runs a third pass in Calm with the door shut ([tidewall/GRAYBOX.md](tidewall/GRAYBOX.md), "Crew station"). Times are a lone runner at the game's sprint speed, about ±0.5 s; v0.5's estimates are in brackets.
 
 | Route | Calm | Surge |
 |---|---|---|
-| Spawn to a hall-side chain (Calm: Main Door and south aisle; Surge: gallery, Booth, gallery stair, Plaza) | about 12 s | about 16.5 s |
-| Spawn to a Rim-side chain (Annex stair, Sluice Room, Rim Passage, Rim) | about 12.5 s | about 12.5 s |
-| Attackers' centre rotation Winch ↔ Sluice, door open | 19.5 s | 19.5 s |
-| The same with the door shut (4 s hold + 1 s travel) | 24.5 s | 24.5 s |
-| Attackers' dock rotation (unchanged) | 18.4 s | 18.4 s |
-| Defenders' rotation (unchanged) | 10.1 s | 10.1 s |
+| Spawn to a hall-side chain | 11.7 s, 79.4 m (about 12) | 11.9 s, 81.1 m with the door open: along the Rim and in through the doorway (v0.5 guessed 16.5 by the gallery; that route applies only when the door is shut, and is not measured yet) |
+| Spawn to a Rim-side chain (Annex stair, Sluice Room, Rim Passage, Rim) | 11.4 s, 77.9 m (about 12.5) | 11.4 s |
+| Hall side of the doorway to the Rim side, door open | 0.6 s, 4 m | 0.6 s |
+| The same with the door shut, going round | 11.8 s, 80.9 m | not measured |
+| Attackers' centre rotation Winch ↔ Sluice, door open | 18.0 s, 124.6 m (19.5 in the doc's model) | 18.0 s |
+| The same, opening the shut door on the way (4 s hold + 1 s travel) | 23.0 s (24.5 in the doc's model) | 23.0 s |
+| The same, going round the shut door | 25.4–25.6 s, about 176 m (27.6–27.8 in the doc's model) | not measured |
+| Attackers' dock rotation (unchanged by the door) | 16.6 s | 16.6 s |
+| Defenders' rotation (unchanged by the door) | 8.9 s | 8.9 s |
+
+What the numbers say: both chains are a little under 12 s from spawn, within 0.3 s of each other, so neither side of the door is the "free" one. A shut door costs a lone runner 5 s to open or about 7.5 s to go round, so opening it is the faster choice and the louder one. Nothing else on the map moved between the open and shut passes. Still to measure: Surge with the door shut.
 
 The map is mirrored, so both teams reach the chains at the same moment in every mode. No spawn point, damage zone or forward cluster is within 18 m of the door, so spawn scoring (§4.1) is unaffected.
 

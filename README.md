@@ -11,7 +11,8 @@ Cross-platform multiplayer FPS built on Unreal Engine 5. The design is in [docs/
 | `Source/SGNet` | Netcode helpers (lag compensation, replication policy) |
 | `Source/SGOnline` | `ISGPlatformServices`: the only door to store/platform features |
 | `Source/SGGameplay` | Primary game module: characters, weapons, game modes |
-| `Source/SGUI` | HUD and menus (client only) |
+| `Source/SGUI` | HUD and menus (client only); see [docs/MENUS.md](docs/MENUS.md) |
+| `Source/SGAudio` | Game audio (client only); see [docs/AUDIO.md](docs/AUDIO.md) |
 | `Source/*.Target.cs` | Game, Editor, Client and Server targets |
 | `ci/`, `.github/workflows/` | CI scripts and workflows ([docs/CI.md](docs/CI.md)) |
 

@@ -16,7 +16,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 UPROJECT = "Stormglass.uproject"
 
-# Module layering (DESIGN.md §3.1): SGUI -> SGGameplay -> SGNet/SGOnline -> SGCore.
+# Module layering (DESIGN.md §3.1): SGUI, SGAudio -> SGGameplay -> SGNet/SGOnline -> SGCore.
 # A module may only depend on modules with a strictly lower rank, so SGNet and
 # SGOnline can't depend on each other. Add new SG* modules here.
 LAYERS = {
@@ -26,6 +26,7 @@ LAYERS = {
     "SGGameplay": 2,
     "SGAI": 3,
     "SGUI": 3,
+    "SGAudio": 3,
 }
 
 # Tracked paths that must never be committed (build products, engine source).

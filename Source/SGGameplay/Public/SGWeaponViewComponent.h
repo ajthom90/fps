@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UMaterialInterface;
 class UPointLightComponent;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 
 /** How the weapon looks and moves in first person. Loaded from the same flat tuning JSON as the weapon's stats. */
@@ -18,7 +19,7 @@ struct FSGWeaponViewTuning
 	UPROPERTY() float BaseFov = 95.f;
 	/** Weapon position relative to the camera (cm: forward, right, up), at the hip and aimed. */
 	UPROPERTY() FVector HipOffset = FVector(34.f, 13.f, -15.f);
-	UPROPERTY() FVector AimOffset = FVector(30.f, 0.f, -6.3f);
+	UPROPERTY() FVector AimOffset = FVector(36.f, 0.f, -5.45f);
 	/** Muzzle relative to the weapon's origin. */
 	UPROPERTY() FVector MuzzleOffset = FVector(44.f, 0.f, 0.6f);
 
@@ -42,8 +43,8 @@ struct FSGWeaponViewTuning
 	UPROPERTY() float ViewFovPunch = 0.5f;
 
 	/** Muzzle flash: peak lumens and how long it lasts. */
-	UPROPERTY() float FlashLumens = 9000.f;
-	UPROPERTY() float FlashSeconds = 0.045f;
+	UPROPERTY() float FlashLumens = 400.f;
+	UPROPERTY() float FlashSeconds = 0.03f;
 	/** Tracers: every Nth shot (1 = all, 0 = none), drawn as a streak this long moving this fast. */
 	UPROPERTY() int32 TracerEvery = 1;
 	UPROPERTY() float TracerLengthCm = 350.f;
@@ -74,14 +75,23 @@ public:
 	/** Owning client: a shot was just fired. */
 	void OnLocalShot();
 
-	/** Tracer and impact for one shot, local or remote. */
-	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal);
+	/**
+	 * Tracer and impact for one shot, local or remote. HitComponent: what the shot's world trace stopped on, if anything;
+	 * it picks the mark (a piece tagged SGMark.steel takes a dent in metal, anything else a chip in masonry), and a
+	 * hidden one is a collision-only piece (a stair's ramp), whose mark reaches further to land on the drawn step.
+	 */
+	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, const UPrimitiveComponent* HitComponent = nullptr);
 
 	/** World position of the first-person muzzle (the eye, for anyone but the owning client). */
 	FVector GetMuzzleLocation() const;
 
 	/** Look input multiplier, so the same hand movement covers the same distance on screen when zoomed. */
 	float GetLookScale() const;
+
+	/** Field of view at the hip: the player's setting. */
+	float GetHipFov() const;
+	/** Field of view when aimed, keeping the zoom the weapon was tuned for at any hip field of view. */
+	float GetAimFov(float TunedAimFov) const;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -120,6 +130,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TracerMeshes;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EmissiveMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> MarkMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SteelMarkMaterial;
 
 	TArray<FTracer> Tracers;
 	FVector GunScale = FVector::OneVector;
@@ -137,6 +148,8 @@ private:
 	float BobAmount = 0.f;
 	float SprintAlpha = 0.f;
 	float ReloadAlpha = 0.f;
+	/** 0..1: the rifle is lowered while both hands work a crew station. */
+	float StationAlpha = 0.f;
 	float FlashTimeLeft = 0.f;
 	float FovPunch = 0.f;
 	bool bWasFalling = false;

@@ -28,6 +28,9 @@ public:
 	void SetAccentColor(const FLinearColor& Color);
 	void SetDead(bool bDead);
 
+	/** Centre of the drawn head relative to the capsule's centre, in the character's space (cm). For checking it against the head hitbox. */
+	FVector GetHeadOffset() const;
+
 	/**
 	 * Builds a rifle from primitive shapes under Parent, in the parent's space: X forward, the
 	 * receiver centred on the origin, the muzzle 44 cm ahead. With bFirstPerson it is drawn only for
@@ -46,6 +49,7 @@ private:
 		Pelvis, Torso, Vest, Neck, Head, Helmet,
 		ThighL, ShinL, FootL, ThighR, ShinR, FootR,
 		UpperArmL, ForearmL, HandL, UpperArmR, ForearmR, HandR,
+		ShoulderL, ShoulderR, ElbowL, ElbowR, KneeL, KneeR,
 		PartCount
 	};
 
@@ -70,5 +74,7 @@ private:
 	float AirAmount = 0.f;
 	float AimPitch = 0.f;
 	float DeadAmount = 0.f;
+	/** Height of the floor under the figure, in figure space (the capsule's bottom is at -88). */
+	float FloorZ = -90.f;
 	bool bIsDead = false;
 };

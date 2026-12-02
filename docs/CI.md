@@ -24,7 +24,7 @@ off until its runner exists and the matching repository variable is set (see
   (Linux tooling rewrites it without braces).
 - Modules in `Source/` and in `Stormglass.uproject` out of sync, targets naming unknown modules, and the
   Server target including a client-only module (`SGUI`).
-- Module layering (DESIGN.md §3.1): `SGUI → SGGameplay → SGNet/SGOnline → SGCore`, dependencies only
+- Module layering (DESIGN.md §3.1): `SGUI, SGAudio → SGGameplay → SGNet/SGOnline → SGCore`, dependencies only
   point down, and `SGNet` and `SGOnline` don't depend on each other. A new `SG*` module must be added
   to `LAYERS` in `ci/check_repo.py`.
 - Broken relative links in Markdown files.

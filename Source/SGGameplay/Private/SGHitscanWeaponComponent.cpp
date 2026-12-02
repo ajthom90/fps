@@ -29,6 +29,8 @@ namespace SGWeaponCVars
 		TEXT("Server: log every shot with its view-time verdict, rewind and hit result."));
 }
 
+USGHitscanWeaponComponent::FOnShotFx USGHitscanWeaponComponent::OnShotFx;
+
 USGHitscanWeaponComponent::USGHitscanWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -150,10 +152,13 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 
 	// Aiming and firing both end a sprint. Aim and sprint are predicted moves, so the server slows
 	// the player on the same tick the client does.
-	const bool bAiming = bAimHeld && !bLocalReloading && !Character->IsDead();
+	// Working a crew station takes both hands: no aiming or sprinting, and the weapon comes back up
+	// afterwards as it does out of a sprint.
+	const bool bHandsBusy = Character->IsUsingStation();
+	const bool bAiming = bAimHeld && !bLocalReloading && !Character->IsDead() && !bHandsBusy;
 	Movement->SetWantsToAim(bAiming);
-	Movement->SetWantsToSprint(Character->IsSprintHeld() && !bAiming && !bWantsToFire);
-	if (Movement->IsSprinting())
+	Movement->SetWantsToSprint(Character->IsSprintHeld() && !bAiming && !bWantsToFire && !bHandsBusy);
+	if (Movement->IsSprinting() || bHandsBusy)
 	{
 		LastSprintTime = Now;
 	}
@@ -191,8 +196,10 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 		RecoilPending -= Step;
 		RecoilApplied += Step;
 	}
-	else if (Now - LastShotTime > Stats.RecoilRecoveryDelay && !RecoilApplied.IsNearlyZero(1e-4))
+	else if (Now - LastShotTime > Stats.RecoilRecoveryDelay && !RecoilApplied.IsNearlyZero(1e-4)
+		&& !(bWantsToFire && !bLocalReloading && LocalAmmo > 0))
 	{
+		// Never mid-burst: a long frame between two shots must not let the view drop back.
 		// Faster at first, easing in as it nears the original aim.
 		const double Remaining = RecoilApplied.Size();
 		const double Move = FMath::Min(Remaining, double(Stats.RecoilRecoveryDegPerSec) * (0.4 + Remaining) * double(DeltaTime));
@@ -246,6 +253,10 @@ void USGHitscanWeaponComponent::RequestReload()
 	{
 		return;
 	}
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner()); Character && Character->IsUsingStation())
+	{
+		return;
+	}
 	bLocalReloading = true;
 	GetWorld()->GetTimerManager().SetTimer(LocalReloadTimer, this, &USGHitscanWeaponComponent::FinishLocalReload, Stats.ReloadSeconds, false);
 	ServerReload();
@@ -281,7 +292,8 @@ void USGHitscanWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		NextShotTime = FMath::Max(NextShotTime, LastSprintTime + Stats.SprintOutSeconds);
 	}
 	const double Interval = 60.0 / Stats.RoundsPerMinute;
-	if (!bWantsToFire || bLocalReloading)
+	const ASGCharacter* OwnerCharacter = Cast<ASGCharacter>(GetOwner());
+	if (!bWantsToFire || bLocalReloading || (OwnerCharacter && OwnerCharacter->IsUsingStation()))
 	{
 		NextShotTime = FMath::Max(NextShotTime, Now);
 		return;
@@ -357,9 +369,10 @@ void USGHitscanWeaponComponent::FireLocalShot()
 		// A shot that stops on the world leaves a mark; one that stops on a player does not.
 		const bool bWorldImpact = !bPredictedHit && WorldHit.bBlockingHit;
 		View->OnLocalShot();
-		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true);
+		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true, WorldHit.GetComponent());
 	}
 	AddRecoilForShot();
+	OnShotFx.Broadcast(this, Origin, Origin + Direction * EndDistance, bPredictedHit);
 
 	ServerFire(Shot);
 }
@@ -375,6 +388,12 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const USGHealthComponent* OwnHealth = Pawn->FindComponentByClass<USGHealthComponent>();
 	if (OwnHealth && OwnHealth->IsDead())
 	{
+		return;
+	}
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(Pawn); Character && Character->IsUsingStation())
+	{
+		// Both hands are on a crew station's chain.
+		LogRejectedShot(Shot, TEXT("RejectedUsingStation"));
 		return;
 	}
 
@@ -446,10 +465,9 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const double ClaimedRender = Shot.ClaimedAckFrame + double(Shot.RenderFrameOffset);
 	const FSGViewTimeResult View = LagComp->ResolveShotViewTime(Connection, Shot.ClaimedAckFrame, ClaimedRender, MaxRewind);
 
-	MulticastShotFx(Origin, Origin + Direction * TraceWorld(Origin, Direction, Stats.RangeCm));
-
 	if (!View.IsAccepted())
 	{
+		MulticastShotFx(Origin, Origin + Direction * TraceWorld(Origin, Direction, Stats.RangeCm), false);
 		UE_LOG(LogSGWeapon, Warning, TEXT("Shot %d from %s view time %s: claimed ack %d render %.2f, expected render %.2f, last frame %d"),
 			Shot.ShotId, *GetNameSafe(Pawn), LexToString(View.Verdict), Shot.ClaimedAckFrame, ClaimedRender, View.ExpectedRenderFrame, Timeline->GetLastCompletedFrame());
 		LogRejectedShot(Shot, LexToString(View.Verdict));
@@ -460,6 +478,8 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const double EvalFrame = USGLagCompensationSubsystem::IsRewindEnabled() ? View.RewindFrame : LatestFrame;
 	const double WorldDistance = TraceWorld(Origin, Direction, Stats.RangeCm);
 	const TOptional<FSGRewindHit> Hit = LagComp->TraceHitboxes(EvalFrame, Origin, Direction, WorldDistance, Pawn);
+	// Everyone else draws (and hears) the shot stopping where it really stopped.
+	MulticastShotFx(Origin, Origin + Direction * (Hit.IsSet() ? Hit->Distance : WorldDistance), Hit.IsSet());
 	// For the log: the same shot against the latest frame, taken before damage can kill the target.
 	const bool bWouldHitUnrewound = SGWeaponCVars::LogShots && LagComp->TraceHitboxes(LatestFrame, Origin, Direction, WorldDistance, Pawn).IsSet();
 
@@ -518,6 +538,10 @@ void USGHitscanWeaponComponent::LogRejectedShot(const FSGShotRequest& Shot, cons
 
 void USGHitscanWeaponComponent::ServerReload_Implementation()
 {
+	if (const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner()); Character && Character->IsUsingStation())
+	{
+		return;
+	}
 	if (bReloading || Ammo >= Stats.MagazineSize)
 	{
 		return;
@@ -550,7 +574,7 @@ void USGHitscanWeaponComponent::ClientConfirmHit_Implementation(int32 ShotId, fl
 	ClientStats.bLastConfirmedHeadshot = bHeadshot;
 }
 
-void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuantize Origin, FVector_NetQuantize End)
+void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuantize Origin, FVector_NetQuantize End, bool bHitPlayer)
 {
 	if (GetNetMode() == NM_DedicatedServer || IsLocallyControlled())
 	{
@@ -562,6 +586,7 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 		const FVector Direction = (FVector(End) - FVector(Origin)).GetSafeNormal();
 		FHitResult Hit;
 		TraceWorld(FVector(End) - Direction * 30.f, Direction, 60.0, &Hit);
-		View->PlayShotFx(Origin, End, Hit.bBlockingHit, Hit.ImpactNormal, false);
+		View->PlayShotFx(Origin, End, !bHitPlayer && Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetComponent());
 	}
+	OnShotFx.Broadcast(this, Origin, End, bHitPlayer);
 }

@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGCrewStation.h"
 #include "SGFigureComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitboxComponent.h"
@@ -138,6 +139,8 @@ void ASGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASGCharacter, ServerFrame);
 	DOREPLIFETIME(ASGCharacter, bIsDead);
+	DOREPLIFETIME(ASGCharacter, bUsingStation);
+	DOREPLIFETIME_CONDITION(ASGCharacter, StationRetryTime, COND_OwnerOnly);
 }
 
 void ASGCharacter::BeginPlay()
@@ -279,6 +282,60 @@ void ASGCharacter::SetSprinting(bool bSprint)
 void ASGCharacter::SetAiming(bool bAim)
 {
 	Weapon->SetAimHeld(bAim);
+}
+
+bool ASGCharacter::IsUsingStation() const
+{
+	if (bUsingStation)
+	{
+		return true;
+	}
+	// The owning client's guess covers only the gap until the server confirms the hold. It expires
+	// by itself, so a hold the server refused or ended never leaves the weapon lowered. (This
+	// character does not tick on a client, so nothing else would clear it.)
+	const UWorld* World = GetWorld();
+	return bPredictUsingStation && World && World->GetTimeSeconds() - PredictUsingStationTime < 0.5;
+}
+
+void ASGCharacter::SetInteractHeld(bool bHeld)
+{
+	if (bInteractHeld == bHeld)
+	{
+		return;
+	}
+	bInteractHeld = bHeld;
+	bPredictUsingStation = false;
+	if (bHeld && !bIsDead && !HasAuthority())
+	{
+		// Lower the weapon now if the server should accept the hold; it confirms through bUsingStation.
+		const ASGCrewStation* Station = ASGCrewStation::FindInReach(this);
+		bPredictUsingStation = Station && Station->GetBlock() == ESGStationBlock::None && !Weapon->IsReloading()
+			&& Station->GetServerTime() >= StationRetryTime;
+		PredictUsingStationTime = GetWorld()->GetTimeSeconds();
+	}
+	ServerSetInteractHeld(bHeld);
+}
+
+void ASGCharacter::ServerSetInteractHeld_Implementation(bool bHeld)
+{
+	bInteractHeld = bHeld;
+	// A new press may start a hold. The stations pick it up on their next tick (and keep trying
+	// while the input stays down, so a press made during a lockout starts the hold when it ends).
+	// Letting go is seen the same way, which ends the hold.
+	bInteractSpent = false;
+}
+
+void ASGCharacter::SetUsingStation(bool bUsing)
+{
+	if (HasAuthority())
+	{
+		bUsingStation = bUsing;
+		if (bUsing)
+		{
+			bInteractSpent = true;
+			Weapon->StopFire();
+		}
+	}
 }
 
 void ASGCharacter::HandleDeath()

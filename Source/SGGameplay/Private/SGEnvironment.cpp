@@ -18,13 +18,14 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SGRainActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGEnvironment, Log, All);
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const TCHAR* EmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
+	const TCHAR* EnvCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* EnvEmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
 
 	float Num(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, float Default)
 	{
@@ -242,6 +243,24 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 	}
 }
 
+void SGEnvironment::SpawnRain(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const TArray<TSharedPtr<FJsonValue>>& Boxes)
+{
+	// Rain is only ever drawn; a dedicated server has nobody to draw it for.
+	if (World.GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const TSharedPtr<FJsonObject> RainCfg = Child(Environment, TEXT("rain"));
+	if (!RainCfg.IsValid() || Num(RainCfg, TEXT("enabled"), 0.f) <= 0.f || Num(RainCfg, TEXT("intensity"), 1.f) <= 0.f)
+	{
+		return;
+	}
+	if (ASGRainActor* Rain = World.SpawnActor<ASGRainActor>(FVector::ZeroVector, FRotator::ZeroRotator, AlwaysSpawn()))
+	{
+		Rain->Configure(RainCfg, Boxes);
+	}
+}
+
 void SGEnvironment::SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const FVector& Location, float RadiusCm)
 {
 	const TSharedPtr<FJsonObject> Cfg = Child(Environment, TEXT("fittings"));
@@ -251,8 +270,8 @@ void SGEnvironment::SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& E
 
 	// The glowing tube. Lumen lights the room from it too, so the fitting and its light agree.
 	const FVector TubeSize(Num(Cfg, TEXT("lengthM"), 1.2f) * 100.f, 14.f, 5.f);
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, CubePath);
-	UMaterialInterface* Emissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, EnvCubePath);
+	UMaterialInterface* Emissive = LoadObject<UMaterialInterface>(nullptr, EnvEmissiveMaterialPath);
 	if (Cube && Emissive)
 	{
 		AStaticMeshActor* Tube = World.SpawnActor<AStaticMeshActor>(Location, FRotator::ZeroRotator, Params);
