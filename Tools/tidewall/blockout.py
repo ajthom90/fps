@@ -522,13 +522,11 @@ views = [
     ("fp_east_spawn", 137, 28, 1.7, 0, 140, False),
     # Structural detail: the yard, beams, doorways, parapets, the Annex.
     ("dock_yard", 23, 4, -0.3, 4, 12, False),
-    ("yard_from_crane_deck", 62.6, 14.6, 8.7, -16, 186, False),
     ("hall_beams", 43, 49.5, 1.7, 24, -28, False),
     ("hall_south_wall", 58.5, 43, 1.7, 14, 55, False),
     ("main_door_from_annex", 32, 40.5, 1.7, 3, -15, False),
     ("north_door_from_hall", 72.6, 29.2, 1.7, 6, -112, False),
     ("south_door_inside", 70, 41, 1.7, 8, 90, False),
-    ("south_door_from_rim", 72.8, 55.6, 1.7, 10, -112, False),
     ("winch_house_from_apron", 40.5, 16.5, 8.7, 2, -105, False),
     ("mezz_parapets", 38.5, 32.5, 5.2, -8, -150, False),
     ("annex_ground", 37.5, 49.5, 1.7, 4, -130, False),

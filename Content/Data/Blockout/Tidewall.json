@@ -31017,15 +31017,6 @@
    "top": false
   },
   {
-   "name": "yard_from_crane_deck",
-   "x": 62.6,
-   "y": 14.6,
-   "z": 8.7,
-   "pitch": -16,
-   "yaw": 186,
-   "top": false
-  },
-  {
    "name": "hall_beams",
    "x": 43,
    "y": 49.5,
@@ -31068,15 +31059,6 @@
    "z": 1.7,
    "pitch": 8,
    "yaw": 90,
-   "top": false
-  },
-  {
-   "name": "south_door_from_rim",
-   "x": 72.8,
-   "y": 55.6,
-   "z": 1.7,
-   "pitch": 10,
-   "yaw": -112,
    "top": false
   },
   {
