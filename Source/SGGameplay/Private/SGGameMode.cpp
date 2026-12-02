@@ -2,7 +2,9 @@
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameMapsSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "SGCharacter.h"
 #include "SGHealthComponent.h"
 #include "SGPlayerController.h"
@@ -25,7 +27,18 @@ void ASGGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	// Config/DefaultEngine.ini adds ?frontend when the game starts without a map or an address, and
 	// the engine adds it again when it falls back to the default map after a failed or lost connection.
 	// A server started without a map gets the option too and must still run a game.
-	bFrontEnd = GetNetMode() == NM_Standalone && UGameplayStatics::HasOption(Options, TEXT("frontend"));
+	// Only on the default map: URL options can ride along on a relative travel to a real map.
+	bFrontEnd = GetNetMode() == NM_Standalone && UGameplayStatics::HasOption(Options, TEXT("frontend")) && IsDefaultMap(GetWorld());
+}
+
+bool ASGGameMode::IsDefaultMap(const UWorld* World)
+{
+	if (!World)
+	{
+		return false;
+	}
+	const FString DefaultMap = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
+	return UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == DefaultMap;
 }
 
 void ASGGameMode::RestartPlayer(AController* NewPlayer)

@@ -49,16 +49,43 @@ namespace SGKeyBindings
 		if (!State.bLoaded)
 		{
 			State.bLoaded = true;
+			// A hand-edited file can name a key twice or one that cannot be bound. Saved keys that are
+			// valid and not yet taken go in first; the rest get their default, or if a saved key took
+			// that, the first default nobody uses, so no two actions ever share a key.
+			auto IsTaken = [](const FKey& Key)
+			{
+				for (const FKey& Used : State.Keys)
+				{
+					if (Used == Key)
+					{
+						return true;
+					}
+				}
+				return false;
+			};
 			for (int32 Index = 0; Index < NumActions; ++Index)
 			{
 				const FKey Saved(*SGUserSettings::GetString(*ConfigKey(Index)));
-				bool bTaken = false;
-				for (int32 Other = 0; Other < Index; ++Other)
+				if (IsBindable(Saved) && !IsTaken(Saved))
 				{
-					bTaken |= State.Keys[Other] == Saved;
+					State.Keys[Index] = Saved;
 				}
-				// A hand-edited file can name a key twice or one that cannot be bound: fall back to the default.
-				State.Keys[Index] = (IsBindable(Saved) && !bTaken) ? Saved : GetEntry(Index).Default;
+			}
+			for (int32 Index = 0; Index < NumActions; ++Index)
+			{
+				if (State.Keys[Index].IsValid())
+				{
+					continue;
+				}
+				for (int32 Offset = 0; Offset < NumActions; ++Offset)
+				{
+					const FKey Candidate = GetEntry((Index + Offset) % NumActions).Default;
+					if (!IsTaken(Candidate))
+					{
+						State.Keys[Index] = Candidate;
+						break;
+					}
+				}
 			}
 		}
 		return State;
