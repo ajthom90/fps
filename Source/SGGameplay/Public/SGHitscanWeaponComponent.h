@@ -22,6 +22,37 @@ struct FSGHitscanWeaponStats
 	UPROPERTY() float BurstAllowance = 1.5f;
 	/** How far the claimed muzzle origin may be from the server's eye position. */
 	UPROPERTY() float MaxOriginErrorCm = 50.f;
+
+	// ---- Handling (DESIGN.md 4.2: clear recoil patterns, low randomness). Angles in degrees. ----
+
+	/** View kick per shot of a burst: up, and right (negative = left). Shots past the end loop from RecoilLoopStart. */
+	UPROPERTY() TArray<float> RecoilPitchPattern;
+	UPROPERTY() TArray<float> RecoilYawPattern;
+	UPROPERTY() int32 RecoilLoopStart = 0;
+	/** Time over which one shot's kick reaches the view. */
+	UPROPERTY() float RecoilKickSeconds = 0.05f;
+	/** After this long without a shot the view settles back by whatever kick the player did not pull down. */
+	UPROPERTY() float RecoilRecoveryDelay = 0.15f;
+	UPROPERTY() float RecoilRecoveryDegPerSec = 10.f;
+	/** The pattern starts over after this long without a shot. */
+	UPROPERTY() float RecoilResetSeconds = 0.35f;
+	UPROPERTY() float AdsRecoilScale = 0.7f;
+
+	/** Cone half-angles. Aimed and still, the first shot goes where the sights point. */
+	UPROPERTY() float HipSpreadDeg = 0.8f;
+	UPROPERTY() float MoveSpreadDeg = 1.4f;
+	UPROPERTY() float AirSpreadDeg = 3.5f;
+	UPROPERTY() float AdsSpreadDeg = 0.f;
+	UPROPERTY() float AdsMoveSpreadDeg = 0.35f;
+	UPROPERTY() float BloomPerShotDeg = 0.12f;
+	UPROPERTY() float BloomMaxDeg = 1.f;
+	UPROPERTY() float BloomDecayDegPerSec = 4.f;
+
+	/** Aim down sights: time to raise the weapon, and the field of view once aimed. */
+	UPROPERTY() float AdsSeconds = 0.2f;
+	UPROPERTY() float AdsFov = 62.f;
+	/** A sprinting player cannot fire until the weapon is back on target. */
+	UPROPERTY() float SprintOutSeconds = 0.18f;
 };
 
 /** One shot as the client sends it. The server checks every field. */
@@ -73,12 +104,19 @@ public:
 	void StartFire();
 	void StopFire();
 	void RequestReload();
+	void SetAimHeld(bool bHeld) { bAimHeld = bHeld; }
+
+	/** 0 at the hip, 1 fully aimed down sights. */
+	float GetAdsAlpha() const { return AdsAlpha; }
+	/** Half-angle of the cone the next shot falls in, for the crosshair. */
+	float GetCurrentSpreadDeg() const;
 
 	int32 GetDisplayedAmmo() const { return LocalAmmo; }
 	int32 GetMagazineSize() const { return Stats.MagazineSize; }
 	bool IsReloading() const { return bLocalReloading; }
 	const FSGWeaponClientStats& GetClientStats() const { return ClientStats; }
 	const FSGHitscanWeaponStats& GetStats() const { return Stats; }
+	const FString& GetTuningName() const { return TuningName; }
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -117,8 +155,9 @@ private:
 	void FinishLocalReload();
 	void FinishServerReload();
 	bool GetEyes(FVector& OutLocation, FRotator& OutRotation) const;
-	double TraceWorld(const FVector& Origin, const FVector& Direction, double MaxDistance) const;
-	void DrawShot(const FVector& Origin, const FVector& End, bool bPredictedHit) const;
+	double TraceWorld(const FVector& Origin, const FVector& Direction, double MaxDistance, FHitResult* OutHit = nullptr) const;
+	void UpdateHandling(float DeltaTime);
+	void AddRecoilForShot();
 
 	FSGHitscanWeaponStats Stats;
 
@@ -142,4 +181,17 @@ private:
 	int32 NextShotId = 1;
 	FTimerHandle LocalReloadTimer;
 	FSGWeaponClientStats ClientStats;
+
+	// Owning-client handling state. X = pitch (up), Y = yaw (right), degrees.
+	bool bAimHeld = false;
+	float AdsAlpha = 0.f;
+	float Bloom = 0.f;
+	int32 BurstShotIndex = 0;
+	double LastShotTime = -100.0;
+	double LastSprintTime = -100.0;
+	/** Kick not yet applied to the view, and kick applied that the player has not pulled back down. */
+	FVector2D RecoilPending = FVector2D::ZeroVector;
+	FVector2D RecoilApplied = FVector2D::ZeroVector;
+	FRotator LastControlRotation = FRotator::ZeroRotator;
+	bool bHasLastControlRotation = false;
 };

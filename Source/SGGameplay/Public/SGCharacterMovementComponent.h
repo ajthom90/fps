@@ -12,6 +12,8 @@ struct FSGMovementTuning
 
 	UPROPERTY() float WalkSpeed = 450.f;
 	UPROPERTY() float SprintSpeed = 680.f;
+	/** Top speed while aiming down sights. */
+	UPROPERTY() float AimSpeed = 270.f;
 	/** Sprint only applies while moving within this many degrees of the view direction. */
 	UPROPERTY() float SprintMaxAngleDegrees = 50.f;
 	UPROPERTY() float MaxAcceleration = 3000.f;
@@ -40,6 +42,10 @@ public:
 	bool WantsToSprint() const { return bWantsToSprint; }
 	bool IsSprinting() const;
 
+	/** Aiming down sights slows the player, so it is a predicted move like sprint. */
+	void SetWantsToAim(bool bWants) { bWantsToAim = bWants; }
+	bool WantsToAim() const { return bWantsToAim; }
+
 	/** Server corrections this client has received since it spawned (prediction health check). */
 	int32 GetCorrectionCount() const { return CorrectionCount; }
 
@@ -61,6 +67,7 @@ public:
 
 private:
 	bool bWantsToSprint = false;
+	bool bWantsToAim = false;
 	int32 CorrectionCount = 0;
 	FSGMovementTuning Tuning;
 };
@@ -77,6 +84,7 @@ public:
 	virtual void PrepMoveFor(ACharacter* Character) override;
 
 	bool bSavedWantsToSprint = false;
+	bool bSavedWantsToAim = false;
 };
 
 class FSGNetworkPredictionData_Client : public FNetworkPredictionData_Client_Character

@@ -15,6 +15,7 @@
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
 #include "SGTypes.h"
+#include "SGWeaponViewComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -115,6 +116,8 @@ ASGCharacter::ASGCharacter(const FObjectInitializer& ObjectInitializer)
 	Health = CreateDefaultSubobject<USGHealthComponent>(TEXT("Health"));
 	Weapon = CreateDefaultSubobject<USGHitscanWeaponComponent>(TEXT("Weapon"));
 	Interpolation = CreateDefaultSubobject<USGSnapshotInterpolationComponent>(TEXT("Interpolation"));
+	WeaponView = CreateDefaultSubobject<USGWeaponViewComponent>(TEXT("WeaponView"));
+	WeaponView->Setup(Camera, GunMesh);
 }
 
 USGCharacterMovementComponent* ASGCharacter::GetSGMovement() const
@@ -232,16 +235,20 @@ void ASGCharacter::Move(const FVector2D& Value)
 
 void ASGCharacter::Look(const FVector2D& Value)
 {
-	AddControllerYawInput(Value.X);
-	AddControllerPitchInput(Value.Y);
+	// Slower when zoomed, in proportion to the zoom.
+	const float Scale = WeaponView->GetLookScale();
+	AddControllerYawInput(Value.X * Scale);
+	AddControllerPitchInput(Value.Y * Scale);
 }
 
 void ASGCharacter::SetSprinting(bool bSprint)
 {
-	if (USGCharacterMovementComponent* Movement = GetSGMovement())
-	{
-		Movement->SetWantsToSprint(bSprint);
-	}
+	bSprintHeld = bSprint;
+}
+
+void ASGCharacter::SetAiming(bool bAim)
+{
+	Weapon->SetAimHeld(bAim);
 }
 
 void ASGCharacter::HandleDeath()

@@ -40,6 +40,8 @@ private:
 	void OnSprintStop();
 	void OnFireStart();
 	void OnFireStop();
+	void OnAimStart();
+	void OnAimStop();
 	void OnReload();
 	void TickTestBots(float DeltaTime);
 
@@ -49,6 +51,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JumpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> FireAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> AimAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ReloadAction;
 
 	double BotStrafeTimer = 0.0;
