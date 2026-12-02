@@ -11,7 +11,7 @@
 	"AimSmoothingSeconds": 0.16,
 	"TurnSpeedDegPerSec": 280,
 	"TrackingLead": 0.4,
-	"AimErrorDeg": 1.6,
+	"AimErrorDeg": 2.0,
 	"AimErrorFirstScale": 3.0,
 	"AimSettleSeconds": 1.1,
 	"AimErrorPerTargetSpeed": 0.2,

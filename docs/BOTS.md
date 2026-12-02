@@ -12,9 +12,9 @@ Open Tidewall (editor, standalone or a listen server) and use the console:
 |---|---|
 | `sg.Bots.Add [count] [profile] [team]` | Add bots. Defaults: 1 bot, the `sg.Bots.Profile` profile, team 1. |
 | `sg.Bots.Remove [count\|all]` | Remove the newest bots. |
-| `sg.Bots.Profile <name>` | Profile for bots added from now on: `Recruit`, `Regular` (default) or `Veteran`. |
-| `sg.Bots.Stats` | Log a `BOTSTATS` line per bot: kills, deaths, shots, hits, state. Kills count enemies only. |
-| `sg.Bots.Log 0\|1\|2` | 1 (default) logs every state change as a `BOT` line. 2 also logs every burst as a `BOTAIM` line: shots fired, how far recoil had climbed, how far off the aim ended. |
+| `sg.Bots.Profile <name>` | Profile for bots added from now on: `Recruit`, `Regular` (default) or `Veteran`. For the starting bots a list split with `/` gives each team its own: `sg.Bots.Profile=Recruit/Veteran` with `sg.Bots.Teams=2` is Recruits against Veterans. |
+| `sg.Bots.Stats` | Log a `BOTSTATS` line per bot: its controller, kills, deaths, shots, hits, hits on its own side, where it is and its state. Kills count enemies only. `sg.Bots.StatsInterval <seconds>` logs them on a timer. |
+| `sg.Bots.Log 0\|1\|2` | 1 (default) logs `BOT` lines: every state change and why, every cover phase, each time a bot is stuck (the hop, routing again, giving up the move) and each time it finds no route. 2 also logs two `BOTAIM` lines per burst: shots fired and landed, range, how far recoil had climbed, why the burst ended; and, a second later, the lowest the view got against where the bot meant to point. |
 | `sg.Bots.Debug 1` | Draw each bot's state, its route, its cover and where it believes its enemies are. |
 | `sg.Bots.Watch [index\|off]` | Follow a bot with a chase camera. |
 
@@ -38,9 +38,9 @@ Not to be confused with `sg.Bot.Strafe` and `sg.Bot.Fire` (no "s"): those turn a
 | **Patrol** | Nothing known | Walks or runs between the map's named places, looking where it is going and glancing aside every few seconds. Stops and looks around on arrival. |
 | **Investigate** | Heard something | Turns to face it, then goes to look, at a run if it is far and carefully if it is near. If there is no way there, it looks that way and searches the nearest place it can reach. |
 | **Engage** | Enemy in sight | Aims, fires bursts sized to the range, strafes in short runs (less at range, where it aims down sights), closes in if the enemy is too far to trade shots with. |
-| **Cover** | Reloading, hurt, shot at by someone it cannot see, or (by temperament) when a fight starts | Runs to the nearest spot the enemy cannot see, holds there, then steps out to a place it can shoot from, fires, and steps back. After two peeks with nobody in sight it goes looking. |
+| **Cover** | Reloading, hurt, shot at by someone it cannot see, or (by temperament, and only if there is cover within 6 m) when a fight starts | Runs to the nearest spot the enemy cannot see, holds there, then steps out to a place it can shoot from, fires, and steps back. After two peeks with nobody in sight it goes looking. |
 | **Hunt** | Enemy out of sight | Goes to where it last saw or heard the enemy, weapon on the spot as it arrives. |
-| **Search** | Arrived and found nobody | Checks a few places nearby, then goes back to patrolling. |
+| **Search** | Arrived and found nobody | Checks a few places nearby, then goes back to patrolling. More noise from the place it is searching makes it look that way, not start over. |
 
 ### Senses
 
@@ -56,7 +56,7 @@ The bot turns the same view a player turns and fires through the weapon's ordina
 
 - Its view closes on the aim point with a lag and a top turning speed, so it takes time to swing onto a target. It follows a target in sight by part of that target's own motion across its view (its `TrackingLead`), so it trails a crossing target by about (1 − `TrackingLead`) × the target's speed × the lag: about 15 cm on someone walking past a Regular, about 45 cm past a Recruit.
 - A wandering error is added to the aim point. It is larger on a new target and settles, and it grows with the target's sideways speed, the bot's own movement and being hit.
-- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (roughly 3.5° for a Recruit, 1.7° for a Regular and 1.2° for a Veteran with the carbine), which is why it fires bursts. When the climb takes the view off the target the burst ends early.
+- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (roughly 3.5° for a Recruit, 1.7° for a Regular and 1.2° for a Veteran with the carbine), which is why it fires bursts. When the climb takes the view off the target the burst ends early. After a burst the weapon settles back by itself; the bot does not let that pull its view under the target.
 - It pulls the trigger when it believes it is on target, and holds fire when a teammate is in the line.
 
 ### Moving
@@ -71,7 +71,7 @@ A profile is a JSON file in `Content/Data/Tuning/Bots/`, read into `FSGBotTuning
 |---|---|---|---|
 | Time to notice (plain view) | 0.55 s | 0.3 s | 0.2 s |
 | Reaction | 0.45 s | 0.28 s | 0.2 s |
-| Aim error, settled | 1.6° | 0.8° | 0.45° |
+| Aim error, settled | 2.0° | 1.1° | 0.45° |
 | Field of view, each side | 55° | 60° | 70° |
 | Aim lag | 0.16 s | 0.11 s | 0.08 s |
 | Follows a moving target (`TrackingLead`) | 40% | 70% | 90% |
@@ -79,7 +79,7 @@ A profile is a JSON file in `Content/Data/Tuning/Bots/`, read into `FSGBotTuning
 | Goes for the head | never | 15% of fights | 35% of fights |
 | Looks for cover when a fight starts | 30% | 50% | 70% |
 
-These are first guesses, set before anyone had played against them. Tune them from playtests, and add a profile by adding a file.
+The numbers were tuned on four-minute bot-against-bot matches on Tidewall (three a side, the Shift at one minute). Hits on enemies per round fired came to about 22% for Recruits, 26 to 29% for Regulars and 34 to 39% for Veterans. By range a Regular landed about 35% inside 8 m, 25% at 8 to 20 m and 20% at 20 to 40 m; a Recruit 30%, 18% and 7%. Three Veterans beat three Recruits 35 kills to 6 and three Regulars 27 to 16. Nobody has yet measured them against people: tune them again from playtests, and add a profile by adding a file.
 
 ## For the campaign
 
