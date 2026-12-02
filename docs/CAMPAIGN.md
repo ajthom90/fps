@@ -6,7 +6,7 @@
 
 ## 1. Summary
 
-A single-player story campaign of **eight missions, one per launch map**, about four to five hours long on a first play at the standard difficulty. The player leads a four-person tower crew through a job that goes wrong and ends with a decision about who controls the weather. It is a grounded thriller with human enemies only, played entirely in first person.
+A single-player story campaign of **eight missions, one per launch map**, about three to five hours long on a first play at the standard difficulty. The player leads a four-person tower crew through a job that goes wrong and ends with a decision about who controls the weather. It is a grounded thriller with human enemies only, played entirely in first person.
 
 The campaign is built to reuse what multiplayer already needs:
 
@@ -39,7 +39,7 @@ It ships inside the premium purchase at no extra charge, on every platform, and 
 
 ### 3.1 Premise
 
-It is 2091 (DESIGN.md §4.1). The Stormglass Array has been broken for forty years, and every tower still runs the last orders it was given. **Lowmark** is what is left of a coastal city: its lowest quarter drowned long ago, and the rest stays dry behind **Tidewall** only while the wall's pumps run. The pumps run on a single storm core. Lowmark's Harbour Council has hired a tower crew to pull that core from its cradle, service it and seat it again before the autumn surges.
+It is 2091 (DESIGN.md §4.1). The Stormglass Array fractured decades ago, and every tower still runs the last orders it was given. **Lowmark** is what is left of a coastal city: its lowest quarter drowned long ago, and the rest stays dry behind **Tidewall** only while the wall's pumps run. The pumps run on a single storm core. Lowmark's Harbour Council has hired a tower crew to pull that core from its cradle, service it and seat it again before the autumn surges.
 
 While the core is out of its cradle, it is stolen. Finding out who bought it leads the crew to **Corvane Mutual**, an insurer that grew into a corporate enclave by pricing weather risk. Corvane has spent a year quietly buying storm cores for a programme it calls **Reconciliation**: re-linking every tower to the one intact control site, **Meridian Spire**, under a single set of command keys that Corvane would hold. Reconciliation would make the weather predictable again for the regions on Corvane's schedule. Lowmark is not on it. In Corvane's model, the Tidewall surges are an "uncovered loss".
 
@@ -47,7 +47,7 @@ Reconciliation needs three things besides cores, and the crew spends the campaig
 
 - the Array's **command keys**: the codes a tower will accept new orders under, locked away after the Fracture in a vault only two people could open together;
 - a **timing fix**: a reading from the Array's old timekeeping station, without which the towers' drifted clocks cannot be brought back into step;
-- an unlocked **governor**: a tower's control unit that is not frozen to its last orders. The only one left is in a tower that fell before it could lock.
+- an unlocked **governor**: a tower's control unit that is not frozen to its last orders. The only one left is in the tower that fell at Saltreach before it could lock. (The fallen tower's mirrors are run by the separate drive in its Crown, which is why the Mirror Flash carries on after the governor is gone.)
 
 ### 3.2 Characters (all names are placeholders pending a name search)
 
@@ -55,8 +55,8 @@ Reconciliation needs three things besides cores, and the crew spends the campaig
 
 | Name | Role | In play |
 |---|---|---|
-| **Rhea Calloway** (player) | Rope lead. Mid-thirties, born in Lowmark after the Fracture; has never seen normal weather. | The player character. Voiced, never seen except hands and reflections. Chooses her own loadout, as in multiplayer. |
-| **Tobias "Tobe" Lindqvist** | Core handler and medic. Sixty-three. A junior commissioning engineer on the Array the night it fractured; he helped write some of the last orders, and was one of the people who locked the keys away. | Companion. Kit: heal beacon. Carries the story's history and its guilt. |
+| **Rhea Calloway** (player) | Rope lead. Mid-thirties, born in Lowmark; has never known normal weather. | The player character. Voiced, never seen except hands and reflections. Chooses her own loadout, as in multiplayer. |
+| **Tobias "Tobe" Lindqvist** | Core handler and medic. Sixty-three. Joined the Array as a young commissioning engineer and was on shift the night it fractured; he helped write some of the last orders, and was one of the people who locked the keys away. | Companion. Kit: heal beacon. Carries the story's history and its guilt. |
 | **Amara Nwosu** | Breacher. Former Lowmark harbour guard. | Companion. Kit: breaching charge. |
 | **Jun Seo** | Recon. Ex-salvage, the youngest, joined for the money. | Companion. Kit: recon drone. Usually on overwatch or on the radio. |
 
@@ -77,11 +77,11 @@ Reconciliation needs three things besides cores, and the crew spends the campaig
 | **1. The job** | 1–2 | The core is stolen from Tidewall. Lowmark has nineteen days of reserve pump power. The crew traces the theft to a broker in the Lanternfall night market and learns the buyer is Corvane. |
 | **2. The schedule** | 3–4 | Inside Corvane's Glasshouse arcology the crew finds the Reconciliation schedule, with Lowmark written off, and the council's signature on the sale. At Cinder Yard, where Corvane tests bought cores at the plant's furnace, they take Lowmark's core back. The pumps are safe, but the other cores have already gone on to the Spire. |
 | **3. The race** | 5–7 | Tobe knows what Corvane still needs because he helped lock it away. In the Undertow habitat the crew loses the command keys to Wyatt's crew. At Hollow Peak they take the timekeeping station after Corvane has its fix, and tap it, which lets them read Reconciliation's clock from then on. At Saltreach they reach the fallen tower too late to stop its governor leaving, but Rhea shows Wyatt the schedule: his home is written off too. |
-| **4. Last orders** | 8 | Corvane starts Reconciliation at Meridian Spire. Wyatt gives the crew the way in and takes his own crew off the job. The tap gives the crew the minute Reconciliation becomes permanent. They fight in to the core chamber before it does. |
+| **4. Last orders** | 8 | Corvane starts Reconciliation at Meridian Spire. Wyatt gives the crew the way in and takes his own crew off the job. The tap gives the crew Reconciliation's clock: the tower's next Discharge, when the chamber opens, and the deadline a few minutes after it, when the link becomes permanent. They fight in to the core chamber between the two. |
 
 ### 3.4 Ending, and where it leaves multiplayer
 
-Reconciliation runs through a rig Corvane has built in the Spire's core chamber: the bought cores, the governor and the keys, wired into the tower. Marrant asks Rhea to let it finish: stable weather for most of the world, today, and an offer of a place on the schedule for Lowmark that the player has good reason not to believe. The proposed single ending is that Rhea refuses and pulls the rig's master core by hand while the tower discharges. The rig burns out and takes the keys and the governor with it. The Array can never again be commanded from one place.
+Reconciliation runs through a rig Corvane has built in the Spire's core chamber: the bought cores, the governor and the keys, wired into the tower. Marrant asks Rhea to let it finish: stable weather for most of the world, today, and an offer of a place on the schedule for Lowmark that the player has good reason not to believe. The proposed single ending is that Rhea refuses and pulls the rig's master core by hand, with the Discharge still cycling round the ring outside. The rig burns out and takes the keys and the governor with it. The Array can never again be commanded from one place.
 
 Nothing is fixed by this. Every tower, the Spire included, goes on running its last orders, and every Shift in the game still happens on schedule. The epilogue returns to Tidewall: the core is back in its cradle, the surge warning sounds, and the crew goes back to work.
 
@@ -97,26 +97,26 @@ Each mission runs 20 to 35 minutes and has three parts: an **approach**, the **m
 
 | # | Title | Map | The job | How the Shift is used | Enemy | Teaches |
 |---|---|---|---|---|---|---|
-| 1 | **Low Water** | Tidewall | Pull the pump core for servicing; then defend the Pump Hall against a raid from the Dock and chase the thieves south. | Turbine Surge arrives on schedule mid-raid. The Main Doors seal, the fight moves up to the Turbine Gallery, and the thieves get away across the lowered Bridge over the Basin while the Spillway floods. | Breakers | Movement, shooting, reading a Shift warning. |
+| 1 | **Low Water** | Tidewall | Pull the pump core for servicing; then defend the Pump Hall against a raid from the Dock and chase the thieves out through the Spillway. | Turbine Surge arrives on schedule mid-raid. The Main Doors seal, the fight moves up to the Turbine Gallery, and the thieves get away across the lowered Bridge to the far tunnel Ledge while the Spillway floods beneath it. | Breakers | Movement, shooting, reading a Shift warning. |
 | 2 | **Dead Neon** | Lanternfall | Meet the broker in the night market, take his ledger, get out. | The crew times the meeting for the Blackout. The first third is weapons down in a lit, crowded market; the rest is a fight out through the dark by weapon light, through the Karaoke House fire doors the Blackout opens. | Breakers, the broker's guards | Lean, close quarters, light and darkness. |
-| 3 | **Under Glass** | Glasshouse | Enter Corvane's arcology by the West Airlock unseen, copy the Reconciliation schedule from the Lab Ring, and cross the dome to the East Airlock. | The Condensation Vent is the plan: the mist hides the crew in the Atrium and Lab Ring, and it extends the Crown Walks, which become a way across the dome above the mist. They are exposed, so the crossing is the mission's risk. | Loss Prevention | Stealth and awareness, thermal sights, the recon drone. |
-| 4 | **Rolling Stock** | Cinder Yard | Reach the Core room in the Steam Trench, where Lowmark's core waits for the furnace, and carry it out of the yard. | Core Haul is on the plant's timetable. The crew times the grab so that the train forming along the Haul Line cuts the yard in two and leaves Loss Prevention's reserve on the wrong side, with only the north band and the trench to cross by. | Loss Prevention, Wyatt's crew (first meeting) | Carrying a core (as in Core Rush and Groundstrike), the breaching charge, fighting round moving cover. |
+| 3 | **Under Glass** | Glasshouse | Enter Corvane's arcology by the West Airlock unseen, copy the Reconciliation schedule from the Lab Ring, and cross the dome to the East Airlock. | The Condensation Vent is the plan: the mist hides the crew in the Atrium and Lab Ring, and it extends the Crown Walks, which become a way across the dome above the mist. They are exposed, and Loss Prevention holds the terraces, which are the safer way round, so the crossing is the mission's risk. | Loss Prevention | Stealth and awareness, thermal sights, the recon drone. |
+| 4 | **Rolling Stock** | Cinder Yard | Reach the Core room in the Steam Trench, where Lowmark's core waits for the furnace, and carry it out of the yard. | Core Haul is on the plant's timetable. The crew times the grab so that the train forming along the Haul Line cuts the yard in two and leaves Loss Prevention's reserve on the wrong side. It can still cross by the north band, the trench and the two slow enclosed bridges, so the reserve is delayed, not stopped. | Loss Prevention, Wyatt's crew (first meeting) | Carrying a core (as in Core Rush and Groundstrike), the breaching charge, fighting round moving cover. |
 | 5 | **Pressure** | Undertow | Dock at the West Lock, cross the habitat to the key vault beyond the East Lock, and get back out. | The habitat is failing. The three Hull Breaches happen in the published order (Moon Pool, Sub Dock, Reactor Hub), each one pumping the last module dry as it does in multiplayer, so one crossing is always shut and it is never the same one for long. The way out is the submarine in the Sub Dock, which reopens when the hub goes. | Wyatt's crew | Route planning as the map closes, bulkhead doors, smoke. |
 | 6 | **Timekeeper** | Hollow Peak | Cross from the research station to the observatory, take the timekeeping station and hold it long enough to tap it. | Ice Line opens the chasm floor as a hidden fourth way across. Later the player chooses when to cut the rope bridge to slow the counter-attack. | Loss Prevention | Long sightlines, holding ground with the whole crew, the heal beacon. |
-| 7 | **White Noon** | Saltreach | Cross the solar farm, then fight through the fallen tower's tube from the Root to the Crown to reach the governor. | The Mirror Flash holds its band in three fixed positions in a published cycle, and nothing can be seen through it. The crew crosses each field while the band stands between them and Corvane's marksmen, and stays out of it where its folded panels leave no cover. The second half, inside the tube, is close fighting the glare never reaches. | Loss Prevention, Wyatt's crew (last meeting) | Marksman rifles, range, using a Shift as cover. |
+| 7 | **White Noon** | Saltreach | Cross the solar farm, enter the fallen tower's tube at the Root and fight through to the governor's housing in the Core Chamber; leave by the Crown. | The Mirror Flash holds its band in three fixed positions in a published cycle, and nothing can be seen through it. The crew crosses each field while the band stands between them and Corvane's marksmen, and stays out of it where its folded panels leave no cover. The second half, inside the tube, is close fighting the glare never reaches. | Loss Prevention, Wyatt's crew (last meeting) | Marksman rifles, range, using a Shift as cover. |
 | 8 | **Last Orders** | Meridian Spire | Break through the yard to the core chamber and pull the rig's master core. | The chamber is sealed until the tower discharges, and the tap from mission 6 tells the crew when. The first half is the fight to be at the shutters at that moment. After the Discharge the shutters stay open and the Maintenance Ring's live decking cycles in its visible pattern for the rest of the mission. | Loss Prevention, at full strength | Everything; no new tools. |
 
 **What each mission adds on top of the multiplayer map**
 
 | # | Approach and exit attach at | Campaign-only dressing or states |
 |---|---|---|
-| 1 | West of the Gatehouse (service road); south of the Basin (the drowned quarter's boat landing). Decided with the Tidewall owner (§5.2). | The core cradle and service gear in the Pump Hall. |
+| 1 | West of the Gatehouse (service road); beyond the far tunnel Ledge the Bridge leads to (an outfall landing where the thieves' boats wait). Decided with the Tidewall owner (§5.2). | The core cradle and service gear in the Pump Hall. |
 | 2 | The West Tea House (a covered lane into the market); the East Tea House (canal landing). | Market crowd and stalls before the Blackout. Stalls stand only where the map already has solid stall blocks. |
 | 3 | West Airlock (arrival dock); East Airlock (service tunnel). | Corvane staff and lab equipment. No new states. |
 | 4 | West Crew Hall (plant fence line); East Crew Hall (ash road). | The core in the Core room, which is its Core Rush position. No new states. |
-| 5 | West Lock (the crew's submersible); East Lock (the key vault, a new module). | A three-breach sequence. Every state in it is a multiplayer state, but a Skirmish match has two breaches, so the sequence is longer. A usable submarine in the Sub Dock. |
-| 6 | The research station's team hall on the east rim (mountain road), used for both arrival and exit. | Timekeeping equipment in the Observatory. No new states. If riding the cable car proves reliable in the moving-platform spike (DESIGN.md §6, M0), the crew leaves on it; otherwise by the service tunnel. |
-| 7 | West Depot (salt road); beyond the Crown (the convoy's lay-by). | The governor's housing in the Crown. No new states. |
+| 5 | West Lock (the crew's submersible); East Lock (the key vault, a new module). | A three-breach sequence. Every state in it is a multiplayer state, but a Skirmish match has two breaches and pumps out only on the second, so the campaign needs a third step that pumps out as well. A usable submarine in the Sub Dock. |
+| 6 | The research station's team hall on the east rim (mountain road), used for both arrival and exit. | Timekeeping equipment in the Observatory. No new states. If riding the cable car proves reliable in the moving-platform spike (DESIGN.md §6, M0), the crew leaves on it, with companions seated aboard by script (§7.2); otherwise by the service tunnel. |
+| 7 | West Depot (salt road); beyond the Crown (the convoy's lay-by). | None: the governor's housing is already in the Core Chamber. No new states. |
 | 8 | West Gate (the route Wyatt gives); none: the mission ends in the chamber. | Corvane's rig in the core chamber. No new states. |
 
 **Mission notes that need care**
@@ -236,7 +236,7 @@ SGUI → SGCampaign → SGAI → SGGameplay → SGNet/SGOnline → SGCore
 - **`SGAI`**: controllers, perception, awareness, cover, squad coordination and companions. Used by multiplayer bots and the campaign. Built into the dedicated server.
 - **`SGCampaign`**: the mission director, objectives, checkpoints, the save format and story triggers. No UI and no client-only code, so it can be built into the server if co-op later needs it.
 - **Modes must not depend upward.** Game modes live in `SGGameplay` and need to add bots for backfill, but `SGAI` sits above them. `SGGameplay` therefore defines a small bot-provider interface, and `SGAI` registers its implementation at startup, the same pattern `ISGPlatformServices` uses for stores.
-- Housekeeping: both modules are added to `Stormglass.uproject`, to each target that needs them and to the layer table in `ci/check_repo.py`; the engine's AI, navigation and StateTree plugins are enabled for the server target.
+- Housekeeping: both modules are added to `Stormglass.uproject`, to each target that needs them and to the layer table in `ci/check_repo.py`; the engine's AI and navigation modules become dependencies of `SGAI` (navigation is already used by the blockout code), and the StateTree plugins are enabled for the Game and Server targets.
 
 Implementation direction. Each item is an assumption until a spike in the pinned engine (5.8.4) confirms it, and the spike is the first task of phase C0:
 
@@ -244,7 +244,7 @@ Implementation direction. Each item is an assumption until a spike in the pinned
 - **Cover:** the engine has no cover system. We write a generator that finds cover points from level geometry and a scorer that ranks them at run time against known threats. Multiplayer bots need this anyway.
 - **Perception:** our own sight and hearing service in `SGAI`, because it must share the server's visibility rules for mist, darkness and glare with the replication code. UE's AI Perception component is used only if it can be driven by those rules.
 - **Navigation:** a Shift changes where characters can walk: doors close, a bridge lowers, water slows. Three mechanisms could do this: regenerating the navmesh at run time, one prebuilt navmesh per Shift state, or nav links and modifiers switched by state. A lowered bridge cannot be done with modifiers alone. Grayboxes are spawned from blockout JSON at run time (`SGBlockoutSubsystem`), so they need run-time generation regardless; shipped art maps may not. The spike picks the mechanism and measures its cost on the Apple TV. Characters do not path onto moving platforms in the first version.
-- **Shift control:** `ASGShiftDirector` today handles one Shift between two states, and `StartShift` is ignored once a Shift is scheduled. The campaign needs two additions: starting a Shift from a mission trigger, and restoring a Shift mid-sequence when a checkpoint loads (which means saving and restoring its start time). Multi-step sequences such as Undertow's successive breaches and the repeating cycles on Saltreach and Meridian Spire are multiplayer requirements already; the campaign uses whatever multiplayer builds for them.
+- **Shift control:** `ASGShiftDirector` today handles one Shift between two states, and `StartShift` is ignored once a Shift is scheduled. A mission can already start a Shift by calling `StartShift`. The campaign needs two additions: restoring a Shift mid-sequence when a checkpoint loads (which means saving and restoring its start time), and a sequence length set by the mission, for Undertow's third breach. Multi-step sequences and repeating cycles in general (Undertow's two Skirmish breaches, the cycles on Saltreach and Meridian Spire) are multiplayer requirements already, and the campaign builds on whatever multiplayer makes for them.
 - **Missions:** a mission is a data asset with a JSON mirror (DESIGN.md §3.1) describing objectives, triggers, encounters and checkpoints. Blueprints are used for content wiring only.
 - **Levels:** the multiplayer level is loaded unchanged. Campaign spaces, encounters and dressing are separate sublevels. While maps are grayboxes built from blockout JSON, campaign spaces are a second blockout file loaded on top.
 
@@ -261,7 +261,7 @@ The same encounters run on every tier, so the smallest device sets the budget.
 - **Checkpoints.** A checkpoint stores the mission step, the map's Shift state and timing, the crew's state and the player's loadout. Checkpoints are frequent (every objective step). There is no free save. On iOS and iPadOS, where an app in the background can be closed by the system at any time, the game also writes a checkpoint when it is sent to the background outside combat.
 - **Storage and sync.** Saves are written locally with a format version and synced through the account service. When two devices disagree, completed missions are merged and the furthest checkpoint in the current mission wins. On tvOS nothing may live only on the device (DESIGN.md §3.4), so tvOS needs a sign-in to keep campaign progress.
 - **Moving between devices** works within a store family. The premium purchase is per store with no cross-buy (DESIGN.md §3.3), so continuing a Steam campaign on an iPad means owning the game on both.
-- **Offline.** On desktop, iOS and iPadOS the campaign is fully playable offline and syncs when next online. This is a stated exception to two DESIGN.md rules: "no progression earned offline" (§4.3) and "clients only read" progression (§3.3). The campaign save is written by the client and could be edited by a determined player. That risk is accepted because the only thing it can unlock outside the campaign is a small set of cosmetics.
+- **Offline.** On desktop, iOS and iPadOS the campaign is fully playable offline and syncs when next online. Approving the campaign means amending two DESIGN.md rules, which DESIGN.md §4.5 notes: "no progression earned offline" (§4.3) and "clients only read" progression (§3.3). The campaign save is written by the client and could be edited by a determined player. That risk is accepted because the only thing it can unlock outside the campaign is a small set of cosmetics.
 - **Apple content packs.** Each mission's campaign spaces and audio are a pack layered on that map's pack (DESIGN.md §3.4). Mission 1 is not in the 2 GB install; it downloads first.
 
 ---
@@ -319,7 +319,7 @@ Order-of-magnitude figures for a conventional team, given so the size of the req
 | Work | Person-months | Notes |
 |---|---|---|
 | Campaign AI layers (awareness, squads, companions) | 15–25 | On top of the multiplayer bots, which are not counted here |
-| Mission spaces (up to 15 small spaces, graybox through art) | 15–25 | Reuses each map's art kit |
+| Mission spaces (14 small spaces, graybox through art) | 15–25 | Reuses each map's art kit |
 | Mission scripting and encounter tuning, 8 missions | 10–16 | |
 | Mission director, saves, sync, UI | 5–8 | |
 | Writing, voice direction, facial and body performance | 6–10 | Plus outside costs: actors, studio, capture |
@@ -358,3 +358,5 @@ The story, characters, factions and missions are written for this project and bu
 ---
 
 **What changed in v0.2.** Fable's review of v0.1 found that missions 4 and 5 contradicted their map docs (the Cinder Yard train stops at the furnace gate and cannot be ridden; the Undertow submarine sits in a module that floods second), that the ending switched off the Shifts multiplayer depends on, that the module order broke the layering rule, and that the plan was under-costed and its phases were not really a step behind multiplayer. v0.2 redesigns missions 4, 5, 7 and 8 around how each Shift actually works, rewrites the ending so every tower keeps running, adds the bot-provider interface, states what `ASGShiftDirector` lacks, keeps damage equal on every difficulty, drops the 90 m sightline cap, moves each phase one milestone later, adds a cost estimate and raises the voice estimate. It also names the two companion concessions to realism, the save risks and the navigation choice left to the spike.
+
+A second review then checked the rewrite against each map doc. It moved mission 7's objective to the governor housing that Saltreach already has in its Core Chamber, corrected the Tidewall Bridge and Cinder Yard crossing descriptions, and tightened the Shift-control, save and length statements.

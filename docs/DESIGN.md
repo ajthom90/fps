@@ -220,7 +220,7 @@ Post-launch candidate: **Landfall**, a 16v16 large-map objective mode with light
 
 ### 4.5 Campaign (proposed; scope not yet approved)
 
-A single-player story mode, working title **"Last Orders"**: eight missions, one per launch map, in which a tower crew chases a stolen storm core and ends up deciding who controls the Array. It reuses the maps, Shifts, weapons, kits and bot AI, runs on the device with no dedicated server, and is phased one step behind the multiplayer milestones so it never blocks them. The full proposal, its costs and its open decisions are in [`docs/CAMPAIGN.md`](CAMPAIGN.md). Andrew chose its tone, protagonist and co-op approach on 2026-12-02; until its scope and schedule are approved, nothing else in this document depends on it.
+A single-player story mode, working title **"Last Orders"**: eight missions, one per launch map, in which a tower crew chases a stolen storm core and ends up deciding who controls the Array. It reuses the maps, Shifts, weapons, kits and bot AI, runs on the device with no dedicated server, and is phased one step behind the multiplayer milestones so it never blocks them. The full proposal, its costs and its open decisions are in [`docs/CAMPAIGN.md`](CAMPAIGN.md). Andrew chose its tone, protagonist and co-op approach on 2026-12-02; until its scope and schedule are approved, nothing else in this document depends on it. Approving it would amend two rules here: campaign progress is earned offline (§4.3 says no progression is earned offline), and the campaign save is written by the client (§3.3 says clients only read progression).
 
 ---
 
