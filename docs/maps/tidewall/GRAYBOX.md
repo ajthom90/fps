@@ -8,7 +8,7 @@ Short answer from measured routes (not yet a playtest): without help the defende
 
 The level is generated, not hand-placed, the same way as the test range:
 
-1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
+1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 1160 drawn-only detail pieces (stair treads, handrails and posts, door frames, wall plinths and copings, roof beams; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
 2. `Content/Maps/Tidewall.umap` is an empty level (made once by `Tools/tidewall/create_map.py`).
 3. `USGBlockoutSubsystem` builds the JSON at begin play on the server and on every client, in the same order, so each piece has the same name everywhere and works as a movement base over the network. Maps opt in through `[/Script/SGGameplay.SGBlockoutSubsystem] BlockoutMaps` in `DefaultGame.ini`.
 
@@ -116,7 +116,7 @@ So the doc's §9 question 5 (do defenders win too often?) is back to where the d
 - **Modes:** no Relay points, Groundstrike grounding zones, barriers, round flow or Shift schedule; the Shift starts on a timer or by command.
 - **Movement:** no mantle, vault, slide or crouch rules from §6.3 yet (only wading speed). Fall damage is not modelled.
 - **Shift details:** the doors slide, but pushing a player in the doorway aside (§6.1) is not implemented or tested; there is no amber flash, siren, drum spin or splash audio. The water is a flat slab with a water material and no collision; depth comes from the subsystem.
-- **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: no trim, edges, pipes or props. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
+- **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: door frames, wall plinths, copings and roof beams are thin drawn-only boxes; no pipes or props yet. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
 - **Bots:** none yet. The navmesh setup they would use exists, but it is only built when `sg.Blockout.Routes` runs.

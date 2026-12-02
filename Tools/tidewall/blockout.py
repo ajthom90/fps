@@ -43,6 +43,7 @@ COLOR = {
 }
 
 boxes = []      # every piece; see emit()
+openings = []   # every wall opening: (axis, plane, a, b, z_bottom, z_top, wall_z0, wall_z1); see add_structure_details()
 points = {}     # named route points (metres)
 
 
@@ -111,12 +112,18 @@ def subtract(rects, holes):
 
 def wall_x(x, y0, y1, z0, z1, gaps=(), mirror=True, color=COLOR["wall"], kind="wall"):
     """Wall in the plane x = const from y0..y1; gaps are (ya, yb, za, zb) openings."""
+    for (a, b, c, d) in gaps:
+        for xx in ([x, W - x] if mirror else [x]):
+            openings.append(("x", xx, a, b, c, d, z0, z1))
     for (yy, zz, ww, hh) in subtract([(y0, z0, y1 - y0, z1 - z0)], [(a, c, b - a, d - c) for (a, b, c, d) in gaps]):
         emit(kind, x - WALL_T / 2, yy, zz, WALL_T, ww, zz + hh, color, mirror)
 
 
 def wall_y(y, x0, x1, z0, z1, gaps=(), mirror=True, color=COLOR["wall"], kind="wall"):
     """Wall in the plane y = const from x0..x1; gaps are (xa, xb, za, zb) openings."""
+    for (a, b, c, d) in gaps:
+        for (aa, bb) in ([(a, b), (W - b, W - a)] if mirror else [(a, b)]):
+            openings.append(("y", y, aa, bb, c, d, z0, z1))
     for (xx, zz, ww, hh) in subtract([(x0, z0, x1 - x0, z1 - z0)], [(a, c, b - a, d - c) for (a, b, c, d) in gaps]):
         emit(kind, xx, y - WALL_T / 2, zz, ww, WALL_T, zz + hh, color, mirror)
 
@@ -566,6 +573,103 @@ def add_stair_details():
     boxes.extend(details)
 
 
+# Structural detail. All of it is drawn only (kind "detail": no collision, instanced on clients,
+# skipped on the dedicated server), so it stays thin: nothing here may look like cover.
+FRAME_W = 0.12      # door frame section along the wall
+FRAME_OUT = 0.04    # how far frames stand proud of each wall face
+PLINTH_H = 0.2
+PLINTH_OUT = 0.03
+COPING_H = 0.08
+COPING_OUT = 0.04
+BEAM_W = 0.2
+BEAM_SPACING = 4.0
+# Openings other threads build into: left without a frame. (axis, plane, a, b)
+RESERVED_OPENINGS = [("y", 52, 68, 72)]     # South Door: hand chains, lift door, canopy (TIDEWALL.md 11)
+
+
+def add_structure_details():
+    """Door frames, wall plinths and copings, and roof beams, worked out from the pieces already made."""
+    solid = [b for b in boxes if b["kind"] != "detail" and b["kind"] != "water" and "mover" not in b]
+    details = []
+
+    def piece(x, y, w, h, z0, z1, surface, like):
+        if w <= 0.01 or h <= 0.01 or z1 - z0 <= 0.01:
+            return
+        details.append({"kind": "detail", "x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4),
+                        "z0": round(z0, 4), "z1": round(z1, 4), "color": like, "shape": "box", "collide": False,
+                        "side": "C", "surface": surface})
+
+    def along(axis, plane, a, b, z0, z1, out, surface, like=COLOR["solid"]):
+        """A box on a wall line: a..b along the wall, the wall's thickness plus 'out' on each face."""
+        t = WALL_T + 2 * out
+        if axis == "x":
+            piece(plane - t / 2, a, t, b - a, z0, z1, surface, like)
+        else:
+            piece(a, plane - t / 2, b - a, t, z0, z1, surface, like)
+
+    # Door and window frames: steel jambs, a lintel where the wall carries on above, a sill under a window.
+    for (axis, plane, a, b, c, d, wz0, wz1) in openings:
+        if d - c < 1.9 or (axis, plane, a, b) in RESERVED_OPENINGS:
+            continue        # parapet gaps and hatches stay bare
+        for (lo, hi) in ((a - FRAME_W, a + 0.01), (b - 0.01, b + FRAME_W)):
+            along(axis, plane, lo, hi, c, d, FRAME_OUT, "MachineSteel")
+        if d < wz1 - 0.01:
+            along(axis, plane, a - FRAME_W, b + FRAME_W, d - 0.01, d + FRAME_W, FRAME_OUT, "MachineSteel")
+        if c > wz0 + 0.01:
+            along(axis, plane, a - FRAME_W, b + FRAME_W, c - FRAME_W, c + 0.01, FRAME_OUT, "MachineSteel")
+
+    def touches(wall, z, lower):
+        """Whether a floor, roof or solid meets this wall's footprint at height z (from below or above)."""
+        for o in solid:
+            if o is wall or o["kind"] == "wall" or "ramp" in o:
+                continue
+            edge = o["z1"] if lower else o["z0"]
+            if abs(edge - z) < 0.06 and o["x"] < wall["x"] + wall["w"] + 0.3 and o["x"] + o["w"] > wall["x"] - 0.3 \
+                    and o["y"] < wall["y"] + wall["h"] + 0.3 and o["y"] + o["h"] > wall["y"] - 0.3:
+                return True
+        return False
+
+    for b in solid:
+        if b["kind"] != "wall":
+            continue
+        along_x = b["w"] > b["h"]
+        length = b["w"] if along_x else b["h"]
+        if length < 0.6:
+            continue
+        axis, plane = ("y", b["y"] + b["h"] / 2) if along_x else ("x", b["x"] + b["w"] / 2)
+        a0 = (b["x"] if along_x else b["y"]) + 0.005
+        a1 = a0 + length - 0.01
+        # A damp, darker plinth where a wall stands on a floor.
+        if b["z1"] - b["z0"] >= 1.5 and touches(b, b["z0"], True):
+            along(axis, plane, a0, a1, b["z0"], b["z0"] + PLINTH_H, PLINTH_OUT, "ConcreteWet", b["color"])
+        # A coping on every wall top that is open to the sky (parapets, yard walls).
+        if not touches(b, b["z1"], False) and not any(
+                o["kind"] == "wall" and abs(o["z0"] - b["z1"]) < 0.06 and o["x"] < b["x"] + b["w"] and o["x"] + o["w"] > b["x"]
+                and o["y"] < b["y"] + b["h"] and o["y"] + o["h"] > b["y"] for o in solid):
+            along(axis, plane, a0, a1, b["z1"] - 0.01, b["z1"] + COPING_H, COPING_OUT, "ConcreteFloor", b["color"])
+
+    # Steel beams under every roof, across the short span.
+    for b in solid:
+        if b["kind"] != "roof" or min(b["w"], b["h"]) < 3.0:
+            continue
+        span_x = b["w"] <= b["h"]                   # beams run along x when x is the short side
+        span, run = (b["w"], b["h"]) if span_x else (b["h"], b["w"])
+        depth = min(0.8, max(0.25, span / 25.0))
+        # Beams are drawn only, so they stay out of low rooms where a head could pass through one.
+        under = [o["z1"] for o in solid if o["kind"] in ("floor", "ramp") and o["z1"] <= b["z0"] and o["x"] < b["x"] + b["w"]
+                 and o["x"] + o["w"] > b["x"] and o["y"] < b["y"] + b["h"] and o["y"] + o["h"] > b["y"]]
+        if under and b["z0"] - depth - max(under) < 2.4:
+            continue
+        n = max(1, round(run / BEAM_SPACING))
+        for i in range(n):
+            at = run * (i + 0.5) / n - BEAM_W / 2
+            if span_x:
+                piece(b["x"], b["y"] + at, b["w"], BEAM_W, b["z0"] - depth, b["z0"] + 0.01, "MachineSteel", COLOR["solid"])
+            else:
+                piece(b["x"] + at, b["y"], BEAM_W, b["h"], b["z0"] - depth, b["z0"] + 0.01, "MachineSteel", COLOR["solid"])
+    boxes.extend(details)
+
+
 def assign_surfaces():
     containers = 0
     for b in boxes:
@@ -643,6 +747,7 @@ def mirrored_points(pts):
 
 def main():
     add_stair_details()
+    add_structure_details()
     assign_surfaces()
     data = {
         "comment": "Generated by Tools/tidewall/blockout.py from docs/maps/TIDEWALL.md. Do not edit by hand.",
