@@ -87,7 +87,7 @@ public:
 
 	static ASGCrewStation* FindById(const UWorld* World, FName Id);
 
-	/** The station with a chain this character is close to and facing, if any (any machine). */
+	/** The station this character is holding, else one with a chain it is close to and facing, if any (any machine). */
 	static ASGCrewStation* FindInReach(const ASGCharacter* Character);
 
 	// ---- Server ----

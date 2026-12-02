@@ -65,6 +65,14 @@ ASGCrewStation* ASGCrewStation::FindInReach(const ASGCharacter* Character)
 	{
 		return nullptr;
 	}
+	// A holder keeps their station while they look around, so the HUD keeps showing the hold.
+	for (TActorIterator<ASGCrewStation> It(Character->GetWorld()); It; ++It)
+	{
+		if (It->GetHolder() == Character && It->IsInReach(Character, false))
+		{
+			return *It;
+		}
+	}
 	for (TActorIterator<ASGCrewStation> It(Character->GetWorld()); It; ++It)
 	{
 		if (It->IsInReach(Character))
