@@ -145,8 +145,8 @@ def concrete_wall(n=2048):
     mottle = fractal(n, 11, beta=2.6, lo=1, hi=24)
     fine = fractal(n, 12, beta=1.2, lo=24)
     grain = fractal(n, 13, beta=0.4, lo=200)
-    pores = speckle(n, 14, 0.0012, 1.1)
-    big_pores = speckle(n, 15, 0.00012, 2.6)
+    pores = speckle(n, 14, 0.0008, 0.7)
+    big_pores = speckle(n, 15, 0.00004, 1.4)
     seams = grid_lines(n, 2.4 * px_m, 1.2 * px_m, 1.6, offset_rows=True)
     # Each formwork panel pours slightly lighter or darker.
     yy, xx = np.mgrid[0:n, 0:n]
@@ -169,20 +169,20 @@ def concrete_wall(n=2048):
     streaks = norm01(blur(streak_src, 2.0, 170.0)) ** 0.8
     streaks *= fractal(n, 18, beta=2.0, lo=2, hi=40)
     streaks = norm01(streaks)
-    hair = cracks(n, 19, 5, 900)
+    hair = cracks(n, 19, 2, 700, width=0.7)
 
-    tone = 0.30 + 0.10 * (mottle - 0.5) + 0.05 * (fine - 0.5) + 0.03 * (grain - 0.5) + 0.018 * panel
-    tone -= 0.10 * pores + 0.14 * big_pores + 0.07 * seams + 0.16 * ties + 0.10 * hair
-    base = colour(np.clip(tone, 0.02, 1), (1.0, 0.985, 0.95))
+    tone = 0.21 + 0.07 * (mottle - 0.5) + 0.04 * (fine - 0.5) + 0.025 * (grain - 0.5) + 0.014 * panel
+    tone -= 0.05 * pores + 0.08 * big_pores + 0.05 * seams + 0.10 * ties + 0.04 * hair
+    base = colour(np.clip(tone, 0.02, 1), (0.98, 0.985, 0.98))
     base = lerp(base, colour(np.ones((n, n)), (0.085, 0.075, 0.06)), 0.55 * streaks)           # dark run-off
     lime = smoothstep(0.62, 0.9, fractal(n, 20, beta=2.2, lo=2, hi=30)) * (1 - streaks)
-    base = lerp(base, colour(np.ones((n, n)), (0.52, 0.52, 0.50)), 0.25 * lime)                # efflorescence
+    base = lerp(base, colour(np.ones((n, n)), (0.30, 0.30, 0.29)), 0.15 * lime)                # efflorescence
 
     height = 0.5 + 0.25 * (mottle - 0.5) + 0.10 * (fine - 0.5) + 0.05 * (grain - 0.5)
-    height -= 0.30 * pores + 0.5 * big_pores + 0.35 * seams + 0.6 * ties + 0.3 * hair
+    height -= 0.15 * pores + 0.3 * big_pores + 0.35 * seams + 0.6 * ties + 0.12 * hair
     rough = 0.80 + 0.10 * (fine - 0.5) - 0.12 * streaks + 0.06 * lime
-    ao = 1.0 - 0.5 * big_pores - 0.35 * seams - 0.7 * ties - 0.3 * hair - 0.2 * pores
-    save("ConcreteWall", base, np.ones((n, n)), height, 26.0, ao, rough, np.zeros((n, n)))
+    ao = 1.0 - 0.3 * big_pores - 0.35 * seams - 0.7 * ties - 0.15 * hair - 0.1 * pores
+    save("ConcreteWall", base, np.ones((n, n)), height, 14.0, ao, rough, np.zeros((n, n)))
 
 
 def concrete_floor(n=2048):
@@ -191,23 +191,23 @@ def concrete_floor(n=2048):
     mottle = fractal(n, 31, beta=2.8, lo=1, hi=20)
     swirl = fractal(n, 32, beta=1.8, lo=12, hi=120, aniso=(1.0, 0.35))
     grain = fractal(n, 33, beta=0.5, lo=180)
-    pores = speckle(n, 34, 0.0006, 1.0)
+    pores = speckle(n, 34, 0.0005, 0.7)
     joints = grid_lines(n, 3.0 * px_m, 3.0 * px_m, 1.8)
-    hair = cracks(n, 35, 6, 900)
+    hair = cracks(n, 35, 3, 600, width=0.7)
     stains = smoothstep(0.55, 0.85, fractal(n, 36, beta=2.6, lo=2, hi=18))
     oil = smoothstep(0.80, 0.95, fractal(n, 37, beta=3.0, lo=3, hi=14))
     scuff = smoothstep(0.6, 0.9, fractal(n, 38, beta=1.6, lo=6, hi=90, aniso=(0.15, 1.0)))
 
-    tone = 0.27 + 0.09 * (mottle - 0.5) + 0.04 * (swirl - 0.5) + 0.03 * (grain - 0.5)
-    tone -= 0.07 * pores + 0.12 * joints + 0.12 * hair + 0.05 * stains + 0.03 * scuff
-    base = colour(np.clip(tone, 0.02, 1), (1.0, 0.99, 0.96))
-    base = lerp(base, colour(np.ones((n, n)), (0.035, 0.032, 0.03)), 0.7 * oil)
+    tone = 0.19 + 0.06 * (mottle - 0.5) + 0.03 * (swirl - 0.5) + 0.025 * (grain - 0.5)
+    tone -= 0.04 * pores + 0.09 * joints + 0.05 * hair + 0.03 * stains + 0.02 * scuff
+    base = colour(np.clip(tone, 0.02, 1), (0.98, 0.985, 0.98))
+    base = lerp(base, colour(np.ones((n, n)), (0.06, 0.058, 0.055)), 0.35 * oil)
     height = 0.5 + 0.12 * (mottle - 0.5) + 0.07 * (swirl - 0.5) + 0.05 * (grain - 0.5)
-    height -= 0.25 * pores + 0.55 * joints + 0.35 * hair
+    height -= 0.15 * pores + 0.55 * joints + 0.15 * hair
     # Polished by traffic and by stains; rough in the pores.
     rough = 0.68 + 0.14 * (swirl - 0.5) - 0.22 * stains - 0.4 * oil - 0.08 * scuff + 0.1 * pores
-    ao = 1.0 - 0.5 * joints - 0.35 * hair - 0.2 * pores
-    save("ConcreteFloor", base, np.ones((n, n)), height, 16.0, ao, rough, np.zeros((n, n)))
+    ao = 1.0 - 0.5 * joints - 0.15 * hair - 0.1 * pores
+    save("ConcreteFloor", base, np.ones((n, n)), height, 12.0, ao, rough, np.zeros((n, n)))
 
 
 def rust_layer(n, seed):
@@ -225,7 +225,7 @@ def painted_steel(n=1024):
     The paint is stored near-white with alpha 1 so the material's Tint sets its colour; rust has alpha 0."""
     px_m = n / 2.0
     patches, detail, rust = rust_layer(n, 51)
-    chips = smoothstep(0.66, 0.74, patches + 0.25 * (detail - 0.5))
+    chips = smoothstep(0.72, 0.78, patches + 0.25 * (detail - 0.5))
     runs = norm01(blur(chips, 1.5, 60.0))
     runs = np.clip(runs * 1.6 - 0.1, 0, 1) * (1 - chips)
     orange_peel = fractal(n, 54, beta=1.0, lo=60)
@@ -235,7 +235,7 @@ def painted_steel(n=1024):
 
     paint = colour(0.78 + 0.10 * (fade - 0.5) + 0.03 * (orange_peel - 0.5), (1, 1, 1))
     base = lerp(paint, rust, chips)
-    base = lerp(base, rust * 0.8, 0.5 * runs)
+    base = lerp(base, rust * 0.8, 0.3 * runs)
     tint = (1 - chips) * (1 - 0.45 * runs)
     height = 0.5 + 0.03 * (orange_peel - 0.5) - 0.18 * chips + 0.1 * chips * detail + 0.25 * weld_bead
     rough = lerp(0.42 + 0.1 * (fade - 0.5), 0.88, np.clip(chips + 0.5 * runs, 0, 1))
@@ -289,7 +289,7 @@ def corrugated(n=1024):
             screws = np.maximum(screws, np.exp(-d2 / 4.0 ** 2))
     patches, detail, rust = rust_layer(n, 71)
     lap_band = np.exp(-(np.abs((y + 0.5 * px_m) % (1.0 * px_m) - 0.5 * px_m) / (0.12 * px_m)) ** 2)
-    rusted = smoothstep(0.52, 0.78, patches + 0.35 * lap_band + 0.5 * blur(screws, 6.0, 40.0) - 0.1)
+    rusted = smoothstep(0.62, 0.85, patches + 0.25 * lap_band + 0.3 * blur(screws, 6.0, 40.0) - 0.1)
     fade = fractal(n, 74, beta=2.5, lo=1, hi=10)
     spangle = fractal(n, 75, beta=0.9, lo=50)
     sheet = colour(0.74 + 0.12 * (fade - 0.5) + 0.05 * (spangle - 0.5), (1, 1, 1))

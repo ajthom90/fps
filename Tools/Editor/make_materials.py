@@ -69,9 +69,18 @@ def tex(name):
 # ---------------------------------------------------------------------------- helpers
 def fresh_material(name):
     path = f"{DEST}/{name}"
-    mat = eal.load_asset(path)
+    mat = eal.load_asset(path) if eal.does_asset_exist(path) else None
     if mat:
-        mel.delete_all_material_expressions(mat)
+        # Back to a plain lit material first, so the half-cleared graph doesn't fail to compile as water.
+        mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+        # delete_all_material_expressions removes from the list it walks, so each call only
+        # deletes about half the nodes; repeat until the graph is empty.
+        for _ in range(32):
+            if mel.get_num_material_expressions(mat) == 0:
+                break
+            mel.delete_all_material_expressions(mat)
+        if mel.get_num_material_expressions(mat):
+            raise RuntimeError(f"{name}: could not clear the old graph")
     else:
         mat = tools.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
     return mat
@@ -93,6 +102,14 @@ def texture_object(mat, name, texture, x, y, sampler):
                 sampler_type=sampler, group="Textures")
 
 
+def struct(cls, **props):
+    """Unreal structs take no keyword arguments in this engine's Python; set fields one by one."""
+    s = cls()
+    for k, v in props.items():
+        s.set_editor_property(k, v)
+    return s
+
+
 def link(a, out, b, inp):
     if not mel.connect_material_expressions(a, out, b, inp):
         raise RuntimeError(f"connect failed: {a.get_name()}.{out} -> {b.get_name()}.{inp}")
@@ -105,26 +122,30 @@ def out(mat, a, out_name, prop):
 
 def instance(name, parent, textures=None, scalars=None, vectors=None):
     path = f"{DEST}/{name}"
-    mi = eal.load_asset(path)
+    mi = eal.load_asset(path) if eal.does_asset_exist(path) else None
     if not mi:
         mi = tools.create_asset(name, DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, parent)
-    for k, v in (textures or {}).items():
-        if not mel.set_material_instance_texture_parameter_value(mi, k, v):
-            raise RuntimeError(f"{name}: no texture parameter {k}")
-    for k, v in (scalars or {}).items():
-        if not mel.set_material_instance_scalar_parameter_value(mi, k, v):
-            raise RuntimeError(f"{name}: no scalar parameter {k}")
-    for k, v in (vectors or {}).items():
-        if not mel.set_material_instance_vector_parameter_value(mi, k, v):
-            raise RuntimeError(f"{name}: no vector parameter {k}")
+    # The library's setters always return False in this engine, so check names against the parent.
+    have = {
+        "texture": {str(n) for n in mel.get_texture_parameter_names(parent)},
+        "scalar": {str(n) for n in mel.get_scalar_parameter_names(parent)},
+        "vector": {str(n) for n in mel.get_vector_parameter_names(parent)},
+    }
+    for kind, values, setter in (("texture", textures, mel.set_material_instance_texture_parameter_value),
+                                 ("scalar", scalars, mel.set_material_instance_scalar_parameter_value),
+                                 ("vector", vectors, mel.set_material_instance_vector_parameter_value)):
+        for k, v in (values or {}).items():
+            if k not in have[kind]:
+                raise RuntimeError(f"{name}: no {kind} parameter {k} in {parent.get_name()}")
+            setter(mi, k, v)
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
     return mi
 
 
 # ---------------------------------------------------------------------------- M_SG_Surface
-# One Custom node does the projection: nine texture samples (three per axis), blended by the face
+# One Custom node does the projection: twelve texture samples (three per axis, plus soffits), blended by the face
 # normal. Normals are swizzled from each projection's texture axes straight to world axes, so the
 # material outputs a world-space normal (Tangent Space Normal is off).
 #
@@ -143,17 +164,20 @@ float2 uvZ = float2(p.x, p.y) / TopTile;
 
 float4 bcX = Texture2DSample(SideBC, SideBCSampler, uvX);
 float4 bcY = Texture2DSample(SideBC, SideBCSampler, uvY);
-float4 bcZ = Texture2DSample(TopBC, TopBCSampler, uvZ);
+// Soffits (downward faces) are cast against formwork like the walls, not trowelled like the floors.
+float down = step(n.z, 0.0);
+float2 uvD = float2(p.x, p.y) / SideTile;
+float4 bcZ = lerp(Texture2DSample(TopBC, TopBCSampler, uvZ), Texture2DSample(SideBC, SideBCSampler, uvD), down);
 float4 bc = bcX * w.x + bcY * w.y + bcZ * w.z;
 
 float3 ormX = Texture2DSample(SideORM, SideORMSampler, uvX).rgb;
 float3 ormY = Texture2DSample(SideORM, SideORMSampler, uvY).rgb;
-float3 ormZ = Texture2DSample(TopORM, TopORMSampler, uvZ).rgb;
+float3 ormZ = lerp(Texture2DSample(TopORM, TopORMSampler, uvZ).rgb, Texture2DSample(SideORM, SideORMSampler, uvD).rgb, down);
 float3 orm = ormX * w.x + ormY * w.y + ormZ * w.z;
 
 float3 tX = UnpackNormalMap(Texture2DSample(SideN, SideNSampler, uvX)).xyz;
 float3 tY = UnpackNormalMap(Texture2DSample(SideN, SideNSampler, uvY)).xyz;
-float3 tZ = UnpackNormalMap(Texture2DSample(TopN, TopNSampler, uvZ)).xyz;
+float3 tZ = lerp(UnpackNormalMap(Texture2DSample(TopN, TopNSampler, uvZ)).xyz, UnpackNormalMap(Texture2DSample(SideN, SideNSampler, uvD)).xyz, down);
 tX.xy *= NormalStrength; tY.xy *= NormalStrength; tZ.xy *= NormalStrength;
 // +U and +V of each projection in world axes (V is world down on the sides).
 float3 nX = float3(s.x * tX.z, tX.x, -tX.y);
@@ -214,10 +238,10 @@ def build_surface():
     custom = node(mat, unreal.MaterialExpressionCustom, -400, 300)
     custom.set_editor_property("description", "Triplanar PBR")
     custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    custom.set_editor_property("inputs", [unreal.CustomInput(input_name=n) for n, _ in inputs])
+    custom.set_editor_property("inputs", [struct(unreal.CustomInput, input_name=n) for n, _ in inputs])
     custom.set_editor_property("additional_outputs", [
-        unreal.CustomOutput(output_name="OutNormal", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
-        unreal.CustomOutput(output_name="OutORM", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+        struct(unreal.CustomOutput, output_name="OutNormal", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+        struct(unreal.CustomOutput, output_name="OutORM", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
     ])
     custom.set_editor_property("code", SURFACE_HLSL)
     for name, expr in inputs:
@@ -314,9 +338,9 @@ def build_water():
                    default_value=unreal.LinearColor(0.004, 0.007, 0.006, 1), group="Water")
     absorb = node(mat, unreal.MaterialExpressionVectorParameter, 0, 750, parameter_name="Absorption",
                   default_value=unreal.LinearColor(0.020, 0.009, 0.010, 1), group="Water")
-    link(scatter, "RGB", slw, "Scattering Coefficients")
-    link(absorb, "RGB", slw, "Absorption Coefficients")
-    link(node(mat, unreal.MaterialExpressionConstant, 0, 950, r=0.0), "", slw, "Phase G")
+    link(scatter, "RGB", slw, "ScatteringCoefficients")
+    link(absorb, "RGB", slw, "AbsorptionCoefficients")
+    link(node(mat, unreal.MaterialExpressionConstant, 0, 950, r=0.0), "", slw, "PhaseG")
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
 

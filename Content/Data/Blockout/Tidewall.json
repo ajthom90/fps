@@ -76,7 +76,7 @@
    "shape": "box",
    "collide": true,
    "side": "W",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -91,7 +91,7 @@
    "shape": "box",
    "collide": true,
    "side": "E",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -202,7 +202,7 @@
    "shape": "box",
    "collide": true,
    "side": "W",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -217,7 +217,7 @@
    "shape": "box",
    "collide": true,
    "side": "E",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -265,7 +265,7 @@
    "collide": true,
    "side": "W",
    "name": "Catwalk_W",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -281,7 +281,7 @@
    "collide": true,
    "side": "E",
    "name": "Catwalk_E",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -329,7 +329,7 @@
    "collide": true,
    "side": "W",
    "name": "Apron_W",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -345,7 +345,7 @@
    "collide": true,
    "side": "E",
    "name": "Apron_E",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -508,7 +508,7 @@
    "shape": "box",
    "collide": true,
    "side": "W",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f5f2fb"
   },
   {
@@ -523,7 +523,7 @@
    "shape": "box",
    "collide": true,
    "side": "E",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f5f2fb"
   },
   {
@@ -874,7 +874,7 @@
    "shape": "box",
    "collide": true,
    "side": "C",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -889,7 +889,7 @@
    "shape": "box",
    "collide": true,
    "side": "C",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -921,7 +921,7 @@
    "collide": true,
    "side": "C",
    "name": "BasinRim",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#f9f9f9"
   },
   {
@@ -985,7 +985,7 @@
    "collide": true,
    "side": "C",
    "name": "CraneDeck",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -1001,7 +1001,7 @@
    "collide": true,
    "side": "C",
    "name": "CraneDeck",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -1017,7 +1017,7 @@
    "collide": true,
    "side": "C",
    "name": "CraneDeck",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -1033,7 +1033,7 @@
    "collide": true,
    "side": "C",
    "name": "CraneDeck",
-   "surface": "ConcreteFloor",
+   "surface": "ConcreteFloorOpen",
    "tint": "#eff5fb"
   },
   {
@@ -7549,19 +7549,25 @@
   "ConcreteWall": {
    "material": "/Game/Materials/MI_SG_ConcreteWall.MI_SG_ConcreteWall",
    "scalars": {
-    "Wetness": 0.15
+    "Wetness": 0.3
    }
   },
   "ConcreteFloor": {
    "material": "/Game/Materials/MI_SG_ConcreteFloor.MI_SG_ConcreteFloor",
    "scalars": {
-    "Wetness": 0.25
+    "Wetness": 0.2
+   }
+  },
+  "ConcreteFloorOpen": {
+   "material": "/Game/Materials/MI_SG_ConcreteFloor.MI_SG_ConcreteFloor",
+   "scalars": {
+    "Wetness": 0.7
    }
   },
   "ConcreteFloorWet": {
    "material": "/Game/Materials/MI_SG_ConcreteFloor.MI_SG_ConcreteFloor",
    "scalars": {
-    "Wetness": 0.85
+    "Wetness": 1.0
    }
   },
   "ConcreteWet": {
@@ -7572,11 +7578,14 @@
   },
   "HazardSteel": {
    "material": "/Game/Materials/MI_SG_PaintedSteel.MI_SG_PaintedSteel",
-   "tint": "#d08a1c"
+   "tint": "#d9a21e"
   },
   "MachineSteel": {
    "material": "/Game/Materials/MI_SG_PaintedSteel.MI_SG_PaintedSteel",
-   "tint": "#47584f"
+   "tint": "#8a9e92",
+   "scalars": {
+    "SideTileMetres": 3.0
+   }
   },
   "TreadPlate": {
    "material": "/Game/Materials/MI_SG_TreadPlate.MI_SG_TreadPlate",
@@ -7607,30 +7616,45 @@
    "pitch": -20,
    "yaw": -38,
    "lux": 9,
-   "kelvin": 5200,
-   "sourceAngle": 0.8,
+   "kelvin": 7000,
+   "sourceAngle": 1.5,
    "shaftIntensity": 1.5,
-   "cloudShadowStrength": 0.8
+   "cloudShadowStrength": 0.45
   },
   "atmosphere": {
-   "mieScale": 0.012,
+   "mieScale": 0.02,
    "mieAnisotropy": 0.8,
-   "aerialPerspective": 1.5
+   "aerialPerspective": 2.0
   },
   "clouds": {
    "enabled": 1,
-   "bottomKm": 1.2,
-   "heightKm": 6,
-   "params": {}
+   "bottomKm": 0.9,
+   "heightKm": 5,
+   "params": {
+    "Cloud_GlobalCoverage": 0.2,
+    "Cloud_GlobalDensity": 0.012,
+    "Cloud_AlbedoColor": [
+     0.75,
+     0.78,
+     0.82,
+     0.5
+    ],
+    "Layout_WindControls": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
   },
   "skyLight": {
-   "intensity": 1.0
+   "intensity": 2.6
   },
   "fog": {
    "baseZ": -6,
-   "density": 0.012,
-   "heightFalloff": 0.08,
-   "startM": 15,
+   "density": 0.035,
+   "heightFalloff": 0.06,
+   "startM": 10,
    "maxOpacity": 0.9,
    "volumetric": 1,
    "scatteringDistribution": 0.6,
@@ -7638,13 +7662,13 @@
    "volumetricDistanceM": 120
   },
   "post": {
-   "exposureMinEV": -1,
-   "exposureMaxEV": 3,
-   "exposureBias": 0,
+   "exposureMinEV": -0.8,
+   "exposureMaxEV": 3.0,
+   "exposureBias": -0.3,
    "bloom": 0.5,
    "vignette": 0.3,
    "grain": 0.15,
-   "saturation": 0.92,
+   "saturation": 0.85,
    "contrast": 1.06,
    "filmToe": 0.55,
    "whiteTemp": 6500,
@@ -7654,7 +7678,7 @@
    "lumenReflectionQuality": 2
   },
   "fittings": {
-   "lumens": 900,
+   "lumens": 450,
    "kelvin": 4300,
    "emissive": 30,
    "lengthM": 1.2,
@@ -7942,6 +7966,24 @@
    "z": 1.7,
    "pitch": -2,
    "yaw": -65,
+   "top": false
+  },
+  {
+   "name": "fp_west_spawn",
+   "x": 2,
+   "y": 40,
+   "z": 1.7,
+   "pitch": 0,
+   "yaw": -35,
+   "top": false
+  },
+  {
+   "name": "fp_east_spawn",
+   "x": 138,
+   "y": 40,
+   "z": 1.7,
+   "pitch": 0,
+   "yaw": -145,
    "top": false
   }
  ]

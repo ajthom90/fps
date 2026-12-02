@@ -103,12 +103,27 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 				UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, Cloud);
 				if (ParamsCfg.IsValid())
 				{
+					// A number sets a scalar parameter; an array of 3 or 4 numbers sets a vector (RGB[A]).
 					for (const auto& Pair : ParamsCfg->Values)
 					{
+						const FName ParamName(*FString(Pair.Key));
 						double Value = 0.0;
+						const TArray<TSharedPtr<FJsonValue>>* Array = nullptr;
 						if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Value))
 						{
-							Material->SetScalarParameterValue(FName(*FString(Pair.Key)), static_cast<float>(Value));
+							Material->SetScalarParameterValue(ParamName, static_cast<float>(Value));
+						}
+						else if (Pair.Value.IsValid() && Pair.Value->TryGetArray(Array) && Array->Num() >= 3)
+						{
+							FLinearColor Vector(1.f, 1.f, 1.f, 1.f);
+							Vector.R = static_cast<float>((*Array)[0]->AsNumber());
+							Vector.G = static_cast<float>((*Array)[1]->AsNumber());
+							Vector.B = static_cast<float>((*Array)[2]->AsNumber());
+							if (Array->Num() > 3)
+							{
+								Vector.A = static_cast<float>((*Array)[3]->AsNumber());
+							}
+							Material->SetVectorParameterValue(ParamName, Vector);
 						}
 					}
 				}

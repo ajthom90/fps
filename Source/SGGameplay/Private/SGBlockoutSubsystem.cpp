@@ -67,7 +67,15 @@ namespace SGBlockoutCVars
 
 	static int32 PhotosOnStart = 0;
 	static FAutoConsoleVariableRef CVarPhotosOnStart(TEXT("sg.Blockout.PhotosOnStart"), PhotosOnStart,
-		TEXT("Standalone game: save every screenshot view in Calm and Surge to Saved/Blockout, then quit."));
+		TEXT("Standalone game: save every screenshot view to Saved/Blockout, then quit. 1: Calm and Surge. 2: Calm only."));
+
+	static FString PhotoViews;
+	static FAutoConsoleVariableRef CVarPhotoViews(TEXT("sg.Blockout.PhotoViews"), PhotoViews,
+		TEXT("Plus-separated view names (a+b; -dpcvars splits on commas) to photograph (empty: all views)."));
+
+	static float PhotoSettleSeconds = 5.f;
+	static FAutoConsoleVariableRef CVarPhotoSettleSeconds(TEXT("sg.Blockout.PhotoSettleSeconds"), PhotoSettleSeconds,
+		TEXT("Seconds each screenshot view waits for exposure and Lumen to settle before it is saved."));
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdRoutes(TEXT("sg.Blockout.Routes"),
 		TEXT("Server/standalone: measure the blockout's routes on the navmesh in Calm and Surge (ROUTE log lines). Arg 'quit' exits afterwards."),
@@ -269,7 +277,15 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		// Water and the sea are lit by the sky and must not shadow what is under them.
 		FString SurfaceName;
 		Box->TryGetStringField(TEXT("surface"), SurfaceName);
-		MeshComp->SetCastShadow(Kind != TEXT("water") && !SurfaceName.StartsWith(TEXT("Water")));
+		const bool bWater = Kind == TEXT("water") || SurfaceName.StartsWith(TEXT("Water"));
+		MeshComp->SetCastShadow(!bWater);
+		if (bWater)
+		{
+			// Keep water out of Lumen's distance fields: the 6 km sea box gets a hopelessly coarse
+			// field that blocks the sky from everything near it, and water shouldn't occlude anyway.
+			MeshComp->SetAffectDistanceFieldLighting(false);
+			MeshComp->SetAffectDynamicIndirectLighting(false);
+		}
 	}
 
 	if (World.GetNetMode() != NM_DedicatedServer)
@@ -828,7 +844,7 @@ void USGBlockoutSubsystem::PhotoStep()
 		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s done."), *PhotoLabel);
 		if (SGBlockoutCVars::PhotosOnStart > 0)
 		{
-			if (PhotoLabel == TEXT("calm"))
+			if (PhotoLabel == TEXT("calm") && SGBlockoutCVars::PhotosOnStart != 2)
 			{
 				TakePhotos(TEXT("surge"));
 			}
@@ -841,11 +857,24 @@ void USGBlockoutSubsystem::PhotoStep()
 	}
 	const TSharedPtr<FJsonObject> View = (*Views)[ViewIndex]->AsObject();
 	const FString ViewName = View->GetStringField(TEXT("name"));
+	if (!SGBlockoutCVars::PhotoViews.IsEmpty())
+	{
+		TArray<FString> Wanted;
+		SGBlockoutCVars::PhotoViews.ParseIntoArray(Wanted, TEXT("+"));
+		if (!Wanted.Contains(ViewName))
+		{
+			PhotoIndex = (ViewIndex + 1) * 2;
+			PhotoStep();
+			return;
+		}
+	}
 	if (bShoot)
 	{
 		const FString File = FPaths::ProjectSavedDir() / TEXT("Blockout") / FString::Printf(TEXT("%s-%s.png"), *ViewName, *PhotoLabel);
 		FScreenshotRequest::RequestScreenshot(File, false, false);
-		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s"), *File);
+		const double Elapsed = FPlatformTime::Seconds() - PhotoStartSeconds;
+		const double Fps = Elapsed > 0.0 ? static_cast<double>(GFrameCounter - PhotoStartFrame) / Elapsed : 0.0;
+		UE_LOG(LogSGBlockout, Log, TEXT("PHOTO %s (%.1f fps while settling)"), *File, Fps);
 	}
 	else
 	{
@@ -877,7 +906,9 @@ void USGBlockoutSubsystem::PhotoStep()
 			Hud->bShowHUD = false;
 		}
 		PC->SetViewTargetWithBlend(Camera);
+		PhotoStartFrame = GFrameCounter;
+		PhotoStartSeconds = FPlatformTime::Seconds();
 	}
 	++PhotoIndex;
-	World->GetTimerManager().SetTimer(PhotoTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::PhotoStep), bShoot ? 0.5f : 2.5f, false);
+	World->GetTimerManager().SetTimer(PhotoTimer, FTimerDelegate::CreateUObject(this, &USGBlockoutSubsystem::PhotoStep), bShoot ? 0.5f : FMath::Max(0.5f, SGBlockoutCVars::PhotoSettleSeconds), false);
 }

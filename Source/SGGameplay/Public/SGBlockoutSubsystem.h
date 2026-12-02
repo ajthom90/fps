@@ -124,6 +124,9 @@ private:
 
 	int32 PhotoIndex = -1;
 	FString PhotoLabel;
+	/** Frame counter and time when the current view was placed, for the PHOTO fps log line. */
+	uint64 PhotoStartFrame = 0;
+	double PhotoStartSeconds = 0.0;
 	TWeakObjectPtr<AActor> PhotoCamera;
 	FTimerHandle PhotoTimer;
 };

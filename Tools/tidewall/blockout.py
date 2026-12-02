@@ -465,6 +465,9 @@ views = [
     ("crane_deck", 63.5, 4.5, 8.7, -2, 0, False),
     ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
     ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
+    # Eye height at player starts: what a player sees first.
+    ("fp_west_spawn", 2, 40, 1.7, 0, -35, False),
+    ("fp_east_spawn", 138, 40, 1.7, 0, -145, False),
 ]
 
 
@@ -477,13 +480,14 @@ def _mat(name):
 
 
 surfaces = {
-    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.15}},
-    "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.25}},
+    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.3}},
+    "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.2}},
+    "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.7}},
     # The spillway, basin and dock levels are never dry.
-    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85}},
+    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0}},
     "ConcreteWet": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.6}},
-    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d08a1c"},
-    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#47584f"},
+    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d9a21e"},
+    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#8a9e92", "scalars": {"SideTileMetres": 3.0}},
     "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}},
     "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496"},
     "Container": {"material": _mat("MI_SG_Corrugated")},
@@ -498,6 +502,16 @@ def _area_tint(hex_colour, amount=0.16):
     """Floors keep a trace of their diagram colour, as paint worn into the slab, so areas still read."""
     rgb = [int(hex_colour[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
     return "#" + "".join(f"{int(round(255 * (1 - amount + amount * c))):02x}" for c in rgb)
+
+
+def covered_fraction(b):
+    """Share of a floor's top (sampled every metre) that has something solid above it within 15 m."""
+    above = [o for o in boxes if o is not b and o["kind"] in ("floor", "roof", "solid", "wall") and o["z0"] >= b["z1"] + 0.5
+             and o["z0"] <= b["z1"] + 15]
+    pts = [(b["x"] + (i + 0.5) * b["w"] / nx, b["y"] + (j + 0.5) * b["h"] / ny)
+           for nx in [max(1, int(b["w"]))] for ny in [max(1, int(b["h"]))] for i in range(nx) for j in range(ny)]
+    hit = sum(1 for (px, py) in pts if any(o["x"] <= px <= o["x"] + o["w"] and o["y"] <= py <= o["y"] + o["h"] for o in above))
+    return hit / len(pts)
 
 
 def assign_surfaces():
@@ -515,7 +529,8 @@ def assign_surfaces():
         elif kind == "roof":
             b["surface"] = "RoofSheet"
         elif kind == "floor":
-            b["surface"] = "ConcreteFloorWet" if low else "ConcreteFloor"
+            # Rain reaches the open slabs (puddles); covered floors are only damp.
+            b["surface"] = "ConcreteFloorWet" if low else ("ConcreteFloor" if covered_fraction(b) > 0.5 else "ConcreteFloorOpen")
             b["tint"] = _area_tint(b["color"])
         elif kind == "cover":
             if b["z0"] <= T + 0.01:          # the basin's concrete baffles
@@ -534,17 +549,22 @@ def assign_surfaces():
 # reaches into the hall through the south openings; the sea side is in haze. Field meanings are in
 # Source/SGGameplay/Private/SGEnvironment.cpp. Tune here, rerun this script, and restart the game.
 environment = {
-    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 5200, "sourceAngle": 0.8, "shaftIntensity": 1.5,
-            "cloudShadowStrength": 0.8},
-    "atmosphere": {"mieScale": 0.012, "mieAnisotropy": 0.8, "aerialPerspective": 1.5},
-    "clouds": {"enabled": 1, "bottomKm": 1.2, "heightKm": 6, "params": {}},
-    "skyLight": {"intensity": 1.0},
-    "fog": {"baseZ": -6, "density": 0.012, "heightFalloff": 0.08, "startM": 15, "maxOpacity": 0.9, "volumetric": 1,
+    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 7000, "sourceAngle": 1.5, "shaftIntensity": 1.5,
+            "cloudShadowStrength": 0.45},
+    "atmosphere": {"mieScale": 0.02, "mieAnisotropy": 0.8, "aerialPerspective": 2.0},
+    # Parameters of the engine's m_SimpleVolumetricCloud (numbers are scalars, [r, g, b, a] are vectors):
+    # a heavy low deck with breaks the sun comes through. Its StormClouds switch turns the sky black.
+    # The wind is off so the clouds hold still: every player gets the same light for the whole match.
+    "clouds": {"enabled": 1, "bottomKm": 0.9, "heightKm": 5, "params": {
+        "Cloud_GlobalCoverage": 0.2, "Cloud_GlobalDensity": 0.012, "Cloud_AlbedoColor": [0.75, 0.78, 0.82, 0.5],
+        "Layout_WindControls": [0, 0, 0, 0]}},
+    "skyLight": {"intensity": 2.6},
+    "fog": {"baseZ": -6, "density": 0.035, "heightFalloff": 0.06, "startM": 10, "maxOpacity": 0.9, "volumetric": 1,
             "scatteringDistribution": 0.6, "extinctionScale": 1.0, "volumetricDistanceM": 120},
-    "post": {"exposureMinEV": -1, "exposureMaxEV": 3, "exposureBias": 0, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
-             "saturation": 0.92, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
+    "post": {"exposureMinEV": -0.8, "exposureMaxEV": 3.0, "exposureBias": -0.3, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
+             "saturation": 0.85, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
              "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2},
-    "fittings": {"lumens": 900, "kelvin": 4300, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5},
+    "fittings": {"lumens": 450, "kelvin": 4300, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5},
 }
 
 

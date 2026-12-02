@@ -52,7 +52,14 @@ Console (server):
   ```
 
 - **Route times:** `sg.Blockout.Routes [quit]` (or `-dpcvars=sg.Blockout.RoutesOnStart=1` to measure once the map is built, `=2` to measure and then quit) builds the navmesh, waits for it to settle, measures every route in the JSON in Calm, switches to Surge, measures again, logs `ROUTE` lines and writes each leg's path, length and times to `Saved/Blockout/routes-<State>.json`. It changes the map's state for everyone on the server, ends in Calm, and cancels the automatic Shift, so use it on an empty server.
-- **Screenshots:** `sg.Blockout.Photo <label>` (or `-dpcvars=sg.Blockout.PhotosOnStart=1`) saves each view in the JSON to `Saved/Blockout/<view>-<label>.png`. The top view hides the roofs. Standalone game only.
+- **Screenshots:** `sg.Blockout.Photo <label>` (or `-dpcvars=sg.Blockout.PhotosOnStart=1`, or `=2` for Calm only) saves each view in the JSON to `Saved/Blockout/<view>-<label>.png`. The top view hides the roofs. Standalone game only. `sg.Blockout.PhotoViews=a+b` limits it to some views (`+`, because `-dpcvars` splits on commas), and `sg.Blockout.PhotoSettleSeconds` (default 5) is how long each view waits for exposure and Lumen before the shot. Each `PHOTO` log line gives the average fps while that view settled. For example, run windowed at 1080p:
+
+  ```bash
+  "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/Stormglass.uproject" /Game/Maps/Tidewall \
+      -game -windowed -ResX=1920 -ResY=1080 -dpcvars=sg.Blockout.PhotosOnStart=1
+  ```
+
+  The `fp_west_spawn` and `fp_east_spawn` views are at eye height on a player start. [shots/realism-1](shots/realism-1) has the set from the first realism pass.
 
 The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when routes are measured, so normal matches don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots can use it later.
 
@@ -105,8 +112,8 @@ So the doc's §9 question 5 (do defenders win too often?) is back to where the d
 
 - **Modes:** no Relay points, Groundstrike grounding zones, barriers, round flow or Shift schedule; the Shift starts on a timer or by command.
 - **Movement:** no mantle, vault, slide or crouch rules from §6.3 yet (only wading speed). Fall damage is not modelled.
-- **Shift details:** the doors slide, but pushing a player in the doorway aside (§6.1) is not implemented or tested; there is no amber flash, siren, drum spin or splash audio. The water is a coloured slab with no collision; depth comes from the subsystem.
-- **Art:** flat colours per area and point lights for interiors. Stairs are ramps. Baffles and drums are simple boxes and cylinders.
+- **Shift details:** the doors slide, but pushing a player in the doorway aside (§6.1) is not implemented or tested; there is no amber flash, siren, drum spin or splash audio. The water is a flat slab with a water material and no collision; depth comes from the subsystem.
+- **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: no trim, edges, pipes or props. Stairs are ramps. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
 - **Bots:** none yet. The navmesh setup they would use exists, but it is only built when `sg.Blockout.Routes` runs.

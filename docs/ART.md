@@ -30,12 +30,20 @@ python3 Tools/art/make_textures.py
     -ExecutePythonScript="$PWD/Tools/Editor/make_materials.py" -unattended -nosplash
 ```
 
+`make_materials.py` clears and rebuilds each material in place. Two engine quirks it works around: `delete_all_material_expressions` only removes about half the nodes per call (it edits the list it walks), and the `set_material_instance_*_parameter_value` setters always return False, so parameter names are checked against the parent instead. While it rebuilds, the log shows "Failed to compile" warnings for the half-cleared graphs; only a game run's log says whether the finished materials compile (`grep "Failed to compile"` should find nothing).
+
+Downward faces (soffits) use the side (formwork) textures, so ceilings don't show the floor's joints and oil stains.
+
 World-aligned textures stay fixed in the world, so they slide across the few pieces that move during the Shift (doors, shutters, the bridge). Real meshes with their own UVs will replace those pieces.
 
 ## Sky and lighting
 
 `SGEnvironment` (in `SGGameplay`) spawns the sun, sky atmosphere, volumetric clouds, sky light, height and volumetric fog, one unbound post-process volume and the interior light fittings on clients. Every number comes from the `environment` block of the map's JSON, which `blockout.py` writes, so the look is tuned by editing that script and restarting the game: no recompile. A map without an `environment` block gets the old flat graybox lighting.
 
-Tidewall's look: late afternoon under broken storm cloud, a low sun from the south-west, sea haze to the north. Lighting is fully dynamic (Lumen and virtual shadow maps). The baked paths the lower tiers need (DESIGN.md §3.4) are not built yet.
+Tidewall's look: late afternoon under broken storm cloud, a low sun from the south-west, sea haze to the north. The cloud material is the engine's `m_SimpleVolumetricCloud`; `environment.clouds.params` sets its parameters by name (a number for a scalar, `[r, g, b, a]` for a vector). Its wind is off (`Layout_WindControls` all zero), so the clouds and their shadows hold still: every player gets the same light for the whole match, and photo runs are repeatable. Its `StormClouds` switch turns the whole sky near-black; leave it at 0.
+
+Water boxes (the basin and the 6 km sea) are kept out of distance-field lighting. The sea's field is so coarse that it blocked the sky from every surface near it, leaving shaded walls black.
+
+Volumetric clouds are the most expensive part of the look: on the Mac Studio (uncooked `-game`, 1080p) they take a typical view from about 70 fps to about 45. Lighting is fully dynamic (Lumen and virtual shadow maps). The baked paths the lower tiers need (DESIGN.md §3.4) are not built yet.
 
 All of it is cosmetic. Fog and cloud must stay thin enough that nothing inside the 55 m sightline cap is hidden, and the visibility-parity spots in [maps/TIDEWALL.md](maps/TIDEWALL.md) §8 have not been measured with this lighting yet.
