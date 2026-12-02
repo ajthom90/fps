@@ -17,7 +17,7 @@ namespace
 	constexpr float ThumbWidth = 8.f;
 	constexpr float ThumbHeight = 20.f;
 	constexpr float TrackHeight = 3.f;
-	constexpr float RowHeight = 46.f;
+	constexpr float RowHeight = 44.f;
 	constexpr float ControlWidth = 340.f;
 	constexpr float ValueWidth = 76.f;
 }
