@@ -7,8 +7,10 @@
 class AActor;
 class ASGShiftDirector;
 class FJsonObject;
+class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UStaticMesh;
 
 USTRUCT()
 struct FSGBlockoutMap
@@ -106,6 +108,18 @@ private:
 	/** One instance per surface and tint, shared by every piece that uses it. */
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> PieceMaterials;
+
+	/** Surfaces whose material failed to load: warned about once, then drawn in graybox colours. */
+	TSet<FString> MissingSurfaces;
+
+	/** Drawn-only detail pieces, one instanced component per mesh and material (clients only). */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> DetailActor;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UInstancedStaticMeshComponent>> DetailInstances;
+
+	void AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform);
 
 	TArray<FMover> Movers;
 	TArray<TWeakObjectPtr<AActor>> Roofs;

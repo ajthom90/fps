@@ -9,7 +9,7 @@ class UMaterialInterface;
 class UPointLightComponent;
 class UStaticMeshComponent;
 
-/** How the weapon looks and moves in first person. Loaded from the weapon's tuning JSON ("View" fields). */
+/** How the weapon looks and moves in first person. Loaded from the same flat tuning JSON as the weapon's stats. */
 USTRUCT()
 struct FSGWeaponViewTuning
 {

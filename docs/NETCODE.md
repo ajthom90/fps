@@ -24,7 +24,7 @@ client claim.
 ## Movement
 
 - **Own player:** CMC client prediction and server reconciliation. Speed-changing inputs are part of the
-  saved move (sprint uses `FLAG_Custom_0`), so client and server simulate the same thing.
+  saved move (sprint uses `FLAG_Custom_0`, aiming down sights `FLAG_Custom_1`), so client and server simulate the same thing.
   Corrections are counted (`USGCharacterMovementComponent::GetCorrectionCount`) and shown on the HUD.
 - **Remote players:** snapshot interpolation (`USGSnapshotInterpolationComponent`). Clients draw them at
   `render frame = newest received frame + up to 1 frame of elapsed time − 2 snapshots`. No
@@ -89,7 +89,7 @@ and a head sphere that match their visible meshes exactly.
 - Moving-platform-relative rewind (DESIGN.md: "rewound in the platform's local space").
 - Slide, mantle, lean, vault-kick (they follow the sprint pattern).
 - Adaptive 30 Hz snapshots, bandwidth measurement, Replication Graph/Iris.
-- Projectiles, real tracer/impact VFX (debug lines for now, so Shipping builds draw none).
+- Projectiles and particle VFX. Tracers, muzzle flash and bullet marks are simple meshes and decals drawn by `USGWeaponViewComponent` ([WEAPONS.md](WEAPONS.md)).
 - Anomaly logging for anti-cheat beyond the per-shot warnings.
 
 ## Testing
@@ -103,7 +103,8 @@ Tools/netcheck-mac.sh <seconds> <lag ms each way> <lag comp 1|0> <editor|cooked>
 ```
 
 Client A strafes (`sg.Bot.Strafe 1`). Client B aims at the nearest enemy as it draws it and holds fire
-(`sg.Bot.Fire 1`) and saves a screenshot every 10 s. `Net PktLag` on both sides sets the round trip.
+(`sg.Bot.Fire 1`; the bot re-aims every tick, so it has no recoil, and its weapon spread is switched
+off so the hit counts measure hit registration rather than the cone) and saves a screenshot every 10 s. `Net PktLag` on both sides sets the round trip.
 The server logs one `SHOT` line per shot: view-time verdict, rewind, whether it hit, whether the same
 shot would have hit **without** rewind, and the distance between the rewound hitbox and where the
 client drew it (`seenErrCm`, diagnostics only). Rejected shots get a `SHOT` line with their reason.

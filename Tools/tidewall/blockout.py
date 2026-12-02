@@ -522,9 +522,9 @@ RAIL_T = 0.05
 
 def add_stair_details():
     """Draws every stair as steps with handrails. Collision stays the smooth ramp, which is hidden:
-    step tops sit within half a riser of it, so feet stay within 9 cm of what is drawn. The detail
-    pieces never collide and are appended after every colliding piece, so piece names (which the
-    network uses for movement bases) do not change."""
+    step tops sit within half a riser (9.4 cm at most) of it. Detail pieces never collide or move:
+    the game draws them as instances on clients, skips them on the dedicated server, and gives
+    them no piece name, so the names the network uses for movement bases do not change."""
     details = []
     for b in boxes:
         rp = b.get("ramp")
