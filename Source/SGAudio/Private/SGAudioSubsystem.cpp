@@ -566,15 +566,32 @@ void USGAudioSubsystem::FireTestShots(float DistanceM, int32 Count)
 	{
 		return;
 	}
+	// The shooter stands ahead, half-left, if it can see the listener from there; otherwise the volley
+	// comes from the nearest direction (turning 30 degrees at a time) that has a clear line, so the
+	// rounds really pass the listener instead of all stopping in a wall near the shooter.
+	const float DistanceCm = FMath::Max(1.f, DistanceM) * 100.f;
+	FVector Front = ListenerFront;
+	FVector Right = ListenerRight;
+	for (const float Yaw : { 0.f, 30.f, -30.f, 60.f, -60.f, 90.f, -90.f, 120.f, -120.f, 150.f, -150.f, 180.f })
+	{
+		const FVector TryFront = ListenerFront.RotateAngleAxis(Yaw, FVector::UpVector);
+		const FVector TryRight = ListenerRight.RotateAngleAxis(Yaw, FVector::UpVector);
+		if (!TraceBlocked(*World, ListenerLocation + (TryFront - TryRight * 0.2f).GetSafeNormal() * DistanceCm, ListenerLocation))
+		{
+			Front = TryFront;
+			Right = TryRight;
+			break;
+		}
+	}
 	for (int32 Index = 0; Index < FMath::Clamp(Count, 1, 60); ++Index)
 	{
 		FTimerHandle Handle;
-		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, DistanceM]()
+		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, DistanceCm, Front, Right]()
 		{
-			// From ahead, half-left; aimed 1 to 2.5 m to the right of the head and on past it. Like a
-			// real shot it stops at the first thing it hits, which may be before it reaches you.
-			const FVector Origin = ListenerLocation + (ListenerFront - ListenerRight * 0.2f).GetSafeNormal() * FMath::Max(1.f, DistanceM) * 100.f;
-			const FVector Aim = ListenerLocation + ListenerRight * FMath::FRandRange(100.f, 250.f) - ListenerFront * 1200.f - FVector(0, 0, 150.f);
+			// Aimed 1 to 2.5 m to the right of the head and on past it. Like a real shot it stops at
+			// the first thing it hits, which may be before it reaches you.
+			const FVector Origin = ListenerLocation + (Front - Right * 0.2f).GetSafeNormal() * DistanceCm;
+			const FVector Aim = ListenerLocation + Right * FMath::FRandRange(100.f, 250.f) - Front * 1200.f - FVector(0, 0, 150.f);
 			const float Range = 10000.f;
 			const FVector Direction = (Aim - Origin).GetSafeNormal();
 			FCollisionObjectQueryParams Objects;

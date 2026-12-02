@@ -96,7 +96,7 @@ A map with no entry still gets gunshots, reload and concrete footsteps (the test
 |---|---|
 | `sg.Audio.Volume 0..1` | Master volume |
 | `sg.Audio.Debug 1` | Log every sound played |
-| `sg.Audio.TestShot [metres] [shots]` | Fake incoming fire from ahead that passes beside you |
+| `sg.Audio.TestShot [metres] [shots]` | Fake incoming fire from ahead (or the nearest clear direction) that passes beside you |
 | `sg.Audio.Record [seconds] [name]` | Record the game's output to `Saved/AudioCaptures/<name>.wav` |
 | `sg.Audio.Demo [quit]` | Standalone: walk, sprint, fire, reload, splash, jump, take fire, run the Shift, wade; records `demo.wav` and logs an `AUDIODEMO` line with what played (`missingSounds` must be 0). Thunder is random and may not occur |
 

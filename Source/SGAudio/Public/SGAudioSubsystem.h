@@ -96,7 +96,10 @@ public:
 	/** Plays a shot as heard by the listener. bLocal: fired by this machine's player. */
 	void ProcessShot(const FVector& Origin, const FVector& End, bool bLocal, bool bHitPlayer, float RangeCm);
 
-	/** Fake incoming fire from straight ahead that passes just beside the listener (sg.Audio.TestShot). */
+	/**
+	 * Fake incoming fire that passes just beside the listener (sg.Audio.TestShot): from ahead, or from
+	 * the nearest direction with a clear line to the listener when ahead is walled off.
+	 */
 	void FireTestShots(float DistanceM, int32 Count);
 
 	/** Records the game's audio output to Saved/AudioCaptures/<Name>.wav (sg.Audio.Record). */
