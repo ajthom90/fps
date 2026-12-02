@@ -22,12 +22,6 @@ void ASGHUD::DrawHUD()
 	{
 		return;
 	}
-	// Looking through something else (the bot chase camera, sg.Bots.Watch): the player's own health,
-	// ammo and crosshair do not belong on that view.
-	if (PlayerOwner->GetViewTarget() != Character)
-	{
-		return;
-	}
 
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
@@ -44,6 +38,13 @@ void ASGHUD::DrawHUD()
 			const FString Banner = FString::Printf(TEXT("TURBINE SURGE IN %d"), FMath::CeilToInt(-Since.GetValue()));
 			DrawText(Banner, FLinearColor(1.f, 0.65f, 0.15f), Center.X - 170.f * Scale, 120.f * Scale, Font, 1.8f * Scale);
 		}
+	}
+
+	// Looking through something else (the bot chase camera, sg.Bots.Watch): the player's own health,
+	// ammo and crosshair do not belong on that view. The Shift warning above is the map's, and stays.
+	if (PlayerOwner->GetViewTarget() != Character)
+	{
+		return;
 	}
 
 	// Crosshair: its gap is the cone the next shot falls in, at the current field of view. It fades
