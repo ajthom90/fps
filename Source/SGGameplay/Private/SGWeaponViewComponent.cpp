@@ -19,10 +19,13 @@
 
 namespace
 {
-	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* EmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
+	const TCHAR* ViewSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+	const TCHAR* ViewCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* ViewEmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
 	const TCHAR* MarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMark.M_SG_BulletMark");
+	const TCHAR* SteelMarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMarkSteel.M_SG_BulletMarkSteel");
+	// USGBlockoutSubsystem tags each piece with its surface's mark.
+	const FName SteelMarkTag(TEXT("SGMark.steel"));
 	const FLinearColor TracerColor(1.f, 0.62f, 0.25f);
 	constexpr int32 TracerPool = 12;
 
@@ -110,21 +113,24 @@ void USGWeaponViewComponent::BeginPlay()
 	}
 	// Looked up once per run, not per character: a missing asset (a build without /Game/Materials)
 	// then costs one log line, not one for every spawn.
-	static TWeakObjectPtr<UMaterialInterface> SharedEmissive, SharedMark;
+	static TWeakObjectPtr<UMaterialInterface> SharedEmissive, SharedMark, SharedSteelMark;
 	static bool bLookedUp = false;
-	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale())
+	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale() || SharedSteelMark.IsStale())
 	{
 		bLookedUp = true;
-		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, ViewEmissiveMaterialPath);
 		SharedMark = LoadObject<UMaterialInterface>(nullptr, MarkMaterialPath);
+		SharedSteelMark = LoadObject<UMaterialInterface>(nullptr, SteelMarkMaterialPath);
 	}
 	EmissiveMaterial = SharedEmissive.Get();
 	MarkMaterial = SharedMark.Get();
+	// Without the steel mark (an older content build), steel takes the masonry one.
+	SteelMarkMaterial = SharedSteelMark.IsValid() ? SharedSteelMark.Get() : SharedMark.Get();
 
 	Tracers.SetNum(TracerPool);
 	for (FTracer& Tracer : Tracers)
 	{
-		UStaticMeshComponent* Mesh = MakeFxMesh(CylinderPath, TracerColor, 80.f);
+		UStaticMeshComponent* Mesh = MakeFxMesh(ViewCylinderPath, TracerColor, 80.f);
 		TracerMeshes.Add(Mesh);
 		Tracer.Mesh = Mesh;
 	}
@@ -144,7 +150,7 @@ void USGWeaponViewComponent::BeginPlay()
 		FlashLight->SetVisibility(false);
 		FlashLight->RegisterComponent();
 
-		FlashMesh = MakeFxMesh(SpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
+		FlashMesh = MakeFxMesh(ViewSpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
 	}
 }
 
@@ -238,7 +244,7 @@ void USGWeaponViewComponent::OnLocalShot()
 	FlashTimeLeft = Tuning.FlashSeconds;
 }
 
-void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, bool bOnHiddenSurface)
+void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, const UPrimitiveComponent* HitComponent)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer)
@@ -268,7 +274,9 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 
 	if (bWorldImpact)
 	{
-		if (UMaterialInterface* Mark = MarkMaterial)
+		const bool bSteel = HitComponent && HitComponent->ComponentHasTag(SteelMarkTag);
+		const bool bOnHiddenSurface = HitComponent && HitComponent->GetOwner() && HitComponent->GetOwner()->IsHidden();
+		if (UMaterialInterface* Mark = bSteel ? SteelMarkMaterial : MarkMaterial)
 		{
 			const float Size = Tuning.MarkSizeCm * FMath::FRandRange(0.8f, 1.25f);
 			// A decal projects along its X axis; a random roll stops rows of identical marks.
@@ -276,7 +284,9 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 			Rotation.Roll = FMath::FRandRange(0.f, 360.f);
 			// A stair collides as a hidden ramp up to half a riser from the treads that are drawn, so a
 			// mark there reaches further along its axis and lands on the step, not in the air.
-			const float Depth = bOnHiddenSurface ? 14.f : 4.f;
+			// Elsewhere it reaches 6 cm, enough to show on the thin drawn-only trim (door frames, plinths,
+			// copings) that stands up to 5 cm proud of the wall the shot really stopped on.
+			const float Depth = bOnHiddenSurface ? 14.f : 6.f;
 			if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(Depth, Size, Size), End, Rotation, Tuning.MarkSeconds))
 			{
 				RememberMark(World, Decal);

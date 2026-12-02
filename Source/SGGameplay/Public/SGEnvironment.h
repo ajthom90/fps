@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class FJsonObject;
+class FJsonValue;
 class UWorld;
 
 /**
@@ -17,6 +18,9 @@ namespace SGEnvironment
 {
 	/** Spawns the outdoor lighting. Missing fields fall back to the defaults in the .cpp. */
 	SGGAMEPLAY_API void SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Environment);
+
+	/** Spawns the falling rain (ASGRainActor) when the environment's "rain" block enables it. Boxes: the map's pieces, so rain stops under roofs. */
+	SGGAMEPLAY_API void SpawnRain(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const TArray<TSharedPtr<FJsonValue>>& Boxes);
 
 	/** Spawns one interior light with a visible, glowing fitting. Radius in cm. */
 	SGGAMEPLAY_API void SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& Environment, const FVector& Location, float RadiusCm);
