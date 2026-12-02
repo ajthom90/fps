@@ -3,22 +3,239 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/NetDriver.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Menu/SSGMenu.h"
+#include "Misc/Paths.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
+#include "SGPlayerController.h"
 #include "SGShiftDirector.h"
 #include "SGTypes.h"
+#include "SGUserSettings.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSGMenu, Log, All);
+
+namespace
+{
+	// Why the last connection ended, kept across the map change back to the front end, where the main menu takes it.
+	FString PendingNotice;
+
+	void ListenForConnectionProblems()
+	{
+		static bool bListening = false;
+		if (bListening || !GEngine)
+		{
+			return;
+		}
+		bListening = true;
+		GEngine->OnNetworkFailure().AddLambda([](UWorld*, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
+		{
+			PendingNotice = FString::Printf(TEXT("Connection problem: %s"), Error.IsEmpty() ? ENetworkFailure::ToString(Type) : *Error);
+			UE_LOG(LogSGMenu, Warning, TEXT("%s"), *PendingNotice);
+		});
+		GEngine->OnTravelFailure().AddLambda([](UWorld*, ETravelFailure::Type Type, const FString& Error)
+		{
+			PendingNotice = FString::Printf(TEXT("Could not load the game: %s"), Error.IsEmpty() ? ETravelFailure::ToString(Type) : *Error);
+			UE_LOG(LogSGMenu, Warning, TEXT("%s"), *PendingNotice);
+		});
+	}
+
+#if !UE_BUILD_SHIPPING
+	int32 Tour = 0;
+	FAutoConsoleVariableRef CVarTour(TEXT("sg.UI.Tour"), Tour,
+		TEXT("Test only, set at launch with -dpcvars: show each menu screen in turn and save a screenshot of each to Saved/Demo (2 = quit afterwards)."));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdMenu(TEXT("sg.UI.Menu"),
+		TEXT("Open or close the menu. Arg: home, controls, video, audio or close (default: toggle)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			ASGHUD* Hud = PC ? Cast<ASGHUD>(PC->GetHUD()) : nullptr;
+			if (!Hud)
+			{
+				return;
+			}
+			const FString Arg = Args.Num() > 0 ? Args[0].ToLower() : FString();
+			if (Arg == TEXT("close")) { Hud->CloseMenu(); }
+			else if (Arg == TEXT("home")) { Hud->OpenMenu(ESGMenuScreen::Home); }
+			else if (Arg == TEXT("controls")) { Hud->OpenMenu(ESGMenuScreen::SettingsControls); }
+			else if (Arg == TEXT("video")) { Hud->OpenMenu(ESGMenuScreen::SettingsVideo); }
+			else if (Arg == TEXT("audio")) { Hud->OpenMenu(ESGMenuScreen::SettingsAudio); }
+			else { Hud->ToggleMenu(); }
+		}));
+#endif
+}
+
+bool ASGHUD::IsFrontEnd() const
+{
+	// Config/DefaultEngine.ini adds ?frontend to the default map (ASGGameMode::InitGame has the details).
+	const UWorld* World = GetWorld();
+	return World && World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("frontend"));
+}
+
+void ASGHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	SGUserSettings::Load();
+	ListenForConnectionProblems();
+	if (ASGPlayerController* PC = Cast<ASGPlayerController>(PlayerOwner))
+	{
+		MenuRequestedHandle = PC->OnMenuRequested.AddUObject(this, &ASGHUD::ToggleMenu);
+	}
+	if (IsFrontEnd())
+	{
+		OpenMenu(ESGMenuScreen::Home);
+	}
+	else
+	{
+		// Joined or started a game: an old problem is no longer news.
+		PendingNotice.Reset();
+	}
+#if !UE_BUILD_SHIPPING
+	if (Tour > 0)
+	{
+		StartTour(Tour >= 2);
+	}
+#endif
+}
+
+void ASGHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ASGPlayerController* PC = Cast<ASGPlayerController>(PlayerOwner))
+	{
+		PC->OnMenuRequested.Remove(MenuRequestedHandle);
+	}
+	// The widget lives in the viewport, not the world: without this it would outlast the map.
+	if (Menu.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+	}
+	Menu.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ASGHUD::OpenMenu(ESGMenuScreen Screen)
+{
+	if (!PlayerOwner || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (!Menu.IsValid())
+	{
+		const bool bFrontEnd = IsFrontEnd();
+		Menu = SNew(SSGMenu)
+			.Player(PlayerOwner)
+			.FrontEnd(bFrontEnd)
+			.TakeNotice_Lambda([]()
+			{
+				FString Notice = MoveTemp(PendingNotice);
+				PendingNotice.Reset();
+				return Notice;
+			})
+			.OnResume(FSimpleDelegate::CreateUObject(this, &ASGHUD::CloseMenu));
+		GEngine->GameViewport->AddViewportWidgetContent(Menu.ToSharedRef(), 100);
+
+		// Input goes to the menu alone, so let go of whatever the player was holding.
+		if (ASGPlayerController* PC = Cast<ASGPlayerController>(PlayerOwner))
+		{
+			PC->ReleaseHeldInput();
+		}
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Menu);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PlayerOwner->SetInputMode(Mode);
+		PlayerOwner->SetShowMouseCursor(true);
+	}
+	Menu->ShowScreen(Screen);
+}
+
+void ASGHUD::CloseMenu()
+{
+	// The front end has nothing behind the menu to go back to.
+	if (!Menu.IsValid() || IsFrontEnd())
+	{
+		return;
+	}
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+	}
+	Menu.Reset();
+	SGUserSettings::Flush();
+	if (PlayerOwner)
+	{
+		PlayerOwner->SetInputMode(FInputModeGameOnly());
+		PlayerOwner->SetShowMouseCursor(false);
+	}
+}
+
+void ASGHUD::ToggleMenu()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenu();
+	}
+	else
+	{
+		OpenMenu(ESGMenuScreen::Home);
+	}
+}
+
+void ASGHUD::StartTour(bool bQuitWhenDone)
+{
+	TourIndex = 0;
+	bTourQuits = bQuitWhenDone;
+	// Long enough for a runtime-built map to appear behind the pause menu.
+	GetWorldTimerManager().SetTimer(TourTimer, this, &ASGHUD::TourStep, 1.5f, true, IsFrontEnd() ? 3.f : 8.f);
+}
+
+void ASGHUD::TourStep()
+{
+	static const TCHAR* const Names[] = { TEXT("home"), TEXT("controls"), TEXT("video"), TEXT("audio") };
+	static const ESGMenuScreen ScreensToShow[] = { ESGMenuScreen::Home, ESGMenuScreen::SettingsControls, ESGMenuScreen::SettingsVideo, ESGMenuScreen::SettingsAudio };
+	// Odd steps photograph what the even step before them put up, once it has had a few frames to draw.
+	const int32 Screen = TourIndex / 2;
+	if (Screen >= UE_ARRAY_COUNT(Names))
+	{
+		GetWorldTimerManager().ClearTimer(TourTimer);
+		CloseMenu();
+		if (bTourQuits)
+		{
+			UKismetSystemLibrary::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
+		}
+		return;
+	}
+	if (TourIndex % 2 == 0)
+	{
+		OpenMenu(ScreensToShow[Screen]);
+	}
+	else
+	{
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Demo") / FString::Printf(TEXT("menu_%s_%s.png"), IsFrontEnd() ? TEXT("main") : TEXT("pause"), Names[Screen]);
+		FScreenshotRequest::RequestScreenshot(File, /*bShowUI*/ true, /*bAddFilenameSuffix*/ false);
+		UE_LOG(LogSGMenu, Log, TEXT("MENUTOUR screenshot %s"), *File);
+	}
+	++TourIndex;
+}
 
 void ASGHUD::DrawHUD()
 {
 	Super::DrawHUD();
 
+	// The menu covers the screen; the HUD would only show through the blur.
 	const ASGCharacter* Character = PlayerOwner ? PlayerOwner->GetPawn<ASGCharacter>() : nullptr;
-	if (!Canvas || !Character)
+	if (!Canvas || !Character || IsMenuOpen())
 	{
 		return;
 	}

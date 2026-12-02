@@ -94,7 +94,8 @@ A map with no entry still gets gunshots, reload and concrete footsteps (the test
 
 | Command | What it does |
 |---|---|
-| `sg.Audio.Volume 0..1` | Master volume |
+| `sg.Audio.Volume 0..1` | Master volume (the Audio tab of the settings menu; saved per machine) |
+| `sg.Audio.EffectsVolume 0..1`, `sg.Audio.AmbienceVolume 0..1` | Effects (weapons, footsteps, impacts, siren, doors) and ambience (weather, sea, turbines, channel water, thunder) |
 | `sg.Audio.Debug 1` | Log every sound played |
 | `sg.Audio.TestShot [metres] [shots]` | Fake incoming fire from ahead (or the nearest clear direction) that passes beside you |
 | `sg.Audio.Record [seconds] [name]` | Record the game's output to `Saved/AudioCaptures/<name>.wav` |
@@ -107,7 +108,7 @@ UnrealEditor Stormglass.uproject /Game/Maps/Tidewall -game -windowed -ExecCmds="
 ## Not done yet
 
 - Other players' reloads are silent: reload state replicates to the owner only.
-- No volume sliders in a settings menu; `sg.Audio.Volume` is the only control.
+- The volume sliders (master, effects, ambience) scale what the audio subsystem plays; there are no engine sound classes or mixes behind them yet.
 - One weapon, so one gunshot set. The layering is per weapon group name and ready for more.
 - No voice, music or UI sounds.
 - Indoor gunshot tails carry their own room and also feed the hall reverb; fine for now, one of

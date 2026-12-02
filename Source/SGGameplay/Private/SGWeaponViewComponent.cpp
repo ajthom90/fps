@@ -14,6 +14,7 @@
 #include "SGCharacterMovementComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGTuning.h"
+#include "SGUserSettings.h"
 #include "UObject/Package.h"
 
 namespace
@@ -192,6 +193,20 @@ FVector USGWeaponViewComponent::GetMuzzleLocation() const
 	return Pawn ? Pawn->GetPawnViewLocation() : GetOwner()->GetActorLocation();
 }
 
+float USGWeaponViewComponent::GetHipFov() const
+{
+	// The player's choice (sg.View.Fov); the tuned BaseFov is the value the weapon was laid out at.
+	return SGUserSettings::Get(ESGSetting::FieldOfView);
+}
+
+float USGWeaponViewComponent::GetAimFov(float TunedAimFov) const
+{
+	// Aiming keeps the weapon's zoom factor at any field of view, so a wider view does not weaken the sights.
+	const float TunedHip = FMath::Tan(FMath::DegreesToRadians(Tuning.BaseFov * 0.5f));
+	const float Zoom = FMath::Tan(FMath::DegreesToRadians(TunedAimFov * 0.5f)) / FMath::Max(TunedHip, KINDA_SMALL_NUMBER);
+	return 2.f * FMath::RadiansToDegrees(FMath::Atan(Zoom * FMath::Tan(FMath::DegreesToRadians(GetHipFov() * 0.5f))));
+}
+
 float USGWeaponViewComponent::GetLookScale() const
 {
 	// From the aim blend alone. The camera's live field of view also widens in a sprint and
@@ -202,8 +217,9 @@ float USGWeaponViewComponent::GetLookScale() const
 		return 1.f;
 	}
 	const float Aim = FMath::SmoothStep(0.f, 1.f, Weapon->GetAdsAlpha());
-	const float Fov = FMath::Lerp(Tuning.BaseFov, Weapon->GetStats().AdsFov, Aim);
-	const float Base = FMath::Tan(FMath::DegreesToRadians(Tuning.BaseFov * 0.5f));
+	const float HipFov = GetHipFov();
+	const float Fov = FMath::Lerp(HipFov, GetAimFov(Weapon->GetStats().AdsFov), Aim);
+	const float Base = FMath::Tan(FMath::DegreesToRadians(HipFov * 0.5f));
 	return FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f)) / FMath::Max(Base, KINDA_SMALL_NUMBER);
 }
 
@@ -368,7 +384,7 @@ void USGWeaponViewComponent::TickViewModel(float DeltaTime)
 
 	// The view itself: zoom, a touch of roll and lens push per shot, and the landing dip. No pitch
 	// or yaw is added here, so the centre of the screen is always where the next shot goes.
-	const float Fov = FMath::Lerp(Tuning.BaseFov + 3.f * SprintAlpha, Weapon->GetStats().AdsFov, Aim) + FovPunch;
+	const float Fov = FMath::Lerp(GetHipFov() + 3.f * SprintAlpha, GetAimFov(Weapon->GetStats().AdsFov), Aim) + FovPunch;
 	Camera->SetFieldOfView(Fov);
 	Camera->ClearAdditiveOffset();
 	Camera->AddAdditiveOffset(FTransform(FRotator(0.f, 0.f, ViewRoll.Value.X * 0.25f), FVector(0.f, 0.f, Landing.Value.Z * 0.35f)), 0.f);

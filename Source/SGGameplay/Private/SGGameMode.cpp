@@ -2,6 +2,7 @@
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 #include "SGCharacter.h"
 #include "SGHealthComponent.h"
 #include "SGPlayerController.h"
@@ -16,6 +17,24 @@ ASGGameMode::ASGGameMode()
 	PlayerControllerClass = ASGPlayerController::StaticClass();
 	// The HUD is chosen on the client (ASGPlayerController::ClientHUDClass).
 	HUDClass = nullptr;
+}
+
+void ASGGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	// Config/DefaultEngine.ini adds ?frontend when the game starts without a map or an address, and
+	// the engine adds it again when it falls back to the default map after a failed or lost connection.
+	// A server started without a map gets the option too and must still run a game.
+	bFrontEnd = GetNetMode() == NM_Standalone && UGameplayStatics::HasOption(Options, TEXT("frontend"));
+}
+
+void ASGGameMode::RestartPlayer(AController* NewPlayer)
+{
+	// Nobody plays on the front end: the main menu (SGUI) covers the screen.
+	if (!bFrontEnd)
+	{
+		Super::RestartPlayer(NewPlayer);
+	}
 }
 
 void ASGGameMode::SetPlayerDefaults(APawn* PlayerPawn)
