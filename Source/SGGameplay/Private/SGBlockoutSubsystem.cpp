@@ -296,6 +296,14 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		}
 	}
 
+	// A piece can be collision only: stairs collide as a ramp and are drawn as separate steps.
+	bool bHidden = false;
+	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden)
+	{
+		Actor->SetActorHiddenInGame(true);
+		MeshComp->SetCastShadow(false);
+	}
+
 	if (Kind == TEXT("roof"))
 	{
 		Roofs.Add(Actor);
