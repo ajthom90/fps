@@ -52,8 +52,9 @@ void USGWeaponViewComponent::Setup(UCameraComponent* InCamera, UStaticMeshCompon
 
 bool USGWeaponViewComponent::IsLocallyControlled() const
 {
+	// The local human only: a bot is locally controlled on its server, but has no first-person view.
 	const APawn* Pawn = Cast<APawn>(GetOwner());
-	return Pawn && Pawn->IsLocallyControlled();
+	return Pawn && Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled();
 }
 
 void USGWeaponViewComponent::BeginPlay()
@@ -206,7 +207,7 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 				Tracer.Direction = Delta / Distance;
 				Tracer.Distance = Distance;
 				// The owner's tracer starts a little way out, so it does not flash across the sights.
-				Tracer.Travelled = bLocal ? 120.f : 0.f;
+				Tracer.Travelled = bLocal && IsLocallyControlled() ? 120.f : 0.f;
 				break;
 			}
 		}

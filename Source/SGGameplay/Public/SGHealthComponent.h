@@ -5,6 +5,7 @@
 #include "SGHealthComponent.generated.h"
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FSGOnDeath, AActor* /*Victim*/, AController* /*Killer*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FSGOnDamaged, AActor* /*Victim*/, float /*Amount*/, AController* /*Instigator*/);
 
 /** Server-owned health. Clients only read the replicated value. */
 UCLASS(ClassGroup = (Stormglass), meta = (BlueprintSpawnableComponent))
@@ -24,6 +25,9 @@ public:
 
 	/** Fires on the server when health reaches zero. */
 	FSGOnDeath OnDeath;
+
+	/** Fires on the server for every hit that takes health, the killing one included (before OnDeath). */
+	FSGOnDamaged OnDamaged;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

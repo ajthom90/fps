@@ -186,7 +186,8 @@ void ASGCharacter::RefreshLocalLook()
 		return;
 	}
 	// Every other player is an enemy until teams exist.
-	const bool bLocal = IsLocallyControlled();
+	// A bot is "locally controlled" on the server that runs it, but nobody looks through its eyes.
+	const bool bLocal = IsLocallyControlled() && IsPlayerControlled();
 	Figure->SetAccentColor(bLocal ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f));
 	if (bLocal && FirstPersonRifle.IsEmpty())
 	{

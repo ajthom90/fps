@@ -1,0 +1,71 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "SGBotSubsystem.generated.h"
+
+class ACameraActor;
+class APlayerStart;
+class ASGBotController;
+
+DECLARE_LOG_CATEGORY_EXTERN(LogSGBots, Log, All);
+
+/**
+ * Adds and removes bots on a server, listen server or standalone game (docs/BOTS.md).
+ *
+ *   sg.Bots.Add [count] [profile] [team]   add bots (defaults: 1, sg.Bots.Profile, team 1)
+ *   sg.Bots.Remove [count|all]             remove the newest bots
+ *   sg.Bots.Stats                          log one BOTSTATS line per bot
+ *   sg.Bots.Watch [index|off]              follow a bot with a chase camera (listen host or standalone)
+ *   sg.Bots.Count / sg.Bots.Teams          bots to add when a map starts, and how many teams to split them over
+ *
+ * Bots on one team do not fight each other; human players are team 0. Team 255 is free-for-all.
+ * Until game modes have teams, a bot team's side of the map is its team number's parity: odd teams
+ * use the odd-numbered starts (East on Tidewall), even teams the even ones.
+ */
+UCLASS()
+class SGGAMEPLAY_API USGBotSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** Server: adds bots. Returns how many were added. */
+	int32 AddBots(int32 Count, const FString& Profile, uint8 Team);
+	/** Server: removes the newest Count bots (all of them when negative). */
+	void RemoveBots(int32 Count);
+	int32 GetBotCount() const;
+	void LogStats() const;
+	/** Follows bot Index with a chase camera on the local player's screen; negative returns the view. */
+	void Watch(int32 Index);
+
+	/** Places bots walk between when they have nothing better to do: the map's named places and its starts. */
+	void GetRoamPoints(TArray<FVector>& OutPoints) const;
+
+	/** Picks the start spot for a bot's next life: on its team's side, as far from its enemies as that side allows. */
+	void ChooseStart(ASGBotController* Bot) const;
+
+	static bool IsDebugEnabled();
+	static bool IsLogEnabled();
+	/** sg.Bots.IgnoreHumans: bots treat human players as friends (for watching bots fight each other). */
+	static bool IgnoresHumans();
+
+private:
+	void AddStartupBots();
+	void TickWatch();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<ASGBotController>> Bots;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ACameraActor> WatchCamera;
+
+	int32 WatchIndex = INDEX_NONE;
+	double NextStatsTime = 0.0;
+	bool bWarnedNoNavigation = false;
+	FTimerHandle StartupTimer;
+};

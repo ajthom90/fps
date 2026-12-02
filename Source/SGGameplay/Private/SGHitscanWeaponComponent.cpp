@@ -15,6 +15,7 @@
 #include "SGHitboxComponent.h"
 #include "SGLagCompensationSubsystem.h"
 #include "SGNetTimeline.h"
+#include "SGNoiseSubsystem.h"
 #include "SGTuning.h"
 #include "SGWeaponViewComponent.h"
 #include "TimerManager.h"
@@ -475,6 +476,13 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 			bKilled = VictimHealth->IsDead();
 		}
 		ClientConfirmHit(Shot.ShotId, Damage, bHeadshot, bKilled);
+	}
+
+	// What the shot sounded like to anything listening on the server (bots): the report at the muzzle
+	// and the round passing along its path.
+	if (USGNoiseSubsystem* Noise = World->GetSubsystem<USGNoiseSubsystem>())
+	{
+		Noise->ReportShot(Pawn, Origin, Origin + Direction * (Hit.IsSet() ? Hit->Distance : WorldDistance));
 	}
 
 	if (SGWeaponCVars::LogShots)

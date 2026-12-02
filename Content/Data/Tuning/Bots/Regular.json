@@ -1,0 +1,31 @@
+{
+	"SightRangeCm": 9000,
+	"SightHalfAngleDeg": 85,
+	"NoticeSeconds": 0.3,
+	"ReactionSeconds": 0.28,
+	"MemorySeconds": 12,
+	"GunshotHearingCm": 7000,
+	"FootstepHearingCm": 1300,
+	"SprintHearingCm": 2200,
+
+	"AimSmoothingSeconds": 0.11,
+	"TurnSpeedDegPerSec": 400,
+	"AimErrorDeg": 0.8,
+	"AimErrorFirstScale": 2.5,
+	"AimSettleSeconds": 0.7,
+	"AimErrorPerTargetSpeed": 0.12,
+	"FlinchDeg": 2.0,
+	"RecoilControl": 0.5,
+	"HeadshotChance": 0.15,
+
+	"BurstPauseNear": 0.15,
+	"BurstPauseFar": 0.6,
+
+	"CoverSeeking": 0.5,
+	"CoverHealthFraction": 0.5,
+	"HoldSecondsMin": 0.8,
+	"HoldSecondsMax": 2.2,
+	"PeekSecondsMin": 1.0,
+	"PeekSecondsMax": 2.4,
+	"LostSeconds": 1.6
+}
