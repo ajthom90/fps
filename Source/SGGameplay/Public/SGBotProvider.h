@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+class AController;
 class UWorld;
 
 /**
@@ -22,6 +23,12 @@ public:
 	virtual void RemoveBots(UWorld* World, int32 Count) = 0;
 
 	virtual int32 GetBotCount(const UWorld* World) const = 0;
+
+	/**
+	 * Called by the game mode just before it respawns any controller. If it is a bot, this picks the
+	 * start for its next life from where everyone is now; other controllers are left alone.
+	 */
+	virtual void PrepareRespawn(AController* Controller) = 0;
 
 	/** The registered implementation, or null in a build without SGAI. */
 	static ISGBotProvider* Get();

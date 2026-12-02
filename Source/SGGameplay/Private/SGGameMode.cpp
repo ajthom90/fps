@@ -2,6 +2,7 @@
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "SGBotProvider.h"
 #include "SGCharacter.h"
 #include "SGHealthComponent.h"
 #include "SGPlayerController.h"
@@ -35,6 +36,7 @@ void ASGGameMode::HandlePawnDeath(AActor* Victim, AController* Killer)
 		return;
 	}
 	UE_LOG(LogSGGameMode, Log, TEXT("KILL victim=%s killer=%s"), *GetNameSafe(Victim), Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("none"));
+	OnPawnKilled.Broadcast(Victim, Killer);
 	Character->HandleDeath();
 
 	FTimerHandle Handle;
@@ -51,6 +53,11 @@ void ASGGameMode::Respawn(TWeakObjectPtr<AController> Controller)
 	{
 		Controller->UnPossess();
 		Old->Destroy();
+	}
+	if (ISGBotProvider* Bots = ISGBotProvider::Get())
+	{
+		// A bot picks its start now, from where everyone is at this moment.
+		Bots->PrepareRespawn(Controller.Get());
 	}
 	RestartPlayer(Controller.Get());
 }

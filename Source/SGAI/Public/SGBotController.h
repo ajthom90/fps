@@ -66,8 +66,12 @@ public:
 	FSGBotScore GetScore() const;
 	/** One line for logs and the debug overlay. */
 	FString Describe() const;
+	/** The bot killed an enemy (USGBotSubsystem counts them; kills of its own side do not score). */
+	void AddKill() { ++Score.Kills; }
 
 	virtual void Tick(float DeltaSeconds) override;
+	/** A bot outlives a pawn that is destroyed under it (out of the world, say) and asks for a new one. */
+	virtual void PawnPendingDestroy(APawn* InPawn) override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -97,12 +101,24 @@ private:
 		FVector Velocity = FVector::ZeroVector;
 		/** When the bot last heard this enemy fire; a firing enemy is noticed sooner. */
 		double LastFiredTime = -1e9;
+		/** When this enemy last took health off the bot: whoever is hurting it comes first. */
+		double LastHurtMeTime = -1e9;
+		/** Footsteps and reports place an unseen enemy only now and then, not continuously. */
+		double LastStepHeardTime = -1e9;
+		double LastShotFixTime = -1e9;
 	};
 
 	enum class ECoverPhase : uint8 { Moving, Holding, PeekOut, Peeking, PeekBack };
 
 	// ---- Senses ----
 	void TickSenses();
+	/** Every frame: an enemy in sight is where it is now, not where the last sense tick left it. */
+	void RefreshVisible();
+	/**
+	 * A guess at where someone is from a sound or a hit: their capsule centre, off by up to ErrorCm
+	 * each way, moved onto the nearest floor the navmesh knows so the bot can go and look.
+	 */
+	FVector EstimateOnNav(const FVector& Centre, double ErrorCm) const;
 	bool IsHostile(const ASGCharacter* Other) const;
 	bool HasLineOfSight(const FVector& From, const FVector& To) const;
 	FKnown& Know(ASGCharacter* Who);
@@ -111,7 +127,7 @@ private:
 	void HandleShotNoise(const FSGShotNoise& Noise);
 	void HandleDamaged(AActor* Victim, float Amount, AController* DamageInstigator);
 	void HandleDeath(AActor* Victim, AController* Killer);
-	/** The bot is being shot at by someone at about this place. */
+	/** The bot is being shot at by someone whose capsule centre is at about this place. */
 	void NoteUnderFire(ASGCharacter* Shooter, const FVector& From);
 	/** A sound worth looking into. */
 	void NoteSound(const FVector& Where);
@@ -131,6 +147,9 @@ private:
 	bool TryEnterCover(const TCHAR* Why);
 	bool FindCover(const FVector& ThreatEye, FVector& OutCover, FVector& OutPeek, bool& bOutHasPeek) const;
 	void BeginSearch(const FVector& Around);
+	/** No route to Goal: look at it, then search around the nearest place the bot can get to. */
+	void GiveUpRoute(const FVector& Goal);
+	void RestartAfterLostPawn();
 
 	// ---- Movement ----
 	bool FindPath(const FVector& From, const FVector& To, TArray<FVector>& OutPoints, bool& bOutPartial) const;
@@ -173,15 +192,15 @@ private:
 	double SoundTime = 0.0;
 	double LastUnderFireTime = -1e9;
 	double LastDamageTime = -1e9;
-	double LastShotHeardTime = -1e9;
 
 	// Decisions
 	ESGBotState State = ESGBotState::Patrol;
 	double StateTime = 0.0;
 	double LastCombatTime = -1e9;
 	double NextRepathTime = 0.0;
+	/** Investigate and Hunt change where they are going at most twice a second. */
+	double NextGoalChangeTime = 0.0;
 	double WaitUntil = 0.0;
-	bool bPatrolSprint = false;
 	FVector GoalLocation = FVector::ZeroVector;
 	bool bGoForHead = false;
 
@@ -198,6 +217,9 @@ private:
 
 	// Search
 	TArray<FVector> SearchPoints;
+	/** Somewhere the bot could not get to: it looks that way before searching. */
+	FVector FacePoint = FVector::ZeroVector;
+	double FaceUntil = 0.0;
 
 	// Engage movement
 	float StrafeDirection = 0.f;
@@ -210,7 +232,6 @@ private:
 	bool bMoveActive = false;
 	bool bMoveSprint = false;
 	bool bMoveArrived = false;
-	bool bMoveFailed = false;
 	FVector MoveGoal = FVector::ZeroVector;
 	FVector StuckCheckLocation = FVector::ZeroVector;
 	double NextStuckCheckTime = 0.0;
@@ -231,6 +252,14 @@ private:
 	/** Where the bot is trying to point this frame (error included), and how far away that is. */
 	FRotator DesiredAim = FRotator::ZeroRotator;
 	float AimDistance = 0.f;
+	/**
+	 * The weapon's kick the bot has not pulled back yet, degrees (X pitch, Y yaw). The aim loop steers
+	 * the view without it, so recoil shows as climb that the bot's RecoilControl works off over time.
+	 */
+	FVector2D RecoilDebt = FVector2D::ZeroVector;
+	/** The view as this controller last set it; what it has moved by since is the weapon's doing. */
+	FRotator LastSetView = FRotator::ZeroRotator;
+	bool bHasLastSetView = false;
 
 	// Trigger
 	bool bFiring = false;
@@ -238,9 +267,10 @@ private:
 	int32 BurstStartShots = 0;
 	double NextBurstTime = 0.0;
 	double OffTargetSince = -1.0;
-	double LastTriggerTime = -1e9;
+	/** Highest climb during the current burst, for the burst log. */
+	float BurstPeakClimb = 0.f;
+	FTimerHandle LostPawnTimer;
 
-	// Score from finished lives; the current life's shots and hits are read from the weapon.
+	// Shots and hits from finished lives (the current life's are read from the weapon), kills and deaths in all.
 	FSGBotScore Score;
-	int32 CountedKills = 0;
 };

@@ -1,5 +1,6 @@
 #include "Engine/World.h"
 #include "Modules/ModuleManager.h"
+#include "SGBotController.h"
 #include "SGBotProvider.h"
 #include "SGBotSubsystem.h"
 
@@ -20,6 +21,15 @@ namespace
 			if (USGBotSubsystem* Bots = World ? World->GetSubsystem<USGBotSubsystem>() : nullptr)
 			{
 				Bots->RemoveBots(Count);
+			}
+		}
+
+		virtual void PrepareRespawn(AController* Controller) override
+		{
+			ASGBotController* Bot = Cast<ASGBotController>(Controller);
+			if (const USGBotSubsystem* Bots = Bot && Bot->GetWorld() ? Bot->GetWorld()->GetSubsystem<USGBotSubsystem>() : nullptr)
+			{
+				Bots->ChooseStart(Bot);
 			}
 		}
 

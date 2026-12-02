@@ -12,6 +12,7 @@
 #include "SGBlockoutSubsystem.h"
 #include "SGBotController.h"
 #include "SGCharacter.h"
+#include "SGGameMode.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY(LogSGBots);
@@ -31,7 +32,8 @@ namespace SGBotsCVars
 	static FAutoConsoleVariableRef CVarDebug(TEXT("sg.Bots.Debug"), Debug,
 		TEXT("Listen host or standalone: draw each bot's state, route, cover and where it believes its enemies are."));
 	static int32 Log = 1;
-	static FAutoConsoleVariableRef CVarLog(TEXT("sg.Bots.Log"), Log, TEXT("Server: log every bot state change."));
+	static FAutoConsoleVariableRef CVarLog(TEXT("sg.Bots.Log"), Log,
+		TEXT("Server: 1 logs every bot state change (BOT lines); 2 also logs every burst (BOTAIM lines: shots, recoil climb, how far off the aim ended)."));
 	static int32 IgnoreHumans = 0;
 	static FAutoConsoleVariableRef CVarIgnoreHumans(TEXT("sg.Bots.IgnoreHumans"), IgnoreHumans,
 		TEXT("Server: bots treat human players as friends, for watching bots fight each other."));
@@ -92,6 +94,7 @@ namespace SGBotsCVars
 
 bool USGBotSubsystem::IsDebugEnabled() { return SGBotsCVars::Debug != 0; }
 bool USGBotSubsystem::IsLogEnabled() { return SGBotsCVars::Log != 0; }
+bool USGBotSubsystem::IsBurstLogEnabled() { return SGBotsCVars::Log >= 2; }
 bool USGBotSubsystem::IgnoresHumans() { return SGBotsCVars::IgnoreHumans != 0; }
 
 bool USGBotSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -108,6 +111,10 @@ TStatId USGBotSubsystem::GetStatId() const
 void USGBotSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	if (ASGGameMode* GameMode = InWorld.GetAuthGameMode<ASGGameMode>())
+	{
+		GameMode->OnPawnKilled.AddUObject(this, &USGBotSubsystem::HandlePawnKilled);
+	}
 	if (InWorld.GetNetMode() != NM_Client && SGBotsCVars::Count > 0)
 	{
 		// A moment later, so the map's own begin-play work (the blockout and its starts) is done
@@ -133,6 +140,18 @@ void USGBotSubsystem::AddStartupBots()
 	}
 }
 
+void USGBotSubsystem::HandlePawnKilled(AActor* Victim, AController* Killer)
+{
+	// A kill scores when the victim was an enemy: not the bot itself, and not a stray round into its own side.
+	ASGBotController* Bot = Cast<ASGBotController>(Killer);
+	const APawn* VictimPawn = Cast<APawn>(Victim);
+	if (Bot && VictimPawn && VictimPawn->GetController() != Killer
+		&& SGBotMath::AreHostile(Bot->GetTeam(), ASGBotController::GetTeamOf(VictimPawn->GetController())))
+	{
+		Bot->AddKill();
+	}
+}
+
 int32 USGBotSubsystem::AddBots(int32 Count, const FString& Profile, uint8 Team)
 {
 	UWorld* World = GetWorld();
@@ -153,6 +172,7 @@ int32 USGBotSubsystem::AddBots(int32 Count, const FString& Profile, uint8 Team)
 
 	int32 Added = 0;
 	// Keep the total sane: every bot is a full player to simulate and replicate.
+	const int32 Asked = Count;
 	Count = FMath::Min(Count, 32 - GetBotCount());
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -170,6 +190,10 @@ int32 USGBotSubsystem::AddBots(int32 Count, const FString& Profile, uint8 Team)
 		++Added;
 		UE_LOG(LogSGBots, Log, TEXT("BOT added %s as %s on team %d at %s"), *GetNameSafe(Bot->GetPawn()), *Profile, int32(Team),
 			Bot->GetPawn() ? *Bot->GetPawn()->GetActorLocation().ToCompactString() : TEXT("nowhere (no pawn)"));
+	}
+	if (Added < Asked)
+	{
+		UE_LOG(LogSGBots, Warning, TEXT("BOT added %d of the %d asked for: %d is the most a server runs."), Added, Asked, 32);
 	}
 	return Added;
 }
@@ -311,6 +335,57 @@ void USGBotSubsystem::ChooseStart(ASGBotController* Bot) const
 	}
 }
 
+void USGBotSubsystem::MoveClearOfOthers(ASGCharacter* Pawn) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !Pawn)
+	{
+		return;
+	}
+	const auto IsCrowded = [World, Pawn](const FVector& At)
+	{
+		for (TActorIterator<ASGCharacter> It(World); It; ++It)
+		{
+			const FVector Apart = It->GetActorLocation() - At;
+			if (*It != Pawn && !It->IsDead() && Apart.Size2D() < 100.0 && FMath::Abs(Apart.Z) < 200.0)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	const FVector Here = Pawn->GetActorLocation();
+	if (!IsCrowded(Here))
+	{
+		return;
+	}
+	const float Radius = Pawn->GetSimpleCollisionRadius();
+	const float HalfHeight = Pawn->GetSimpleCollisionHalfHeight();
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SGBotSpawn), false, Pawn);
+	for (const float Ring : { 140.f, 280.f, 420.f })
+	{
+		for (int32 Spoke = 0; Spoke < 8; ++Spoke)
+		{
+			const float Angle = UE_TWO_PI * Spoke / 8;
+			const FVector At = Here + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Ring;
+			// Nobody there, room to stand, nothing between here and there, and floor underneath.
+			if (IsCrowded(At)
+				|| World->OverlapAnyTestByObjectType(At + FVector(0, 0, 15.f), FQuat::Identity, Objects, FCollisionShape::MakeCapsule(Radius, HalfHeight - 10.f), Params)
+				|| World->LineTraceTestByObjectType(Here, At, Objects, Params)
+				|| !World->LineTraceTestByObjectType(At, At - FVector(0, 0, HalfHeight + 60.f), Objects, Params))
+			{
+				continue;
+			}
+			Pawn->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+			UE_LOG(LogSGBots, Log, TEXT("BOT %s moved %.0f cm off a start someone was standing on"), *GetNameSafe(Pawn), Ring);
+			return;
+		}
+	}
+}
+
 void USGBotSubsystem::Watch(int32 Index)
 {
 	UWorld* World = GetWorld();
@@ -371,6 +446,14 @@ void USGBotSubsystem::TickWatch()
 void USGBotSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	// Drop bots that are gone (a controller destroyed by anything but sg.Bots.Remove), keeping the
+	// chase camera on the bot it was following.
+	if (Bots.ContainsByPredicate([](const TObjectPtr<ASGBotController>& Bot) { return !IsValid(Bot); }))
+	{
+		const ASGBotController* Watched = Bots.IsValidIndex(WatchIndex) ? Bots[WatchIndex].Get() : nullptr;
+		Bots.RemoveAll([](const TObjectPtr<ASGBotController>& Bot) { return !IsValid(Bot); });
+		WatchIndex = IsValid(Watched) ? Bots.IndexOfByKey(Watched) : INDEX_NONE;
+	}
 	if (WatchIndex != INDEX_NONE)
 	{
 		TickWatch();

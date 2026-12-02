@@ -7,6 +7,7 @@
 class ACameraActor;
 class APlayerStart;
 class ASGBotController;
+class ASGCharacter;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSGBots, Log, All);
 
@@ -49,14 +50,23 @@ public:
 	/** Picks the start spot for a bot's next life: on its team's side, as far from its enemies as that side allows. */
 	void ChooseStart(ASGBotController* Bot) const;
 
+	/**
+	 * With more bots than starts on a side, two can be given the same start. Moves a just-spawned
+	 * pawn that is standing in someone else to clear floor a step or two away.
+	 */
+	void MoveClearOfOthers(ASGCharacter* Pawn) const;
+
 	static bool IsDebugEnabled();
 	static bool IsLogEnabled();
+	/** sg.Bots.Log 2: also one BOTAIM line per burst (shots, climb, how far off the aim ended). */
+	static bool IsBurstLogEnabled();
 	/** sg.Bots.IgnoreHumans: bots treat human players as friends (for watching bots fight each other). */
 	static bool IgnoresHumans();
 
 private:
 	void AddStartupBots();
 	void TickWatch();
+	void HandlePawnKilled(AActor* Victim, AController* Killer);
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASGBotController>> Bots;

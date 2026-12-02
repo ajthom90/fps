@@ -4,6 +4,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "SGGameMode.generated.h"
 
+DECLARE_MULTICAST_DELEGATE_TwoParams(FSGOnPawnKilled, AActor* /*Victim*/, AController* /*Killer*/);
+
 /** Base server-authoritative game mode. Modes (Skirmish, Relay, Groundstrike...) derive from this. */
 UCLASS(Config = Game)
 class SGGAMEPLAY_API ASGGameMode : public AGameModeBase
@@ -15,6 +17,9 @@ public:
 
 	/** Total lag-compensation rewind allowed (latency + interpolation), DESIGN.md 3.3. */
 	float GetMaxRewindSeconds() const { return MaxRewindSeconds; }
+
+	/** Server: a character died, while it still has its controller. Killer is null for deaths nobody caused. */
+	FSGOnPawnKilled OnPawnKilled;
 
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;

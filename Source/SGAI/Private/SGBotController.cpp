@@ -3,6 +3,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameModeBase.h"
 #include "NavigationData.h"
 #include "NavigationSystem.h"
 #include "SGBotSubsystem.h"
@@ -12,6 +13,7 @@
 #include "SGHitscanWeaponComponent.h"
 #include "SGNoiseSubsystem.h"
 #include "SGTuning.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -105,7 +107,12 @@ void ASGBotController::OnPossess(APawn* InPawn)
 	SearchPoints.Reset();
 	State = ESGBotState::Patrol;
 	StateTime = GetWorld()->GetTimeSeconds();
-	WaitUntil = NextRepathTime = NextCoverSearchTime = 0.0;
+	// The first sense of a life measures time from now, not from the last life.
+	LastSenseTime = StateTime;
+	WaitUntil = NextRepathTime = NextGoalChangeTime = NextCoverSearchTime = FaceUntil = 0.0;
+	RecoilDebt = FVector2D::ZeroVector;
+	bHasLastSetView = false;
+	GetWorldTimerManager().ClearTimer(LostPawnTimer);
 	bFiring = false;
 	NextBurstTime = 0.0;
 	OffTargetSince = -1.0;
@@ -113,6 +120,48 @@ void ASGBotController::OnPossess(APawn* InPawn)
 	AimErrorScale = 1.f;
 	BaseYaw = InPawn->GetActorRotation().Yaw;
 	SetControlRotation(InPawn->GetActorRotation());
+	if (const USGBotSubsystem* Bots = GetWorld()->GetSubsystem<USGBotSubsystem>())
+	{
+		// More bots than starts on this side: do not begin the life inside a teammate.
+		Bots->MoveClearOfOthers(Bot);
+	}
+}
+
+void ASGBotController::PawnPendingDestroy(APawn* InPawn)
+{
+	// The engine destroys a controller that has no PlayerState along with its pawn. A bot is a
+	// player: it lets go of the pawn and stays.
+	if (InPawn != GetPawn())
+	{
+		return;
+	}
+	const bool bWasDead = IsValid(Bot) && Bot->IsDead();
+	const FString PawnName = GetNameSafe(InPawn);
+	UnPossess();
+	UWorld* World = GetWorld();
+	if (bWasDead || !World || World->bIsTearingDown || IsActorBeingDestroyed())
+	{
+		// Dead already: the game mode's respawn is on its way and finds this controller still here.
+		return;
+	}
+	++Score.Deaths;
+	UE_LOG(LogSGBots, Log, TEXT("BOT %s lost its pawn (destroyed, not killed); restarting"), *PawnName);
+	World->GetTimerManager().SetTimer(LostPawnTimer, this, &ASGBotController::RestartAfterLostPawn, 1.f, false);
+}
+
+void ASGBotController::RestartAfterLostPawn()
+{
+	UWorld* World = GetWorld();
+	AGameModeBase* GameMode = World ? World->GetAuthGameMode() : nullptr;
+	if (!GameMode || GetPawn())
+	{
+		return;
+	}
+	if (const USGBotSubsystem* Bots = World->GetSubsystem<USGBotSubsystem>())
+	{
+		Bots->ChooseStart(this);
+	}
+	GameMode->RestartPlayer(this);
 }
 
 void ASGBotController::OnUnPossess()
@@ -122,7 +171,6 @@ void ASGBotController::OnUnPossess()
 		const FSGWeaponClientStats& Stats = Bot->GetWeapon()->GetClientStats();
 		Score.Shots += Stats.ShotsFired;
 		Score.Hits += Stats.ConfirmedHits;
-		Score.Kills += Stats.ConfirmedKills;
 		Bot->GetWeapon()->StopFire();
 		Bot->GetHealth()->OnDamaged.Remove(DamagedHandle);
 		Bot->GetHealth()->OnDeath.Remove(DeathHandle);
@@ -139,7 +187,6 @@ FSGBotScore ASGBotController::GetScore() const
 		const FSGWeaponClientStats& Stats = Bot->GetWeapon()->GetClientStats();
 		Total.Shots += Stats.ShotsFired;
 		Total.Hits += Stats.ConfirmedHits;
-		Total.Kills += Stats.ConfirmedKills;
 	}
 	return Total;
 }
@@ -185,6 +232,7 @@ void ASGBotController::Tick(float DeltaSeconds)
 				NextSenseTime = Now + SenseInterval;
 				TickSenses();
 			}
+			RefreshVisible();
 			bHasLookPoint = false;
 			TickState(DeltaSeconds);
 			TickMove(DeltaSeconds);
@@ -253,8 +301,38 @@ ASGBotController::FKnown& ASGBotController::Know(ASGCharacter* Who)
 	}
 	FKnown& Added = Known.AddDefaulted_GetRef();
 	Added.Who = Who;
-	Added.Location = Who->GetActorLocation();
+	// Not where they are: the bot does not know that yet. Sight, a sound or a hit fills it in.
+	Added.Location = Bot ? Bot->GetActorLocation() : FVector::ZeroVector;
 	return Added;
+}
+
+void ASGBotController::RefreshVisible()
+{
+	// Line of sight is tested ten times a second; between tests an enemy in sight is followed where
+	// it goes, or the aim would chase a position up to a tenth of a second old.
+	for (FKnown& K : Known)
+	{
+		const ASGCharacter* Who = K.bVisible ? K.Who.Get() : nullptr;
+		if (Who && !Who->IsDead())
+		{
+			K.Location = Who->GetActorLocation();
+			K.Velocity = Who->GetVelocity();
+		}
+	}
+}
+
+FVector ASGBotController::EstimateOnNav(const FVector& Centre, double ErrorCm) const
+{
+	const FVector Guess = Centre + FVector(Random.FRandRange(-1.f, 1.f), Random.FRandRange(-1.f, 1.f), 0.f) * ErrorCm;
+	// A guess can land inside a wall or over the water; somewhere a person could stand is both more
+	// believable and somewhere the bot can route to. Reach as far as the guess may be wrong.
+	const float Reach = FMath::Max(150.f, float(ErrorCm));
+	FVector Floor;
+	if (ProjectToNav(Guess, Floor, FVector(Reach, Reach, 250.f)))
+	{
+		return Floor + FVector(0, 0, CapsuleHalfHeight);
+	}
+	return Guess;
 }
 
 void ASGBotController::TickSenses()
@@ -274,7 +352,7 @@ void ASGBotController::TickSenses()
 		{
 			return !K.bVisible && Now - K.LastInfoTime > Tuning.MemorySeconds;
 		}
-		return K.Awareness <= 0.f && Now - K.LastFiredTime > 3.0;
+		return K.Awareness <= 0.f && Now - K.LastFiredTime > 3.0 && Now - K.LastStepHeardTime > 3.0;
 	});
 
 	const FVector Eye = Bot->GetPawnViewLocation();
@@ -347,16 +425,20 @@ void ASGBotController::TickSenses()
 			}
 		}
 
-		// Hearing: footsteps of anyone the bot is not already watching.
+		// Hearing: footsteps of anyone the bot is not already watching. A step is noticed about once
+		// a second per walker, so the bot gets an idea of where someone is, not a track of them.
 		const FKnown* After = FindKnown(Other);
-		if (!(After && After->bVisible) && Other->GetCharacterMovement() && Other->GetCharacterMovement()->IsMovingOnGround())
+		if (!(After && After->bVisible) && Now - (After ? After->LastStepHeardTime : -1e9) >= 1.0
+			&& Other->GetCharacterMovement() && Other->GetCharacterMovement()->IsMovingOnGround()
+			&& Distance < SGBotMath::FootstepRadius(Tuning, Speed, WalkSpeed))
 		{
-			const float Radius = SGBotMath::FootstepRadius(Tuning, Speed, WalkSpeed);
-			if (Radius > 0.f && Distance < Radius)
+			// A wall in between halves how far steps carry.
+			const bool bOccluded = !bInView && !HasLineOfSight(Eye, Centre);
+			if (Distance < SGBotMath::FootstepRadius(Tuning, Speed, WalkSpeed, bOccluded))
 			{
+				Know(Other).LastStepHeardTime = Now;
 				// Footsteps give a direction and a rough distance, not a position.
-				const FVector Error = FVector(Random.FRandRange(-1.f, 1.f), Random.FRandRange(-1.f, 1.f), 0.f) * Distance * 0.15f;
-				NoteSound(Centre + Error);
+				NoteSound(EstimateOnNav(Centre, Distance * 0.3));
 			}
 		}
 	}
@@ -376,12 +458,8 @@ ASGBotController::FKnown* ASGBotController::SelectTarget()
 			continue;
 		}
 		// Nearest first; someone in sight beats someone remembered; stick with the current target
-		// unless another is clearly the better choice.
-		double KnownScore = FVector::Dist(Here, K.Location) + (K.bVisible ? 0.0 : 2500.0 + 300.0 * (Now - K.LastInfoTime));
-		if (K.Who == Target)
-		{
-			KnownScore *= 0.75;
-		}
+		// unless another is clearly the better choice; whoever is hurting the bot right now comes first.
+		const double KnownScore = SGBotMath::TargetScore(FVector::Dist(Here, K.Location), K.bVisible, Now - K.LastInfoTime, K.Who == Target, Now - K.LastHurtMeTime < 1.5);
 		if (KnownScore < BestScore)
 		{
 			BestScore = KnownScore;
@@ -406,38 +484,44 @@ void ASGBotController::HandleShotNoise(const FSGShotNoise& Noise)
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	Know(Shooter).LastFiredTime = Now;
-
-	// A round passing close says someone is shooting at the bot, and from which way.
 	const FVector Here = Bot->GetActorLocation();
+	const double Distance = FVector::Dist(Here, Noise.Origin);
+	// A round passing close says someone is shooting at the bot, and from which way.
 	double Along = 0.0;
-	if (SGBotMath::DistanceToSegment(Here, Noise.Origin, Noise.End, &Along) < Tuning.NearMissCm && Along > 150.0)
+	const bool bNearMiss = SGBotMath::DistanceToSegment(Here, Noise.Origin, Noise.End, &Along) < Tuning.NearMissCm && Along > 150.0;
+	if (!bNearMiss && Distance > Tuning.GunshotHearingCm)
 	{
-		NoteUnderFire(Shooter, Noise.Origin);
+		// Too far to hear: the bot learns nothing from it.
+		return;
+	}
+	Know(Shooter).LastFiredTime = Now;
+	const FVector ShooterCentre = Noise.Origin - FVector(0, 0, EyeAboveCentre);
+	if (bNearMiss)
+	{
+		NoteUnderFire(Shooter, ShooterCentre);
 		return;
 	}
 
-	const double Distance = FVector::Dist(Here, Noise.Origin);
-	if (Distance > Tuning.GunshotHearingCm)
-	{
-		return;
-	}
 	FKnown* K = FindKnown(Shooter);
 	if (K && K->bVisible)
 	{
 		return;
 	}
 	// A report gives a direction and a rough distance.
-	const FVector Where = Noise.Origin - FVector(0, 0, EyeAboveCentre)
-		+ FVector(Random.FRandRange(-1.f, 1.f), Random.FRandRange(-1.f, 1.f), 0.f) * Distance * 0.12;
 	if (K && K->bNoticed)
 	{
-		K->Location = Where;
+		// Someone the bot is already after: each report says they are still about, but it only
+		// re-places them now and then, or a firing enemy would be tracked through walls.
 		K->LastInfoTime = Now;
+		if (Now - K->LastShotFixTime >= 0.5)
+		{
+			K->LastShotFixTime = Now;
+			K->Location = EstimateOnNav(ShooterCentre, Distance * 0.12);
+		}
 	}
 	else
 	{
-		NoteSound(Where);
+		NoteSound(EstimateOnNav(ShooterCentre, Distance * 0.12));
 	}
 }
 
@@ -452,7 +536,8 @@ void ASGBotController::HandleDamaged(AActor* Victim, float Amount, AController* 
 	ASGCharacter* Shooter = DamageInstigator ? Cast<ASGCharacter>(DamageInstigator->GetPawn()) : nullptr;
 	if (Shooter && IsHostile(Shooter))
 	{
-		NoteUnderFire(Shooter, Shooter->GetPawnViewLocation());
+		NoteUnderFire(Shooter, Shooter->GetActorLocation());
+		Know(Shooter).LastHurtMeTime = LastDamageTime;
 	}
 }
 
@@ -460,11 +545,8 @@ void ASGBotController::HandleDeath(AActor* Victim, AController* Killer)
 {
 	++Score.Deaths;
 	UE_LOG(LogSGBots, Log, TEXT("BOT %s died in %s, killed by %s"), *GetNameSafe(Victim), BotStateName(State), Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("nobody"));
-	// The game mode respawns the bot at its start spot: choose a fresh one for the next life.
-	if (USGBotSubsystem* Bots = GetWorld()->GetSubsystem<USGBotSubsystem>())
-	{
-		Bots->ChooseStart(this);
-	}
+	// The start for the next life is chosen when the game mode respawns the bot (ISGBotProvider::PrepareRespawn),
+	// from where everyone is then, not from where they are now.
 }
 
 void ASGBotController::NoteUnderFire(ASGCharacter* Shooter, const FVector& From)
@@ -475,8 +557,7 @@ void ASGBotController::NoteUnderFire(ASGCharacter* Shooter, const FVector& From)
 	if (!K.bVisible)
 	{
 		// Being shot at gives the direction well and the distance roughly.
-		const double Distance = FVector::Dist(Bot->GetActorLocation(), From);
-		K.Location = From - FVector(0, 0, EyeAboveCentre) + FVector(Random.FRandRange(-1.f, 1.f), Random.FRandRange(-1.f, 1.f), 0.f) * Distance * 0.08;
+		K.Location = EstimateOnNav(From, FVector::Dist(Bot->GetActorLocation(), From) * 0.08);
 		K.LastInfoTime = Now;
 	}
 	if (!K.bNoticed)
@@ -507,6 +588,7 @@ void ASGBotController::SetState(ESGBotState NewState, const TCHAR* Why)
 	StateTime = GetWorld()->GetTimeSeconds();
 	StopMove();
 	NextRepathTime = 0.0;
+	NextGoalChangeTime = 0.0;
 	WaitUntil = 0.0;
 	StrafeDirection = 0.f;
 	NextStrafeChangeTime = 0.0;
@@ -520,6 +602,8 @@ void ASGBotController::EnterCombat(FKnown& Enemy)
 	{
 		bGoForHead = Random.FRand() < Tuning.HeadshotChance;
 	}
+	// Where the fight is, for whichever state comes next (Hunt goes there, a failed hunt searches there).
+	GoalLocation = Enemy.Location;
 	// Shot at by someone it cannot see: get out of the line of fire first.
 	if (!Enemy.bVisible && Now - LastUnderFireTime < 1.0 && TryEnterCover(TEXT("shot at from out of sight")))
 	{
@@ -541,7 +625,9 @@ void ASGBotController::TickState(float DeltaSeconds)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	FKnown* Enemy = SelectTarget();
-	if (bHasSound && Now - SoundTime > 8.0)
+	// A sound not acted on goes stale. One the bot is already on its way to stays until it gets there
+	// (TickInvestigate has its own time limit).
+	if (bHasSound && State != ESGBotState::Investigate && Now - SoundTime > 8.0)
 	{
 		bHasSound = false;
 	}
@@ -658,13 +744,27 @@ void ASGBotController::TickInvestigate()
 		BeginSearch(GoalLocation);
 		return;
 	}
-	const bool bFirst = Now - StateTime < KINDA_SMALL_NUMBER && !IsMoving();
-	if (bFirst || FVector::Dist(SoundLocation, GoalLocation) > 300.f || (!IsMoving() && !bMoveArrived && Now >= NextRepathTime))
+	if (Now - StateTime < 0.5)
+	{
+		// First turn to face it; then go.
+		LookAt(SoundLocation + FVector(0, 0, 40.f));
+		return;
+	}
+	// A new sound moves the goal, but not more than twice a second: each change is a new route.
+	const bool bNewGoal = FVector::Dist(SoundLocation, GoalLocation) > 300.f && Now >= NextGoalChangeTime;
+	const bool bRetry = !IsMoving() && !bMoveArrived && Now >= NextRepathTime;
+	if (bNewGoal || bRetry)
 	{
 		GoalLocation = SoundLocation;
 		NextRepathTime = Now + 1.0;
+		NextGoalChangeTime = Now + 0.5;
 		// A long way off, it is someone else's fight to join; close by, come carefully.
-		MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2500.f, /*bAllowPartial*/ true);
+		if (!MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2500.f, /*bAllowPartial*/ true))
+		{
+			bHasSound = false;
+			GiveUpRoute(GoalLocation);
+			return;
+		}
 	}
 	if (!IsMoving() || FVector::Dist(Here, GoalLocation) < 1500.f)
 	{
@@ -780,13 +880,13 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why)
 	bHasPeek = bPeek;
 	CoverPhase = ECoverPhase::Moving;
 	BlindPeeks = 0;
-	LastCoverTime = Now;
 	// Run for it when it is far; close by, back into it facing the enemy.
 	if (!MoveToPoint(Cover, FVector::Dist2D(GetFeet(), Cover) > 500.f))
 	{
 		SetState(bEnemyVisible ? ESGBotState::Engage : ESGBotState::Hunt, TEXT("cover unreachable"));
 		return false;
 	}
+	LastCoverTime = Now;
 	return true;
 }
 
@@ -1007,12 +1107,23 @@ void ASGBotController::TickHunt()
 	}
 
 	const FVector Here = Bot->GetActorLocation();
-	const bool bFirst = Now - StateTime < KINDA_SMALL_NUMBER && !IsMoving();
-	if (bFirst || FVector::Dist(Enemy->Location, GoalLocation) > 250.f || (!IsMoving() && !bMoveArrived && Now >= NextRepathTime))
+	// New word of the enemy moves the goal, but not more than twice a second: each change is a new route.
+	const bool bNewGoal = FVector::Dist(Enemy->Location, GoalLocation) > 250.f && Now >= NextGoalChangeTime;
+	const bool bRetry = !IsMoving() && !bMoveArrived && Now >= NextRepathTime;
+	if (bNewGoal || bRetry)
 	{
 		GoalLocation = Enemy->Location;
 		NextRepathTime = Now + 1.0;
-		MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2000.f, /*bAllowPartial*/ true);
+		NextGoalChangeTime = Now + 0.5;
+		if (!MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2000.f, /*bAllowPartial*/ true))
+		{
+			// Nowhere it can walk to. Stop treating the memory as a target and look around instead.
+			Enemy->bNoticed = false;
+			Enemy->Awareness = 0.5f;
+			Target = nullptr;
+			GiveUpRoute(GoalLocation);
+			return;
+		}
 	}
 	if (FVector::Dist(Here, GoalLocation) < 900.f)
 	{
@@ -1046,9 +1157,27 @@ void ASGBotController::BeginSearch(const FVector& Around)
 	}
 }
 
+void ASGBotController::GiveUpRoute(const FVector& Goal)
+{
+	FVector Around;
+	if (!ProjectToNav(Goal, Around, FVector(800.f, 800.f, 400.f)))
+	{
+		Around = Bot->GetActorLocation();
+	}
+	BeginSearch(Around);
+	FacePoint = Goal;
+	FaceUntil = GetWorld()->GetTimeSeconds() + 1.2;
+}
+
 void ASGBotController::TickSearch()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < FaceUntil)
+	{
+		// Could not get to where it wanted to look: look from here first.
+		LookAt(FacePoint);
+		return;
+	}
 	if (IsMoving())
 	{
 		return;
@@ -1120,12 +1249,17 @@ bool ASGBotController::FindPath(const FVector& From, const FVector& To, TArray<F
 
 bool ASGBotController::MoveToPoint(const FVector& Goal, bool bSprint, bool bAllowPartial)
 {
+	// A new route to much the same place is the same trip: keep counting how long the bot has been
+	// stuck, or a goal that keeps shifting (sounds arriving) would never let it reach the stuck handling.
+	const bool bSameTrip = bMoveActive && FVector::Dist(Goal, MoveGoal) < 600.f;
+	const int32 KeptStuckCount = StuckCount;
+	const FVector KeptStuckLocation = StuckCheckLocation;
+	const double KeptStuckTime = NextStuckCheckTime;
 	StopMove();
 	TArray<FVector> Points;
 	bool bPartial = false;
 	if (!FindPath(Bot->GetActorLocation(), Goal, Points, bPartial) || (bPartial && !bAllowPartial))
 	{
-		bMoveFailed = true;
 		return false;
 	}
 	PathPoints = MoveTemp(Points);
@@ -1134,9 +1268,9 @@ bool ASGBotController::MoveToPoint(const FVector& Goal, bool bSprint, bool bAllo
 	MoveGoal = Goal;
 	bMoveActive = true;
 	bMoveSprint = bSprint;
-	StuckCheckLocation = Bot->GetActorLocation();
-	NextStuckCheckTime = GetWorld()->GetTimeSeconds() + 0.6;
-	StuckCount = 0;
+	StuckCheckLocation = bSameTrip ? KeptStuckLocation : Bot->GetActorLocation();
+	NextStuckCheckTime = bSameTrip ? KeptStuckTime : GetWorld()->GetTimeSeconds() + 0.6;
+	StuckCount = bSameTrip ? KeptStuckCount : 0;
 	return true;
 }
 
@@ -1144,7 +1278,6 @@ void ASGBotController::StopMove()
 {
 	bMoveActive = false;
 	bMoveArrived = false;
-	bMoveFailed = false;
 	PathPoints.Reset();
 	PathIndex = 0;
 	if (Bot)
@@ -1220,7 +1353,6 @@ void ASGBotController::TickMove(float DeltaSeconds)
 				if (Count >= 6 || !MoveToPoint(Goal, bSprint, /*bAllowPartial*/ true))
 				{
 					StopMove();
-					bMoveFailed = true;
 					return;
 				}
 				StuckCount = Count;
@@ -1245,6 +1377,21 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	View.Pitch = FRotator::NormalizeAxis(View.Pitch);
 	View.Yaw = FRotator::NormalizeAxis(View.Yaw);
 
+	// Whatever moved the view since this controller last set it was the weapon: its kick, or its
+	// recovery after a burst handing some of that back. The bot does not cancel a kick the instant it
+	// happens. It owes it ("debt") and pulls it back over a time its RecoilControl sets, so sustained
+	// fire climbs, and climbs more for a worse shot. Without the debt is where the bot means to point.
+	FVector2D Kicked = RecoilDebt;
+	if (bHasLastSetView)
+	{
+		Kicked.X = SGBotMath::StepRecoilDebt(float(RecoilDebt.X), FRotator::NormalizeAxis(View.Pitch - LastSetView.Pitch), 0.f, Tuning.RecoilControl);
+		Kicked.Y = SGBotMath::StepRecoilDebt(float(RecoilDebt.Y), FRotator::NormalizeAxis(View.Yaw - LastSetView.Yaw), 0.f, Tuning.RecoilControl);
+	}
+	FRotator Steered(View.Pitch - Kicked.X, FRotator::NormalizeAxis(View.Yaw - Kicked.Y), 0.f);
+	RecoilDebt.X = SGBotMath::StepRecoilDebt(float(Kicked.X), 0.f, DeltaSeconds, Tuning.RecoilControl);
+	RecoilDebt.Y = SGBotMath::StepRecoilDebt(float(Kicked.Y), 0.f, DeltaSeconds, Tuning.RecoilControl);
+	BurstPeakClimb = FMath::Max(BurstPeakClimb, float(RecoilDebt.X));
+
 	AimErrorScale = FMath::FInterpConstantTo(AimErrorScale, 1.f, DeltaSeconds, FMath::Max(0.f, Tuning.AimErrorFirstScale - 1.f) / FMath::Max(0.05f, Tuning.AimSettleSeconds));
 	Flinch = FMath::FInterpTo(Flinch, 0.f, DeltaSeconds, 4.f);
 
@@ -1253,6 +1400,8 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	bAimingAtTarget = false;
 	bool bOnEnemy = false;
 	bool bWantsAds = false;
+	// How fast the aim point is turning past, for the view to keep up with a target that moves.
+	float YawRate = 0.f, PitchRate = 0.f;
 	FRotator Desired(0.f, BaseYaw, 0.f);
 
 	if (Enemy && !bRunning && (Enemy->bVisible || State == ESGBotState::Engage || State == ESGBotState::Cover))
@@ -1271,10 +1420,18 @@ void ASGBotController::TickAim(float DeltaSeconds)
 				Height = HeadAboveCentre - 2.f;
 			}
 		}
-		Desired = (Enemy->Location + FVector(0, 0, Height) - Eye).Rotation();
+		const FVector ToAimPoint = Enemy->Location + FVector(0, 0, Height) - Eye;
+		Desired = ToAimPoint.Rotation();
 		bOnEnemy = true;
 		bAimingAtTarget = Enemy->bVisible || Now - Enemy->LastSeenTime < 0.3;
-		bWantsAds = AimDistance > Tuning.AdsRangeCm;
+		// Sights slow a walk to a creep: not while closing the distance, and not on the way to cover.
+		const bool bCoveringGround = (State == ESGBotState::Engage && bMoveActive) || (State == ESGBotState::Cover && CoverPhase == ECoverPhase::Moving);
+		bWantsAds = AimDistance > Tuning.AdsRangeCm && !bCoveringGround;
+		if (Enemy->bVisible)
+		{
+			// Only someone in sight can be followed; a remembered position does not move.
+			SGBotMath::AngularRates(ToAimPoint, Enemy->Velocity - Bot->GetVelocity(), YawRate, PitchRate);
+		}
 
 		// The error wanders rather than jitters: two slow waves per axis, out of step with each other
 		// and different for every bot. It grows with the target's sideways speed, the bot's own
@@ -1287,25 +1444,6 @@ void ASGBotController::TickAim(float DeltaSeconds)
 		const float Time = float(Now);
 		Desired.Yaw += Error * (FMath::Sin(Time * 1.7f + NoisePhase.X) + 0.5f * FMath::Sin(Time * 4.3f + NoisePhase.Y)) / 1.5f;
 		Desired.Pitch += Error * 0.6f * (FMath::Sin(Time * 1.3f + NoisePhase.Y) + 0.5f * FMath::Sin(Time * 3.7f + NoisePhase.X)) / 1.5f;
-
-		if (bFiring)
-		{
-			// The weapon climbs as it fires and the view follows it back with a lag. A practised
-			// shooter holds low by part of that lag; what is left shows as drift up the target.
-			const FSGHitscanWeaponStats& Stats = Bot->GetWeapon()->GetStats();
-			float Kick = 0.6f;
-			if (Stats.RecoilPitchPattern.Num() > 0)
-			{
-				Kick = 0.f;
-				for (const float Shot : Stats.RecoilPitchPattern)
-				{
-					Kick += Shot;
-				}
-				Kick /= Stats.RecoilPitchPattern.Num();
-			}
-			const float ClimbPerSecond = Kick * FMath::Lerp(1.f, Stats.AdsRecoilScale, Bot->GetWeapon()->GetAdsAlpha()) * Stats.RoundsPerMinute / 60.f;
-			Desired.Pitch -= Tuning.RecoilControl * ClimbPerSecond * Tuning.AimSmoothingSeconds;
-		}
 	}
 	else if (bHasLookPoint)
 	{
@@ -1357,10 +1495,15 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	// Snapping onto an enemy is quick; looking around is unhurried.
 	const float Smoothing = bOnEnemy ? Tuning.AimSmoothingSeconds : 0.22f;
 	const float TopSpeed = bOnEnemy ? Tuning.TurnSpeedDegPerSec : Tuning.TurnSpeedDegPerSec * 0.6f;
-	View.Yaw = SGBotMath::StepAngle(View.Yaw, Desired.Yaw, DeltaSeconds, Smoothing, TopSpeed);
-	View.Pitch = FMath::Clamp(SGBotMath::StepAngle(View.Pitch, FRotator::NormalizeAxis(Desired.Pitch), DeltaSeconds, Smoothing, TopSpeed), -80.f, 80.f);
+	Steered.Yaw = SGBotMath::TrackAngle(Steered.Yaw, Desired.Yaw, YawRate, DeltaSeconds, Smoothing, TopSpeed, Tuning.TrackingLead);
+	Steered.Pitch = SGBotMath::TrackAngle(Steered.Pitch, FRotator::NormalizeAxis(Desired.Pitch), PitchRate, DeltaSeconds, Smoothing, TopSpeed, Tuning.TrackingLead);
+	// The view is where the bot steers plus the kick it still owes.
+	View.Yaw = FRotator::NormalizeAxis(Steered.Yaw + RecoilDebt.Y);
+	View.Pitch = FMath::Clamp(Steered.Pitch + RecoilDebt.X, -80.f, 80.f);
 	View.Roll = 0.f;
 	SetControlRotation(View);
+	LastSetView = GetControlRotation();
+	bHasLastSetView = true;
 
 	Bot->SetAiming(bWantsAds);
 }
@@ -1417,6 +1560,12 @@ void ASGBotController::TickTrigger()
 		{
 			Weapon->StopFire();
 			bFiring = false;
+			if (USGBotSubsystem::IsBurstLogEnabled())
+			{
+				const float Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(GetControlRotation().Vector(), DesiredAim.Vector())), -1.f, 1.f)));
+				UE_LOG(LogSGBots, Log, TEXT("BOTAIM %s burst shots=%d of %d range=%.0f climb=%.2f peakClimb=%.2f yawDebt=%.2f offAim=%.2f why=%s"), *GetNameSafe(Bot), Fired, BurstShotsLeft, AimDistance,
+					RecoilDebt.X, BurstPeakClimb, RecoilDebt.Y, Off, Fired >= BurstShotsLeft ? TEXT("done") : bReloading || Ammo <= 0 ? TEXT("empty") : TEXT("off target"));
+			}
 			const float Range = FMath::Clamp(AimDistance / 4000.f, 0.f, 1.f);
 			NextBurstTime = Now + FMath::Lerp(Tuning.BurstPauseNear, Tuning.BurstPauseFar, Range) * Random.FRandRange(0.7f, 1.4f);
 		}
@@ -1427,6 +1576,7 @@ void ASGBotController::TickTrigger()
 		SGBotMath::BurstShots(AimDistance, Min, Max);
 		BurstShotsLeft = Random.RandRange(Min, Max);
 		BurstStartShots = Weapon->GetClientStats().ShotsFired;
+		BurstPeakClimb = float(RecoilDebt.X);
 		Weapon->StartFire();
 		bFiring = true;
 	}
