@@ -1,5 +1,11 @@
+#include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "SGBotTuning.h"
+#include "SGTuning.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,6 +32,20 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 		Angle = Next;
 	}
 	TestEqual(TEXT("arrives"), Angle, 30.f, 0.05f);
+	{
+		// A big turn does run at the cap, exactly, until the approach takes over near the end.
+		float Turn = 0.f;
+		int32 CappedFrames = 0;
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			const float Next = SGBotMath::StepAngle(Turn, 170.f, 1.f / 60.f, 0.1f, 400.f);
+			TestTrue(TEXT("big turn: never faster than the cap"), Next - Turn <= 400.f / 60.f + 1e-3f);
+			CappedFrames += FMath::IsNearlyEqual(Next - Turn, 400.f / 60.f, 1e-3f) ? 1 : 0;
+			Turn = Next;
+		}
+		TestTrue(TEXT("big turn: most of it is at the cap"), CappedFrames >= 15);
+		TestTrue(TEXT("big turn: and it gets there"), Turn > 165.f);
+	}
 	TestTrue(TEXT("short way round"), SGBotMath::StepAngle(170.f, -170.f, 1.f / 60.f, 0.1f, 400.f) > 170.f);
 	TestEqual(TEXT("capped"), SGBotMath::StepAngle(0.f, 180.f, 0.1f, 0.01f, 100.f), 10.f, 1e-3f);
 	TestEqual(TEXT("no time, no turn"), SGBotMath::StepAngle(5.f, 90.f, 0.f, 0.1f, 400.f), 5.f, 1e-6f);
@@ -133,10 +153,12 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 			}
 			return Debt;
 		};
-		TestEqual(TEXT("Recruit climbs about 3.4 degrees"), Climb(0.25f, 60.f), 7.f * 0.48f, 0.1f);
-		TestEqual(TEXT("Regular climbs about 1.7 degrees"), Climb(0.5f, 60.f), 7.f * 0.24f, 0.1f);
-		TestEqual(TEXT("Veteran climbs about 1.1 degrees"), Climb(0.75f, 60.f), 7.f * 0.16f, 0.1f);
-		TestEqual(TEXT("climb is frame-rate independent"), Climb(0.5f, 30.f), Climb(0.5f, 120.f), 0.1f);
+		TestEqual(TEXT("Recruit climbs about 3.4 degrees"), Climb(0.25f, 60.f), 7.f * 0.48f, 0.02f);
+		TestEqual(TEXT("Regular climbs about 1.7 degrees"), Climb(0.5f, 60.f), 7.f * 0.24f, 0.02f);
+		TestEqual(TEXT("Veteran climbs about 1.1 degrees"), Climb(0.75f, 60.f), 7.f * 0.16f, 0.02f);
+		// It used to be 1.57 degrees at 30 frames a second against 1.65 at 120.
+		TestEqual(TEXT("climb is frame-rate independent"), Climb(0.5f, 30.f), Climb(0.5f, 120.f), 0.01f);
+		TestEqual(TEXT("at 30 frames a second too"), Climb(0.5f, 30.f), 7.f * 0.24f, 0.02f);
 		// After the burst it decays to nothing, and never goes below the target.
 		float Debt = 2.f;
 		for (int32 Frame = 0; Frame < 120; ++Frame)
@@ -167,6 +189,43 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 		// A shot's kick is debt whichever way it goes (the yaw pattern goes both ways).
 		TestEqual(TEXT("a kick the other way is still a kick"), SGBotMath::StepRecoilDebt(0.f, -0.5f, 0.f, 0.5f, true), -0.5f, 1e-6f);
 		TestEqual(TEXT("a kick across zero"), SGBotMath::StepRecoilDebt(-0.3f, 0.5f, 0.f, 0.5f, true), 0.2f, 1e-6f);
+	}
+
+	// What a bot forgets, and what it is not told.
+	{
+		const float Memory = 12.f;
+		// (out of reach, witnessed, noticed, visible, seconds since info, memory, awareness, seconds since heard)
+		TestTrue(TEXT("saw the enemy die: forgets it"), SGBotMath::ShouldForget(true, true, true, true, 0.0, Memory, 1.f, 0.0));
+		TestTrue(TEXT("killed it unseen: forgets it"), SGBotMath::ShouldForget(true, true, true, false, 2.0, Memory, 1.f, 0.0));
+		TestFalse(TEXT("someone else killed its quarry out of sight: still believes"), SGBotMath::ShouldForget(true, false, true, false, 2.0, Memory, 1.f, 0.0));
+		TestTrue(TEXT("until the memory runs out"), SGBotMath::ShouldForget(true, false, true, false, 12.5, Memory, 1.f, 20.0));
+		TestTrue(TEXT("dead, never noticed: nothing to remember"), SGBotMath::ShouldForget(true, false, false, false, 1.0, Memory, 0.6f, 0.5));
+		TestFalse(TEXT("alive and in sight is never forgotten"), SGBotMath::ShouldForget(false, false, true, true, 100.0, Memory, 1.f, 100.0));
+		TestFalse(TEXT("alive, out of sight, within memory"), SGBotMath::ShouldForget(false, false, true, false, 11.9, Memory, 1.f, 30.0));
+		TestTrue(TEXT("alive, out of sight, past memory"), SGBotMath::ShouldForget(false, false, true, false, 12.1, Memory, 1.f, 30.0));
+		TestFalse(TEXT("half-noticed, awareness left"), SGBotMath::ShouldForget(false, false, false, false, 100.0, Memory, 0.2f, 100.0));
+		TestFalse(TEXT("half-noticed, faded but heard a moment ago"), SGBotMath::ShouldForget(false, false, false, false, 100.0, Memory, 0.f, 2.9));
+		TestTrue(TEXT("half-noticed, faded and quiet"), SGBotMath::ShouldForget(false, false, false, false, 100.0, Memory, 0.f, 3.1));
+
+		// Sounds re-place an unseen enemy only now and then.
+		TestFalse(TEXT("a second shot a tenth of a second later does not re-place"), SGBotMath::MayFixPosition(0.1, SGBotMath::ShotFixSeconds));
+		TestTrue(TEXT("half a second later it does"), SGBotMath::MayFixPosition(0.5, SGBotMath::ShotFixSeconds));
+		TestTrue(TEXT("the first one always does"), SGBotMath::MayFixPosition(1e9, SGBotMath::ShotFixSeconds));
+		TestFalse(TEXT("steps: not twice in a second"), SGBotMath::MayFixPosition(0.9, SGBotMath::FootstepFixSeconds));
+		TestTrue(TEXT("steps: once a second"), SGBotMath::MayFixPosition(1.0, SGBotMath::FootstepFixSeconds));
+		// A 14-round burst at 720 rounds a minute past an unseen bot: three fixes, not fourteen.
+		int32 Fixes = 0;
+		double LastFix = -1e9;
+		for (int32 Shot = 0; Shot < 14; ++Shot)
+		{
+			const double When = Shot * 60.0 / 720.0;
+			if (SGBotMath::MayFixPosition(When - LastFix, SGBotMath::ShotFixSeconds))
+			{
+				LastFix = When;
+				++Fixes;
+			}
+		}
+		TestEqual(TEXT("fixes from a 14-round burst"), Fixes, 3);
 	}
 
 	// Choosing a target.
@@ -260,6 +319,77 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("zero-length segment, with along"), SGBotMath::DistanceToSegment(FVector(3, 4, 0), FVector::ZeroVector, FVector::ZeroVector, &Along), 5.0, 1e-6);
 	TestEqual(TEXT("along a zero-length segment"), Along, 0.0, 1e-6);
 	TestEqual(TEXT("zero-length segment"), SGBotMath::DistanceToSegment(FVector(0, 0, 7), FVector::ZeroVector, FVector::ZeroVector), 7.0, 1e-6);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSGBotProfilesTest, "Stormglass.Bots.Profiles",
+	EAutomationTestFlags::EngineFilter | EAutomationTestFlags_ApplicationContextMask)
+
+bool FSGBotProfilesTest::RunTest(const FString& Parameters)
+{
+	// The three profiles as the game loads them. A mistyped key would silently leave the header's
+	// default, so every key in each file must name a real field, and the files must differ the way
+	// the names say: a Recruit worse than a Regular, a Regular worse than a Veteran.
+	const TCHAR* Names[] = { TEXT("Recruit"), TEXT("Regular"), TEXT("Veteran") };
+	FSGBotTuning Profiles[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		TestTrue(FString::Printf(TEXT("%s loads"), Names[Index]), SGTuning::Load(FString::Printf(TEXT("Bots/%s.json"), Names[Index]), Profiles[Index]));
+
+		FString Text;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("Data/Tuning/Bots") / FString(Names[Index]) + TEXT(".json");
+		TSharedPtr<FJsonObject> Json;
+		if (!TestTrue(FString::Printf(TEXT("%s is readable"), *Path), FFileHelper::LoadFileToString(Text, *Path))
+			|| !TestTrue(FString::Printf(TEXT("%s is JSON"), Names[Index]), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) && Json.IsValid()))
+		{
+			continue;
+		}
+		TestTrue(FString::Printf(TEXT("%s sets something"), Names[Index]), Json->Values.Num() > 10);
+		for (const auto& Pair : Json->Values)
+		{
+			const FString Key(Pair.Key);
+			TestNotNull(FString::Printf(TEXT("%s: \"%s\" is a field of FSGBotTuning"), Names[Index], *Key), FSGBotTuning::StaticStruct()->FindPropertyByName(FName(*Key)));
+		}
+	}
+	const FSGBotTuning& Recruit = Profiles[0];
+	const FSGBotTuning& Regular = Profiles[1];
+	const FSGBotTuning& Veteran = Profiles[2];
+
+	// Regular is the header's defaults, so tests that say "a Regular" and use a default-made struct mean it.
+	const FSGBotTuning Defaults;
+	TestTrue(TEXT("Regular.json matches the header defaults"), FSGBotTuning::StaticStruct()->CompareScriptStruct(&Regular, &Defaults, 0));
+
+	const auto Ordered = [this](const TCHAR* What, float RecruitValue, float RegularValue, float VeteranValue, bool bRising)
+	{
+		TestTrue(FString::Printf(TEXT("%s: Recruit %s Regular (%g, %g)"), What, bRising ? TEXT("<") : TEXT(">"), RecruitValue, RegularValue), bRising ? RecruitValue < RegularValue : RecruitValue > RegularValue);
+		TestTrue(FString::Printf(TEXT("%s: Regular %s Veteran (%g, %g)"), What, bRising ? TEXT("<") : TEXT(">"), RegularValue, VeteranValue), bRising ? RegularValue < VeteranValue : RegularValue > VeteranValue);
+	};
+	// Slower and worse for a Recruit.
+	Ordered(TEXT("NoticeSeconds"), Recruit.NoticeSeconds, Regular.NoticeSeconds, Veteran.NoticeSeconds, false);
+	Ordered(TEXT("ReactionSeconds"), Recruit.ReactionSeconds, Regular.ReactionSeconds, Veteran.ReactionSeconds, false);
+	Ordered(TEXT("AimErrorDeg"), Recruit.AimErrorDeg, Regular.AimErrorDeg, Veteran.AimErrorDeg, false);
+	Ordered(TEXT("AimSmoothingSeconds"), Recruit.AimSmoothingSeconds, Regular.AimSmoothingSeconds, Veteran.AimSmoothingSeconds, false);
+	// Sharper and better for a Veteran.
+	Ordered(TEXT("SightHalfAngleDeg"), Recruit.SightHalfAngleDeg, Regular.SightHalfAngleDeg, Veteran.SightHalfAngleDeg, true);
+	Ordered(TEXT("FootstepHearingCm"), Recruit.FootstepHearingCm, Regular.FootstepHearingCm, Veteran.FootstepHearingCm, true);
+	Ordered(TEXT("SprintHearingCm"), Recruit.SprintHearingCm, Regular.SprintHearingCm, Veteran.SprintHearingCm, true);
+	Ordered(TEXT("TurnSpeedDegPerSec"), Recruit.TurnSpeedDegPerSec, Regular.TurnSpeedDegPerSec, Veteran.TurnSpeedDegPerSec, true);
+	Ordered(TEXT("TrackingLead"), Recruit.TrackingLead, Regular.TrackingLead, Veteran.TrackingLead, true);
+	Ordered(TEXT("RecoilControl"), Recruit.RecoilControl, Regular.RecoilControl, Veteran.RecoilControl, true);
+	Ordered(TEXT("HeadshotChance"), Recruit.HeadshotChance - 0.001f, Regular.HeadshotChance, Veteran.HeadshotChance, true);
+	Ordered(TEXT("CoverSeeking"), Recruit.CoverSeeking, Regular.CoverSeeking, Veteran.CoverSeeking, true);
+
+	// Sanity on every profile: the numbers the rules divide by or treat as shares.
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const FSGBotTuning& P = Profiles[Index];
+		TestTrue(FString::Printf(TEXT("%s: shares are shares"), Names[Index]), P.TrackingLead >= 0.f && P.TrackingLead <= 1.f && P.RecoilControl > 0.f && P.RecoilControl <= 1.f
+			&& P.HeadshotChance >= 0.f && P.HeadshotChance <= 1.f && P.CoverSeeking >= 0.f && P.CoverSeeking <= 1.f && P.CoverHealthFraction >= 0.f && P.CoverHealthFraction <= 1.f);
+		TestTrue(FString::Printf(TEXT("%s: a forward view cone"), Names[Index]), P.SightHalfAngleDeg >= 30.f && P.SightHalfAngleDeg <= 75.f);
+		TestTrue(FString::Printf(TEXT("%s: sprint heard further than a walk"), Names[Index]), P.SprintHearingCm > P.FootstepHearingCm && P.GunshotHearingCm > P.SprintHearingCm);
+		TestTrue(FString::Printf(TEXT("%s: ranges in order"), Names[Index]), P.AdsRangeCm < P.PushRangeCm && P.PushRangeCm < P.SightRangeCm && P.FightCoverRadiusCm <= P.CoverSearchRadiusCm);
+		TestTrue(FString::Printf(TEXT("%s: min before max"), Names[Index]), P.HoldSecondsMin <= P.HoldSecondsMax && P.PeekSecondsMin <= P.PeekSecondsMax && P.BurstPauseNear <= P.BurstPauseFar);
+	}
 	return true;
 }
 

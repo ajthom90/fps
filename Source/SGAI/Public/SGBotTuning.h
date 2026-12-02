@@ -49,7 +49,7 @@ struct FSGBotTuning
 	 */
 	UPROPERTY() float TrackingLead = 0.7f;
 	/** Size of the wandering aim error once settled on a still target. */
-	UPROPERTY() float AimErrorDeg = 0.8f;
+	UPROPERTY() float AimErrorDeg = 1.1f;
 	/** The error starts this many times larger on a new target and settles over AimSettleSeconds. */
 	UPROPERTY() float AimErrorFirstScale = 2.5f;
 	UPROPERTY() float AimSettleSeconds = 0.7f;
@@ -163,6 +163,30 @@ namespace SGBotMath
 
 	/** The bot only pulls the trigger when its view is within this angle of where it means to hit. */
 	SGAI_API float FireConeDeg(float DistanceCm);
+
+	/** An unseen enemy is re-placed from its gunfire (reports, near misses, hits) at most this often, and from its footsteps this often. */
+	inline constexpr double ShotFixSeconds = 0.5;
+	inline constexpr double FootstepFixSeconds = 1.0;
+
+	/**
+	 * Whether a sound may move where the bot believes an unseen enemy is: only when the last one that
+	 * did is at least MinSeconds old. Without the limit a firing or running enemy is tracked through walls.
+	 */
+	inline bool MayFixPosition(double SecondsSinceLastFix, double MinSeconds)
+	{
+		return SecondsSinceLastFix >= MinSeconds;
+	}
+
+	/**
+	 * Whether a bot drops what it knows about one enemy.
+	 *   bOutOfReach   the enemy is dead or gone from the world, so nothing more can be sensed of it
+	 *   bWitnessed    the bot saw that happen, or did it itself
+	 * A bot that did not witness it goes on believing what it last knew until the memory runs out or
+	 * it goes to look: it is not told. Someone noticed is remembered for MemorySeconds after the last
+	 * word of them; someone only half-noticed is dropped once the awareness has faded and they have
+	 * been quiet for three seconds.
+	 */
+	SGAI_API bool ShouldForget(bool bOutOfReach, bool bWitnessed, bool bNoticed, bool bVisible, double SecondsSinceInfo, double MemorySeconds, float Awareness, double SecondsSinceHeard);
 
 	/** How far away a character moving at Speed can be heard (0 = silent). Half as far with a wall in between. */
 	SGAI_API float FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed, bool bOccluded = false);

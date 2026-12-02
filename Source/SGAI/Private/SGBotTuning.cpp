@@ -49,25 +49,45 @@ float SGBotMath::RecoilDebtSeconds(float RecoilControl)
 	return 0.12f / FMath::Clamp(RecoilControl, 0.05f, 1.f);
 }
 
+bool SGBotMath::ShouldForget(bool bOutOfReach, bool bWitnessed, bool bNoticed, bool bVisible, double SecondsSinceInfo, double MemorySeconds, float Awareness, double SecondsSinceHeard)
+{
+	if (bOutOfReach && bWitnessed)
+	{
+		return true;
+	}
+	if (bNoticed)
+	{
+		return (!bVisible || bOutOfReach) && SecondsSinceInfo > MemorySeconds;
+	}
+	return bOutOfReach || (Awareness <= 0.f && SecondsSinceHeard > 3.0);
+}
+
 float SGBotMath::StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl, bool bFromShot)
 {
-	float Next = Debt;
+	// How much of the movement becomes debt.
+	float Added = 0.f;
 	if (bFromShot)
 	{
-		Next = Debt + Kick;
+		Added = Kick;
 	}
 	else if (Debt * Kick < 0.f)
 	{
 		// The weapon handing kick back cancels debt, down to nothing and no further.
-		Next = Debt + Kick;
-		if (Debt * Next < 0.f)
-		{
-			Next = 0.f;
-		}
+		Added = FMath::Abs(Kick) < FMath::Abs(Debt) ? Kick : -Debt;
 	}
 	// Otherwise the weapon is settling by more than the bot still owes: that is not a kick, and not
 	// the bot's to pay back.
-	return DeltaTime > 0.f ? Next * FMath::Exp(-DeltaTime / RecoilDebtSeconds(RecoilControl)) : Next;
+	if (DeltaTime > 0.f)
+	{
+		// The movement happened somewhere in the frame, so it has decayed for half of it on average.
+		// Decaying it for the whole frame made the climb depend on the frame rate (about 6% less at
+		// 30 frames a second than at 120).
+		const float Decay = FMath::Exp(-DeltaTime / RecoilDebtSeconds(RecoilControl));
+		const float Next = Debt * Decay + Added * FMath::Sqrt(Decay);
+		// Cancelling never carries the debt through zero.
+		return !bFromShot && Debt * Next < 0.f ? 0.f : Next;
+	}
+	return Debt + Added;
 }
 
 double SGBotMath::TargetScore(double DistanceCm, bool bVisible, double SecondsSinceInfo, bool bCurrentTarget, bool bJustHurtMe)
