@@ -28,6 +28,9 @@ public:
 	void SetAccentColor(const FLinearColor& Color);
 	void SetDead(bool bDead);
 
+	/** Centre of the drawn head relative to the capsule's centre, in the character's space (cm). For checking it against the head hitbox. */
+	FVector GetHeadOffset() const;
+
 	/**
 	 * Builds a rifle from primitive shapes under Parent, in the parent's space: X forward, the
 	 * receiver centred on the origin, the muzzle 44 cm ahead. With bFirstPerson it is drawn only for

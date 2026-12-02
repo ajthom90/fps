@@ -9,7 +9,7 @@ Tools/demo/run.sh stairs     # walks the West Gatehouse, North and Winch stairs
 python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
 ```
 
-Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time, on an otherwise idle machine: the scripts are timed in game seconds, and at a few frames per second the pictures no longer line up with the steps.
+Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time. The scripts are timed in game seconds, so on a busy machine, where the game drops to a few frames per second, the pictures no longer line up with the steps; add `-benchmark -fps=45` (extra arguments go to the game) to step the game a fixed 1/45 s per frame however long each frame takes. Leave it off when measuring frame rate.
 
 ## Script lines
 
@@ -29,7 +29,7 @@ Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.lo
 | `hud 0/1` | Hide or show the HUD |
 | `shot name` | Save a screenshot now |
 | `shotonfire name n` | Save the frame in which the nth shot from now is fired |
-| `trace 0/1` | Log position, feet height, speed, view, field of view, aim and spread every frame |
+| `trace 0/1` | Log position, feet height, speed, view, field of view, aim, spread and the drawn head's offset from the capsule centre every frame |
 | `cmd ...` | Run a console command |
 | `quit` | Exit |
 

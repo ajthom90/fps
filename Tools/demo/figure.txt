@@ -2,6 +2,7 @@
 # player's own shadow outdoors. Run with Tools/demo/run.sh figure.
 0    tp 2.8 24.5 0 90 0
 0    hud 0
+0    trace 1
 0    cam orbit 260 150 -5 0      # from the front-left
 7    shot tp-standing
 7.4  cam orbit 260 90 -5 0       # from the side

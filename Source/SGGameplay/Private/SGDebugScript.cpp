@@ -12,6 +12,7 @@
 #include "Misc/Paths.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGFigureComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGPlayerController.h"
@@ -316,11 +317,13 @@ namespace SGDebugScript
 		}
 		if (State.bTrace)
 		{
+			const USGFigureComponent* Figure = Self->FindComponentByClass<USGFigureComponent>();
+			const FVector Head = Figure ? Figure->GetHeadOffset() : FVector::ZeroVector;
 			const FVector Location = Self->GetActorLocation();
 			const USGCharacterMovementComponent* Movement = Self->GetSGMovement();
-			UE_LOG(LogSGDemo, Log, TEXT("DEMO trace t=%.3f x=%.1f y=%.1f feetZ=%.1f speed=%.0f ground=%d sprint=%d pitch=%.3f yaw=%.3f fov=%.2f ads=%.2f spreadDeg=%.3f shots=%d seen=%d dt=%.4f"),
+			UE_LOG(LogSGDemo, Log, TEXT("DEMO trace t=%.3f x=%.1f y=%.1f feetZ=%.1f speed=%.0f ground=%d sprint=%d pitch=%.3f yaw=%.3f fov=%.2f ads=%.2f spreadDeg=%.3f shots=%d seen=%d headX=%.1f headY=%.1f headZ=%.1f dt=%.4f"),
 				T, Location.X, Location.Y, Location.Z - Self->GetSimpleCollisionHalfHeight(), Movement->Velocity.Size2D(), Movement->IsMovingOnGround() ? 1 : 0, Movement->IsSprinting() ? 1 : 0,
-				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Eye ? Eye->FieldOfView : 0.f, Weapon->GetAdsAlpha(), Weapon->GetCurrentSpreadDeg(), Shots, Self->WasRecentlyRendered(0.25f) ? 1 : 0, DeltaTime);
+				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Eye ? Eye->FieldOfView : 0.f, Weapon->GetAdsAlpha(), Weapon->GetCurrentSpreadDeg(), Shots, Self->WasRecentlyRendered(0.25f) ? 1 : 0, Head.X, Head.Y, Head.Z, DeltaTime);
 		}
 	}
 }
