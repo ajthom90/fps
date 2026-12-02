@@ -12,6 +12,62 @@ float SGBotMath::StepAngle(float Current, float Desired, float DeltaTime, float 
 	return Current + FMath::Clamp(Delta * Share, -MaxStep, MaxStep);
 }
 
+float SGBotMath::TrackAngle(float Current, float Desired, float DesiredDegPerSec, float DeltaTime, float SmoothingSeconds, float MaxDegPerSec, float Lead)
+{
+	const float Delta = FRotator::NormalizeAxis(Desired - Current);
+	if (DeltaTime <= 0.f)
+	{
+		return Current;
+	}
+	const float Share = SmoothingSeconds > KINDA_SMALL_NUMBER ? 1.f - FMath::Exp(-DeltaTime / SmoothingSeconds) : 1.f;
+	const float MaxStep = FMath::Max(0.f, MaxDegPerSec) * DeltaTime;
+	// The view is carried along with the target by Lead of the target's own turn this frame, and
+	// the approach closes what is left. With Lead 1 a view that is on a steadily crossing target stays on it.
+	const float Carried = FMath::Clamp(Lead, 0.f, 1.f) * DesiredDegPerSec * DeltaTime;
+	return Current + FMath::Clamp(Carried + (Delta - Carried) * Share, -MaxStep, MaxStep);
+}
+
+void SGBotMath::AngularRates(const FVector& Offset, const FVector& RelativeVelocity, float& OutYawDegPerSec, float& OutPitchDegPerSec)
+{
+	OutYawDegPerSec = 0.f;
+	OutPitchDegPerSec = 0.f;
+	const double FlatSq = Offset.X * Offset.X + Offset.Y * Offset.Y;
+	const double DistSq = FlatSq + Offset.Z * Offset.Z;
+	// Too close to have a direction worth leading (and straight above or below has no yaw).
+	if (FlatSq < 1.0 || DistSq < 100.0)
+	{
+		return;
+	}
+	const double Flat = FMath::Sqrt(FlatSq);
+	const double FlatRate = (Offset.X * RelativeVelocity.X + Offset.Y * RelativeVelocity.Y) / Flat;
+	OutYawDegPerSec = float(FMath::RadiansToDegrees((Offset.X * RelativeVelocity.Y - Offset.Y * RelativeVelocity.X) / FlatSq));
+	OutPitchDegPerSec = float(FMath::RadiansToDegrees((RelativeVelocity.Z * Flat - Offset.Z * FlatRate) / DistSq));
+}
+
+float SGBotMath::RecoilDebtSeconds(float RecoilControl)
+{
+	return 0.12f / FMath::Clamp(RecoilControl, 0.05f, 1.f);
+}
+
+float SGBotMath::StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl)
+{
+	float Next = Debt + Kick;
+	// The weapon handing kick back cancels debt; it is not a kick the other way.
+	if (Debt * Kick < 0.f && Debt * Next < 0.f)
+	{
+		Next = 0.f;
+	}
+	return DeltaTime > 0.f ? Next * FMath::Exp(-DeltaTime / RecoilDebtSeconds(RecoilControl)) : Next;
+}
+
+double SGBotMath::TargetScore(double DistanceCm, bool bVisible, double SecondsSinceInfo, bool bCurrentTarget, bool bJustHurtMe)
+{
+	double Score = DistanceCm + (bVisible ? 0.0 : 2500.0 + 300.0 * FMath::Max(0.0, SecondsSinceInfo));
+	Score *= bCurrentTarget ? 0.75 : 1.0;
+	Score *= bJustHurtMe ? 0.25 : 1.0;
+	return Score;
+}
+
 float SGBotMath::NoticeRate(const FSGBotTuning& Tuning, float DistanceCm, float AngleDeg, bool bTargetMoving, bool bTargetFiring, bool bAlert)
 {
 	const bool bClose = DistanceCm <= Tuning.CloseSenseCm;
@@ -58,14 +114,14 @@ float SGBotMath::FireConeDeg(float DistanceCm)
 	return FMath::Clamp(BodyDeg, 1.f, 8.f);
 }
 
-float SGBotMath::FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed)
+float SGBotMath::FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed, bool bOccluded)
 {
 	// Slower than three quarters of a walk (aiming, creeping) makes no sound that carries.
 	if (Speed < WalkSpeed * 0.75f)
 	{
 		return 0.f;
 	}
-	return Speed > WalkSpeed * 1.15f ? Tuning.SprintHearingCm : Tuning.FootstepHearingCm;
+	return (Speed > WalkSpeed * 1.15f ? Tuning.SprintHearingCm : Tuning.FootstepHearingCm) * (bOccluded ? 0.5f : 1.f);
 }
 
 double SGBotMath::DistanceToSegment(const FVector& Point, const FVector& A, const FVector& B, double* OutAlong)

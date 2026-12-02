@@ -18,7 +18,7 @@ struct FSGBotTuning
 
 	UPROPERTY() float SightRangeCm = 9000.f;
 	/** Half of the field of view the bot can notice things in. */
-	UPROPERTY() float SightHalfAngleDeg = 85.f;
+	UPROPERTY() float SightHalfAngleDeg = 60.f;
 	/** Anyone this close is noticed whichever way the bot faces, if nothing is between them. */
 	UPROPERTY() float CloseSenseCm = 220.f;
 	/** Time to notice someone standing in plain view, close and straight ahead. */
@@ -42,6 +42,12 @@ struct FSGBotTuning
 	/** The view closes on its target with this time constant, and never turns faster than the cap. */
 	UPROPERTY() float AimSmoothingSeconds = 0.11f;
 	UPROPERTY() float TurnSpeedDegPerSec = 400.f;
+	/**
+	 * Share of a visible target's angular speed the view anticipates (0 chases it with the whole lag,
+	 * 1 follows it exactly). The view trails a crossing target by about
+	 * (1 - TrackingLead) x its speed x AimSmoothingSeconds.
+	 */
+	UPROPERTY() float TrackingLead = 0.7f;
 	/** Size of the wandering aim error once settled on a still target. */
 	UPROPERTY() float AimErrorDeg = 0.8f;
 	/** The error starts this many times larger on a new target and settles over AimSettleSeconds. */
@@ -52,7 +58,11 @@ struct FSGBotTuning
 	UPROPERTY() float AimErrorMovingScale = 1.4f;
 	/** Being hit throws the aim off by this much, decaying over about half a second. */
 	UPROPERTY() float FlinchDeg = 2.f;
-	/** Share of the weapon's climb the bot anticipates during a burst (the rest shows as drift). */
+	/**
+	 * How quickly the bot pulls the weapon's kick back out of its view: the kick it has not yet
+	 * countered decays with a time constant of 0.12 / RecoilControl seconds, so sustained fire
+	 * climbs by about the weapon's kick per second times that.
+	 */
 	UPROPERTY() float RecoilControl = 0.5f;
 	/** Chance of going for the head, decided per fight, when the target is within HeadshotRangeCm. */
 	UPROPERTY() float HeadshotChance = 0.15f;
@@ -107,6 +117,38 @@ namespace SGBotMath
 	SGAI_API float StepAngle(float Current, float Desired, float DeltaTime, float SmoothingSeconds, float MaxDegPerSec);
 
 	/**
+	 * StepAngle for a target that is itself turning past at DesiredDegPerSec: the same approach plus
+	 * Lead (0 to 1) of the target's own angular speed, the whole step still capped at the top speed.
+	 * Against a steady crossing target the view settles (1 - Lead) x DesiredDegPerSec x SmoothingSeconds behind.
+	 */
+	SGAI_API float TrackAngle(float Current, float Desired, float DesiredDegPerSec, float DeltaTime, float SmoothingSeconds, float MaxDegPerSec, float Lead);
+
+	/**
+	 * How fast the direction to a point turns, in degrees per second, seen from the origin: Offset is
+	 * the point relative to the viewer and RelativeVelocity its velocity relative to the viewer.
+	 * Yaw and pitch as FRotator measures them (pitch up positive).
+	 */
+	SGAI_API void AngularRates(const FVector& Offset, const FVector& RelativeVelocity, float& OutYawDegPerSec, float& OutPitchDegPerSec);
+
+	/** Seconds over which a bot pulls back the weapon's kick: 0.12 / RecoilControl. */
+	SGAI_API float RecoilDebtSeconds(float RecoilControl);
+
+	/**
+	 * The recoil a bot has not yet countered ("debt", degrees on one view axis) after one frame:
+	 * Kick is how far the weapon moved the view since the last frame (negative when the weapon's own
+	 * recovery gives some back), and the rest decays over RecoilDebtSeconds. Recovery can cancel
+	 * debt but never turns it into a pull the other way.
+	 */
+	SGAI_API float StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl);
+
+	/**
+	 * Lower is the better target. Nearest first; someone in sight beats someone remembered, more so
+	 * the older the memory; the current target is kept unless another is clearly better; and whoever
+	 * has just hurt the bot comes first unless something else is much closer.
+	 */
+	SGAI_API double TargetScore(double DistanceCm, bool bVisible, double SecondsSinceInfo, bool bCurrentTarget, bool bJustHurtMe);
+
+	/**
 	 * Awareness gained per second (1 = noticed) for a target in view. Slower toward the edge of
 	 * vision and with distance; faster when the target moves or fires, or the bot is already alert.
 	 * Zero outside the view cone or sight range, unless within CloseSenseCm.
@@ -119,8 +161,8 @@ namespace SGBotMath
 	/** The bot only pulls the trigger when its view is within this angle of where it means to hit. */
 	SGAI_API float FireConeDeg(float DistanceCm);
 
-	/** How far away a character moving at Speed can be heard (0 = silent). */
-	SGAI_API float FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed);
+	/** How far away a character moving at Speed can be heard (0 = silent). Half as far with a wall in between. */
+	SGAI_API float FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed, bool bOccluded = false);
 
 	/** Distance from Point to the segment A-B. OutAlong (optional) is how far along the segment the nearest point is. */
 	SGAI_API double DistanceToSegment(const FVector& Point, const FVector& A, const FVector& B, double* OutAlong = nullptr);

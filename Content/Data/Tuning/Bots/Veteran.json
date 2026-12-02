@@ -1,6 +1,6 @@
 {
 	"SightRangeCm": 10000,
-	"SightHalfAngleDeg": 95,
+	"SightHalfAngleDeg": 70,
 	"NoticeSeconds": 0.2,
 	"ReactionSeconds": 0.2,
 	"MemorySeconds": 18,
@@ -10,6 +10,7 @@
 
 	"AimSmoothingSeconds": 0.08,
 	"TurnSpeedDegPerSec": 520,
+	"TrackingLead": 0.9,
 	"AimErrorDeg": 0.45,
 	"AimErrorFirstScale": 2.0,
 	"AimSettleSeconds": 0.45,
