@@ -69,6 +69,15 @@ class SGGAMEPLAY_API USGHitscanWeaponComponent : public UActorComponent
 public:
 	USGHitscanWeaponComponent();
 
+	/**
+	 * Fires on each client that draws a shot: the shooter's own machine when it predicts the shot,
+	 * every other machine when the server's multicast arrives. End is where the shot stopped;
+	 * bHitPlayer is only known for the shooter's own shots. For client-only modules that add to
+	 * the shot (SGAudio), which gameplay must not depend on.
+	 */
+	DECLARE_MULTICAST_DELEGATE_FourParams(FOnShotFx, const USGHitscanWeaponComponent* /*Weapon*/, const FVector& /*Origin*/, const FVector& /*End*/, bool /*bHitPlayer*/);
+	static FOnShotFx OnShotFx;
+
 	// ---- Owning client ----
 	void StartFire();
 	void StopFire();

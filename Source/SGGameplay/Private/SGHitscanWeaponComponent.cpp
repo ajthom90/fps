@@ -24,6 +24,8 @@ namespace SGWeaponCVars
 		TEXT("Server: log every shot with its view-time verdict, rewind and hit result."));
 }
 
+USGHitscanWeaponComponent::FOnShotFx USGHitscanWeaponComponent::OnShotFx;
+
 USGHitscanWeaponComponent::USGHitscanWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -214,6 +216,7 @@ void USGHitscanWeaponComponent::FireLocalShot()
 	++ClientStats.ShotsFired;
 	ClientStats.PredictedHits += bPredictedHit ? 1 : 0;
 	DrawShot(Origin, Origin + Direction * EndDistance, bPredictedHit);
+	OnShotFx.Broadcast(this, Origin, Origin + Direction * EndDistance, bPredictedHit);
 
 	ServerFire(Shot);
 }
@@ -404,4 +407,5 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 		return;
 	}
 	DrawShot(Origin, End, false);
+	OnShotFx.Broadcast(this, Origin, End, false);
 }
