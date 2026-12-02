@@ -1,0 +1,352 @@
+#include "SGFigureComponent.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "SGCharacter.h"
+#include "SGCharacterMovementComponent.h"
+
+namespace
+{
+	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+
+	const FLinearColor Fatigues(0.045f, 0.05f, 0.045f);
+	const FLinearColor Boots(0.012f, 0.012f, 0.012f);
+	const FLinearColor Skin(0.35f, 0.22f, 0.16f);
+	const FLinearColor Gloves(0.02f, 0.02f, 0.022f);
+	const FLinearColor GunBlack(0.012f, 0.012f, 0.014f);
+	const FLinearColor GunSteel(0.035f, 0.035f, 0.04f);
+
+	// Proportions for a 175 cm figure in a capsule 176 cm tall. Figure space: X forward, Y right,
+	// Z up, origin at the capsule's centre, so the ground is at -88.
+	constexpr float GroundZ = -88.f;
+	constexpr float HipZ = 2.f;
+	constexpr float ShoulderZ = 46.f;
+	constexpr float NeckZ = 54.f;
+	constexpr float HeadZ = 68.f;
+	constexpr float HipHalfWidth = 9.f;
+	constexpr float ShoulderHalfWidth = 19.f;
+	constexpr float ThighLength = 43.f;
+	constexpr float ShinLength = 43.f;
+	constexpr float UpperArmLength = 28.f;
+	constexpr float ForearmLength = 27.f;
+	constexpr float StrideCm = 150.f;
+
+	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const TCHAR* MeshPath, const FLinearColor& Color, UMaterialInstanceDynamic** OutMaterial = nullptr)
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Owner);
+		Part->SetupAttachment(Parent);
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, MeshPath));
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCanEverAffectNavigation(false);
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+		{
+			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, Part);
+			Material->SetVectorParameterValue(TEXT("Color"), Color);
+			Part->SetMaterial(0, Material);
+			if (OutMaterial)
+			{
+				*OutMaterial = Material;
+			}
+		}
+		Part->RegisterComponent();
+		return Part;
+	}
+
+	/** A box part: centre, size in cm and rotation, in the parent's space. */
+	UStaticMeshComponent* Box(AActor* Owner, USceneComponent* Parent, const FVector& Center, const FVector& SizeCm, const FLinearColor& Color, const FRotator& Rotation = FRotator::ZeroRotator)
+	{
+		UStaticMeshComponent* Part = MakePart(Owner, Parent, CubePath, Color);
+		Part->SetRelativeLocationAndRotation(Center, Rotation);
+		Part->SetRelativeScale3D(SizeCm / 100.f);
+		return Part;
+	}
+
+	/** A cylinder part from A to B, in the parent's space. */
+	UStaticMeshComponent* Rod(AActor* Owner, USceneComponent* Parent, const FVector& A, const FVector& B, float Radius, const FLinearColor& Color)
+	{
+		UStaticMeshComponent* Part = MakePart(Owner, Parent, CylinderPath, Color);
+		Part->SetRelativeLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromZ(B - A).ToQuat());
+		Part->SetRelativeScale3D(FVector(Radius * 2.f / 100.f, Radius * 2.f / 100.f, FVector::Dist(A, B) / 100.f));
+		return Part;
+	}
+
+	/** Middle joint of a two-bone limb from Root to Tip, bending towards Bend. */
+	FVector SolveJoint(const FVector& Root, FVector& Tip, float UpperLength, float LowerLength, const FVector& Bend)
+	{
+		FVector ToTip = Tip - Root;
+		const float Reach = UpperLength + LowerLength - 0.5f;
+		float Distance = ToTip.Size();
+		if (Distance > Reach)
+		{
+			ToTip *= Reach / Distance;
+			Tip = Root + ToTip;
+			Distance = Reach;
+		}
+		Distance = FMath::Max(Distance, 1.f);
+		const FVector Axis = ToTip / Distance;
+		const float Along = (UpperLength * UpperLength - LowerLength * LowerLength + Distance * Distance) / (2.f * Distance);
+		const float Out = FMath::Sqrt(FMath::Max(0.f, UpperLength * UpperLength - Along * Along));
+		const FVector Side = (Bend - Axis * FVector::DotProduct(Bend, Axis)).GetSafeNormal();
+		return Root + Axis * Along + Side * Out;
+	}
+}
+
+USGFigureComponent::USGFigureComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	// After movement and snapshot interpolation have placed the character for this frame.
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+UStaticMeshComponent* USGFigureComponent::AddPart(const TCHAR* MeshPath, const FLinearColor& Color)
+{
+	UStaticMeshComponent* Part = MakePart(GetOwner(), this, MeshPath, Color);
+	// The owner looks out from inside the figure, so they do not see it, but they do see its shadow.
+	Part->SetOwnerNoSee(true);
+	Part->bCastHiddenShadow = true;
+	return Part;
+}
+
+void USGFigureComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+
+	Parts.SetNum(PartCount);
+	auto Add = [this](EPart Part, const TCHAR* MeshPath, const FLinearColor& Color)
+	{
+		Parts[Part] = AddPart(MeshPath, Color);
+	};
+	Add(Pelvis, SpherePath, Fatigues);
+	Add(Torso, CylinderPath, Fatigues);
+	Add(Vest, CubePath, AccentColor);
+	Add(Neck, CylinderPath, Skin);
+	Add(Head, SpherePath, Skin);
+	Add(Helmet, SpherePath, AccentColor);
+	for (EPart Part : { ThighL, ShinL, ThighR, ShinR, UpperArmL, ForearmL, UpperArmR, ForearmR })
+	{
+		Add(Part, CylinderPath, Fatigues);
+	}
+	Add(FootL, CubePath, Boots);
+	Add(FootR, CubePath, Boots);
+	Add(HandL, SpherePath, Gloves);
+	Add(HandR, SpherePath, Gloves);
+	for (EPart Part : { Vest, Helmet })
+	{
+		AccentMaterials.Add(Cast<UMaterialInstanceDynamic>(Parts[Part]->GetMaterial(0)));
+	}
+	SetAccentColor(AccentColor);
+
+	RiflePivot = NewObject<USceneComponent>(GetOwner());
+	RiflePivot->SetupAttachment(this);
+	RiflePivot->RegisterComponent();
+	BuildRifle(GetOwner(), RiflePivot, false, RifleParts);
+
+	Pose(0.f);
+}
+
+void USGFigureComponent::SetAccentColor(const FLinearColor& Color)
+{
+	AccentColor = Color;
+	for (UMaterialInstanceDynamic* Material : AccentMaterials)
+	{
+		if (Material)
+		{
+			Material->SetVectorParameterValue(TEXT("Color"), Color);
+		}
+	}
+}
+
+void USGFigureComponent::SetDead(bool bDead)
+{
+	bIsDead = bDead;
+}
+
+void USGFigureComponent::BuildRifle(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, TArray<TObjectPtr<UStaticMeshComponent>>& OutParts)
+{
+	OutParts.Add(Box(Owner, Parent, FVector(0, 0, 0), FVector(26, 4, 6.5), GunBlack));                                // receiver
+	OutParts.Add(Box(Owner, Parent, FVector(20, 0, 0.4), FVector(18, 4.4, 5), GunBlack));                             // handguard
+	OutParts.Add(Rod(Owner, Parent, FVector(28, 0, 0.6), FVector(44, 0, 0.6), 0.9f, GunSteel));                       // barrel
+	OutParts.Add(Rod(Owner, Parent, FVector(40, 0, 0.6), FVector(44, 0, 0.6), 1.3f, GunSteel));                       // muzzle device
+	OutParts.Add(Box(Owner, Parent, FVector(-22, 0, -1.5), FVector(18, 3.6, 7.5), GunBlack));                         // stock
+	OutParts.Add(Box(Owner, Parent, FVector(-7.5, 0, -6.5), FVector(3.6, 3.2, 8.5), GunBlack, FRotator(-15, 0, 0)));  // grip
+	OutParts.Add(Box(Owner, Parent, FVector(4.5, 0, -9), FVector(5.2, 2.6, 13), GunSteel, FRotator(8, 0, 0)));        // magazine
+	OutParts.Add(Box(Owner, Parent, FVector(-7, 0, 4.3), FVector(3, 0.5, 2.2), GunBlack));                            // rear sight, left ear
+	OutParts.Add(Box(Owner, Parent, FVector(27, 0, 4.2), FVector(1.2, 0.5, 2.6), GunBlack));                          // front sight post
+	if (bFirstPerson)
+	{
+		// Rear sight as two ears with a notch between them, so the front post shows through when aimed.
+		OutParts.Last(1)->SetRelativeLocation(FVector(-7, -0.9, 4.3));
+		OutParts.Add(Box(Owner, Parent, FVector(-7, 0.9, 4.3), FVector(3, 0.5, 2.2), GunBlack));
+		// Forearms reaching in from below the view to the grip and the handguard.
+		OutParts.Add(Rod(Owner, Parent, FVector(-34, 9, -22), FVector(-8, 0.5, -8), 3.6f, Fatigues));
+		OutParts.Add(Rod(Owner, Parent, FVector(-30, -16, -24), FVector(17, -0.5, -3.5), 3.6f, Fatigues));
+		OutParts.Add(Box(Owner, Parent, FVector(-8, 0.5, -7.5), FVector(7, 6, 8), Gloves, FRotator(-15, 0, 0)));
+		OutParts.Add(Box(Owner, Parent, FVector(18, -0.5, -3), FVector(9, 6.5, 6), Gloves));
+		for (UStaticMeshComponent* Part : OutParts)
+		{
+			Part->SetOnlyOwnerSee(true);
+			Part->SetCastShadow(false);
+		}
+	}
+}
+
+void USGFigureComponent::Limb(EPart Part, const FVector& A, const FVector& B, float Radius)
+{
+	UStaticMeshComponent* Mesh = Parts[Part];
+	const FVector Delta = B - A;
+	Mesh->SetRelativeLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromZ(Delta).ToQuat());
+	Mesh->SetRelativeScale3D(FVector(Radius * 2.f / 100.f, Radius * 2.f / 100.f, FMath::Max(1.f, Delta.Size()) / 100.f));
+}
+
+void USGFigureComponent::Ball(EPart Part, const FVector& Center, const FVector& Radii, const FRotator& Rotation)
+{
+	UStaticMeshComponent* Mesh = Parts[Part];
+	Mesh->SetRelativeLocationAndRotation(Center, Rotation);
+	Mesh->SetRelativeScale3D(Radii * 2.f / 100.f);
+}
+
+void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (Parts.Num() == PartCount)
+	{
+		Pose(DeltaTime);
+	}
+}
+
+void USGFigureComponent::Pose(float DeltaTime)
+{
+	const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner());
+	if (!Character)
+	{
+		return;
+	}
+
+	// Speed from where the figure actually went, so it is right for the local player and for
+	// remote players placed by snapshot interpolation alike.
+	const FVector Location = Character->GetActorLocation();
+	if (bHasLastLocation && DeltaTime > KINDA_SMALL_NUMBER)
+	{
+		const FVector Velocity = (Location - LastLocation) / DeltaTime;
+		// A respawn or a correction is a jump, not a sprint.
+		SmoothedVelocity = Velocity.SizeSquared() < FMath::Square(2500.f) ? FMath::VInterpTo(SmoothedVelocity, Velocity, DeltaTime, 12.f) : FVector::ZeroVector;
+	}
+	LastLocation = Location;
+	bHasLastLocation = true;
+
+	const USGCharacterMovementComponent* Movement = Character->GetSGMovement();
+	const float WalkSpeed = Movement ? Movement->GetTuning().WalkSpeed : 450.f;
+	const float SprintSpeed = Movement ? Movement->GetTuning().SprintSpeed : 680.f;
+	const FVector LocalVelocity = Character->GetActorQuat().UnrotateVector(SmoothedVelocity);
+	const float Speed = FVector2D(LocalVelocity.X, LocalVelocity.Y).Size();
+	// In the air when nothing is under the feet. A trace works for every role: remote players'
+	// movement components do not tick, so their movement mode is not kept up to date.
+	FCollisionObjectQueryParams Ground;
+	Ground.AddObjectTypesToQuery(ECC_WorldStatic);
+	Ground.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(SGFigureGround), false, Character);
+	FHitResult GroundHit;
+	const bool bAirborne = !bIsDead && !GetWorld()->LineTraceSingleByObjectType(GroundHit, Location, Location + FVector(0.f, 0.f, GroundZ - 35.f), Ground, TraceParams);
+
+	MoveAmount = FMath::FInterpTo(MoveAmount, FMath::Clamp(Speed / WalkSpeed, 0.f, 1.f), DeltaTime, 10.f);
+	SprintAmount = FMath::FInterpTo(SprintAmount, FMath::Clamp((Speed - WalkSpeed) / FMath::Max(1.f, SprintSpeed - WalkSpeed), 0.f, 1.f), DeltaTime, 8.f);
+	AirAmount = FMath::FInterpTo(AirAmount, bAirborne ? 1.f : 0.f, DeltaTime, 10.f);
+	DeadAmount = FMath::FInterpConstantTo(DeadAmount, bIsDead ? 1.f : 0.f, DeltaTime, 1.f / 0.45f);
+	AimPitch = FMath::FInterpTo(AimPitch, FRotator::NormalizeAxis(Character->GetBaseAimRotation().Pitch), DeltaTime, 14.f);
+	StridePhase = FMath::Fmod(StridePhase + Speed * DeltaTime / StrideCm * UE_TWO_PI, UE_TWO_PI);
+
+	// Legs swing along the direction of travel (so strafing steps sideways), further when sprinting.
+	const FVector2D Travel = Speed > 20.f ? FVector2D(LocalVelocity.X, LocalVelocity.Y) / Speed : FVector2D(1.f, 0.f);
+	const FVector Forward(Travel.X, Travel.Y, 0.f);
+	const float Swing = FMath::DegreesToRadians(FMath::Lerp(26.f, 42.f, SprintAmount)) * MoveAmount * (1.f - AirAmount);
+	const float KneeLift = FMath::DegreesToRadians(FMath::Lerp(48.f, 78.f, SprintAmount)) * MoveAmount;
+	const float Lean = FMath::Lerp(4.f, 14.f, SprintAmount) * MoveAmount;
+
+	FVector Hip[2], Knee[2], Ankle[2];
+	float Lowest = 0.f;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const float Sign = Side == 0 ? -1.f : 1.f;
+		const float Phase = StridePhase + (Side == 0 ? 0.f : UE_PI);
+		// The thigh swings; the knee bends while the leg comes forward and straightens to land.
+		const float Thigh = FMath::Sin(Phase) * Swing + AirAmount * 0.35f;
+		const float Bend = FMath::Max(0.f, FMath::Cos(Phase)) * KneeLift + 0.12f + AirAmount * 0.7f;
+		Hip[Side] = FVector(0.f, Sign * HipHalfWidth, HipZ);
+		Knee[Side] = Hip[Side] + (Forward * FMath::Sin(Thigh) - FVector::UpVector * FMath::Cos(Thigh)) * ThighLength;
+		Ankle[Side] = Knee[Side] + (Forward * FMath::Sin(Thigh - Bend) - FVector::UpVector * FMath::Cos(Thigh - Bend)) * ShinLength;
+		Lowest = Side == 0 ? float(Ankle[Side].Z) : FMath::Min(Lowest, float(Ankle[Side].Z));
+	}
+	// Whichever foot is lower stands on the ground; the hips ride up and down on it. In the air the legs hang.
+	const float Drop = FMath::Lerp((GroundZ + 7.f) - Lowest, 0.f, AirAmount);
+	const FVector Rise(0.f, 0.f, Drop);
+
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const EPart ThighPart = Side == 0 ? ThighL : ThighR, ShinPart = Side == 0 ? ShinL : ShinR, FootPart = Side == 0 ? FootL : FootR;
+		Limb(ThighPart, Hip[Side] + Rise, Knee[Side] + Rise, 7.f);
+		Limb(ShinPart, Knee[Side] + Rise, Ankle[Side] + Rise, 5.2f);
+		UStaticMeshComponent* Foot = Parts[FootPart];
+		Foot->SetRelativeLocationAndRotation(Ankle[Side] + Rise + Forward * 6.f + FVector(0, 0, -3.f), Forward.Rotation());
+		Foot->SetRelativeScale3D(FVector(26.f, 10.f, 8.f) / 100.f);
+	}
+
+	// Spine: leans into the run and bends a little with the aim.
+	const FRotator SpineRotation(-(Lean + AimPitch * -0.25f), 0.f, 0.f);
+	const FVector HipCentre = FVector(0.f, 0.f, HipZ + 4.f) + Rise;
+	const FVector Up = SpineRotation.RotateVector(FVector::UpVector);
+	const FVector Chest = HipCentre + Up * (ShoulderZ - HipZ - 4.f);
+	const FVector NeckBase = HipCentre + Up * (NeckZ - HipZ - 4.f);
+	Ball(Pelvis, HipCentre, FVector(13.f, 16.f, 11.f));
+	Limb(Torso, HipCentre, NeckBase, 13.5f);
+	UStaticMeshComponent* VestMesh = Parts[Vest];
+	VestMesh->SetRelativeLocationAndRotation(HipCentre + Up * 30.f, SpineRotation);
+	VestMesh->SetRelativeScale3D(FVector(25.f, 35.f, 30.f) / 100.f);
+
+	const FRotator HeadRotation(AimPitch * 0.6f, 0.f, 0.f);
+	const FVector HeadCentre = NeckBase + Up * (HeadZ - NeckZ) + SpineRotation.RotateVector(FVector(2.f, 0.f, 0.f));
+	Limb(Neck, NeckBase - Up * 2.f, HeadCentre, 5.f);
+	Ball(Head, HeadCentre, FVector(9.5f, 8.5f, 11.f), HeadRotation);
+	Ball(Helmet, HeadCentre + HeadRotation.RotateVector(FVector(-1.f, 0.f, 3.5f)), FVector(12.f, 11.f, 9.5f), HeadRotation);
+
+	// Rifle: shouldered and following the aim; carried low across the body in a sprint.
+	const FRotator Shouldered(AimPitch, 0.f, 0.f);
+	const FVector ShoulderedAt = Chest + Shouldered.RotateVector(FVector(30.f, 9.f, 2.f));
+	const FRotator Carried(-32.f, -38.f, 20.f);
+	const FVector CarriedAt = Chest + FVector(22.f, 2.f, -18.f);
+	const float Carry = FMath::Max(SprintAmount, DeadAmount);
+	const FQuat RifleRotation = FQuat::Slerp(Shouldered.Quaternion(), Carried.Quaternion(), Carry);
+	const FVector RifleAt = FMath::Lerp(ShoulderedAt, CarriedAt, Carry) + FVector(0.f, 0.f, FMath::Sin(StridePhase * 2.f) * 1.2f * MoveAmount);
+	RiflePivot->SetRelativeLocationAndRotation(RifleAt, RifleRotation);
+
+	// Arms: hands on the grip and the handguard, elbows down and out.
+	FVector HandTarget[2] = { RifleAt + RifleRotation.RotateVector(FVector(19.f, 0.f, -3.5f)), RifleAt + RifleRotation.RotateVector(FVector(-7.5f, 0.f, -6.5f)) };
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const float Sign = Side == 0 ? -1.f : 1.f;
+		const FVector Shoulder = HipCentre + Up * (ShoulderZ - HipZ - 4.f) + FVector(0.f, Sign * ShoulderHalfWidth, 0.f);
+		const FVector Elbow = SolveJoint(Shoulder, HandTarget[Side], UpperArmLength, ForearmLength, FVector(-0.2f, Sign * 0.6f, -1.f));
+		Limb(Side == 0 ? UpperArmL : UpperArmR, Shoulder, Elbow, 5.f);
+		Limb(Side == 0 ? ForearmL : ForearmR, Elbow, HandTarget[Side], 4.2f);
+		Ball(Side == 0 ? HandL : HandR, HandTarget[Side], FVector(4.5f, 4.5f, 4.5f));
+	}
+
+	// Death: the whole figure falls backwards about its feet and comes to rest on the ground.
+	const float Fall = FMath::InterpEaseIn(0.f, 1.f, DeadAmount, 2.f);
+	const FRotator FallRotation(Fall * 86.f, 0.f, 0.f);
+	const FVector Feet(0.f, 0.f, GroundZ);
+	SetRelativeLocationAndRotation(Feet - FallRotation.RotateVector(Feet) + FVector(0.f, 0.f, Fall * 12.f), FallRotation);
+}
