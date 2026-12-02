@@ -195,7 +195,7 @@ Tone: grounded, near-future, weathered industrial tech. Bright, readable silhoue
    - Shifts with variants follow a fixed rotation, never a random pick.
 3. **One game everywhere.** Same maps, same rules, same servers on every device; fairness through input-based matchmaking.
 4. **Fluid but grounded movement.** Sprint, slide, mantle, lean, and a short **vault-kick**; no wall-running or jetpacks.
-5. **Crew work.** The game's signature (§7, decision 9; reasoning in [`docs/HOOK.md`](HOOK.md)): the tower runs each map on a schedule, and the crews run it by hand. Every map has one or two **crew stations**, pieces of the site's own machinery (a winch, a hand-cranked gate, a manual lift) that any player can operate in first person. The Hollow Peak bridge winch (`docs/maps/HOLLOWPEAK.md` §6.3) is the first; the other maps' stations are not designed yet. Starting rules:
+5. **Crew work.** The game's signature (§7, decision 9; reasoning in [`docs/HOOK.md`](HOOK.md)): the tower runs each map on a schedule, and the crews run it by hand. Every map has one or two **crew stations**, pieces of the site's own machinery (a winch, a hand-cranked gate, a manual lift) that any player can operate in first person. The Hollow Peak bridge winch (`docs/maps/HOLLOWPEAK.md` §6.3) was the first, and Tidewall's South Door chain (`docs/maps/TIDEWALL.md` §11) is the one the M1 slice tests; the other maps' stations are not designed yet. Starting rules:
    - A station is a fixed part of the map, the same every match, equally reachable by both teams (by every spawn in Free-for-all) and shown on the map screen.
    - Operating one takes a few seconds (starting value 3–5 s), makes a distinct sound and lowers the weapon. Any player can do it: no abilities, operators or gadgets.
    - Each station is either reversible by anyone or limited (once per round in round modes, a reset timer in respawn modes). It is never random and is server-authoritative.
@@ -241,6 +241,7 @@ Eight launch maps, all original locations in the Stormglass world. Each lists si
 - **Place:** A massive sea wall and pumping station protecting what's left of a coastal city. Rusted gantries, pump halls, a container dock on the ocean side.
 - **Layout:** Three lanes. Upper catwalks (long sightlines), mid pump hall (close quarters), lower spillway tunnels (flanks).
 - **Shift — Turbine Surge:** the offshore tower forces a surge. The pump hall turbines spin up, closing two hall doors and opening the turbine gallery as a new mid route; at the same time the spillway floods, turning the tunnels into slow wading routes while a gantry bridge lowers overhead.
+- **Crew station:** the South Door chain. Any player can shut or reopen the hall's South Door by hand with a 4 s hold, cutting or restoring the centre link between the hall and the Basin Rim (`docs/maps/TIDEWALL.md` §11). It is the M1 test of crew work.
 - **Notes:** Flagship map, built first for the vertical slice.
 
 ### 2. Glasshouse
