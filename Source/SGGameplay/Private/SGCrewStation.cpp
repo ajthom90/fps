@@ -1,0 +1,314 @@
+#include "SGCrewStation.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/GameStateBase.h"
+#include "HAL/IConsoleManager.h"
+#include "Net/UnrealNetwork.h"
+#include "SGCharacter.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSGStation, Log, All);
+
+namespace SGStationCVars
+{
+	static FAutoConsoleCommandWithWorldAndArgs CmdSet(TEXT("sg.Station.Set"),
+		TEXT("Server: put a crew station in a state at once. Args: <id> open|shut (e.g. sg.Station.Set south_door shut)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ASGCrewStation* Station = Args.Num() >= 2 ? ASGCrewStation::FindById(World, FName(*Args[0])) : nullptr;
+			if (!Station || !Station->HasAuthority())
+			{
+				UE_LOG(LogSGStation, Warning, TEXT("sg.Station.Set <id> open|shut: needs a crew station with that id and authority."));
+				return;
+			}
+			Station->SetStateImmediate(Args[1].Equals(TEXT("shut"), ESearchCase::IgnoreCase));
+		}));
+
+	/** A hold ends if the player moves this far from where it started ("takes a step away"). */
+	static const float StepAwayCm = 50.f;
+	/** A chain must be within this of the view direction, horizontally (cosine: 60 degrees). */
+	static const float FacingCos = 0.5f;
+	/** Chains hang at hand height; a player a floor above or below is not in reach. */
+	static const float ReachHeightCm = 150.f;
+}
+
+ASGCrewStation::ASGCrewStation()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetReplicatingMovement(false);
+	SetNetUpdateFrequency(20.f);
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+ASGCrewStation* ASGCrewStation::FindById(const UWorld* World, FName Id)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ASGCrewStation> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		if (It->Config.Id == Id)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+ASGCrewStation* ASGCrewStation::FindInReach(const ASGCharacter* Character)
+{
+	if (!Character || !Character->GetWorld())
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ASGCrewStation> It(Character->GetWorld()); It; ++It)
+	{
+		if (It->IsInReach(Character))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void ASGCrewStation::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ASGCrewStation, Config, COND_InitialOnly);
+	DOREPLIFETIME(ASGCrewStation, bShut);
+	DOREPLIFETIME(ASGCrewStation, MoveStartTime);
+	DOREPLIFETIME(ASGCrewStation, Holder);
+	DOREPLIFETIME(ASGCrewStation, HoldStartTime);
+	DOREPLIFETIME(ASGCrewStation, LockedUntil);
+}
+
+void ASGCrewStation::Configure(const FSGCrewStationConfig& InConfig)
+{
+	if (HasAuthority())
+	{
+		Config = InConfig;
+		UE_LOG(LogSGStation, Log, TEXT("STATION %s configured: %d chains, hold %.1f s, travel %.1f s, lockout %.1f s."),
+			*Config.Id.ToString(), Config.Chains.Num(), Config.HoldSeconds, Config.TravelSeconds, Config.LockoutSeconds);
+	}
+}
+
+double ASGCrewStation::GetServerTime() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0;
+	}
+	const AGameStateBase* GameState = World->GetGameState();
+	return GameState ? GameState->GetServerWorldTimeSeconds() : World->GetTimeSeconds();
+}
+
+float ASGCrewStation::GetShutAlpha() const
+{
+	const double Into = GetServerTime() - MoveStartTime;
+	const float Moved = Config.TravelSeconds <= 0.f ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
+	return bShut ? Moved : 1.f - Moved;
+}
+
+bool ASGCrewStation::IsMoving() const
+{
+	const double Into = GetServerTime() - MoveStartTime;
+	return Into >= 0.0 && Into < Config.TravelSeconds;
+}
+
+float ASGCrewStation::GetHoldAlpha() const
+{
+	if (!Holder || Config.HoldSeconds <= 0.f)
+	{
+		return 0.f;
+	}
+	return static_cast<float>(FMath::Clamp((GetServerTime() - HoldStartTime) / Config.HoldSeconds, 0.0, 1.0));
+}
+
+FVector ASGCrewStation::GetNearestChain(const FVector& Location) const
+{
+	FVector Best = GetDoorwayCenter();
+	double BestDistance = TNumericLimits<double>::Max();
+	for (const FVector& Chain : Config.Chains)
+	{
+		const double Distance = FVector::DistSquared(Chain, Location);
+		if (Distance < BestDistance)
+		{
+			BestDistance = Distance;
+			Best = Chain;
+		}
+	}
+	return Best;
+}
+
+bool ASGCrewStation::IsInReach(const ASGCharacter* Character) const
+{
+	if (!Character || Character->IsDead())
+	{
+		return false;
+	}
+	const FVector Location = Character->GetActorLocation();
+	const FVector View = Character->GetBaseAimRotation().Vector().GetSafeNormal2D();
+	for (const FVector& Chain : Config.Chains)
+	{
+		const FVector To = Chain - Location;
+		if (FMath::Abs(To.Z) > SGStationCVars::ReachHeightCm || To.SizeSquared2D() > FMath::Square(Config.ReachCm))
+		{
+			continue;
+		}
+		// Standing right on the chain counts as facing it.
+		if (To.SizeSquared2D() < FMath::Square(30.f) || FVector::DotProduct(To.GetSafeNormal2D(), View) >= SGStationCVars::FacingCos)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+ESGStationBlock ASGCrewStation::GetBlock() const
+{
+	if (Holder)
+	{
+		return ESGStationBlock::InUse;
+	}
+	return GetServerTime() < LockedUntil ? ESGStationBlock::LockedOut : ESGStationBlock::None;
+}
+
+bool ASGCrewStation::TryBeginHold(ASGCharacter* Character)
+{
+	if (!HasAuthority() || !Character || GetBlock() != ESGStationBlock::None || !IsInReach(Character))
+	{
+		return false;
+	}
+	const double Now = GetServerTime();
+	if (const double* Until = AbortLockedUntil.Find(TWeakObjectPtr<AController>(Character->GetController())); Until && Now < *Until)
+	{
+		return false;
+	}
+	Holder = Character;
+	HoldStartTime = Now;
+	HoldStartLocation = Character->GetActorLocation();
+	Character->SetUsingStation(true);
+	ForceNetUpdate();
+	UE_LOG(LogSGStation, Log, TEXT("STATION %s hold started by %s (to %s)."), *Config.Id.ToString(), *GetNameSafe(Character), bShut ? TEXT("open") : TEXT("shut"));
+	return true;
+}
+
+void ASGCrewStation::EndHold(bool bCompleted)
+{
+	ASGCharacter* Character = Holder;
+	const double Now = GetServerTime();
+	if (Character)
+	{
+		Character->SetUsingStation(false);
+	}
+	Holder = nullptr;
+	if (bCompleted)
+	{
+		bShut = !bShut;
+		MoveStartTime = Now;
+		LockedUntil = Now + Config.TravelSeconds + Config.LockoutSeconds;
+		bPushWhenSeated = bShut;
+		if (bShut)
+		{
+			PushCharactersOut();
+		}
+		UE_LOG(LogSGStation, Log, TEXT("STATION %s %s by %s."), *Config.Id.ToString(), bShut ? TEXT("shut") : TEXT("opened"), *GetNameSafe(Character));
+	}
+	else
+	{
+		// The player who let go waits; everyone else may take the chain at once.
+		if (Character && Character->GetController())
+		{
+			AbortLockedUntil.Add(TWeakObjectPtr<AController>(Character->GetController()), Now + Config.AbortLockoutSeconds);
+		}
+		UE_LOG(LogSGStation, Log, TEXT("STATION %s hold aborted by %s."), *Config.Id.ToString(), *GetNameSafe(Character));
+	}
+	ForceNetUpdate();
+}
+
+void ASGCrewStation::SetStateImmediate(bool bInShut)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (Holder)
+	{
+		Holder->SetUsingStation(false);
+		Holder = nullptr;
+	}
+	bShut = bInShut;
+	// Far enough in the past that the travel has finished.
+	MoveStartTime = GetServerTime() - 1000.0;
+	LockedUntil = 0.0;
+	bPushWhenSeated = false;
+	if (bShut)
+	{
+		PushCharactersOut();
+	}
+	ForceNetUpdate();
+	UE_LOG(LogSGStation, Log, TEXT("STATION %s set to %s."), *Config.Id.ToString(), bShut ? TEXT("shut") : TEXT("open"));
+}
+
+void ASGCrewStation::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (Holder)
+	{
+		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && IsInReach(Holder)
+			&& FVector::DistSquared2D(Holder->GetActorLocation(), HoldStartLocation) <= FMath::Square(SGStationCVars::StepAwayCm);
+		if (!bStillHolding)
+		{
+			EndHold(false);
+		}
+		else if (GetServerTime() - HoldStartTime >= Config.HoldSeconds)
+		{
+			EndHold(true);
+		}
+	}
+	// Anyone who stepped into the doorway while the door came down is moved out once it seats.
+	if (bPushWhenSeated && !IsMoving())
+	{
+		bPushWhenSeated = false;
+		PushCharactersOut();
+	}
+}
+
+void ASGCrewStation::PushCharactersOut() const
+{
+	// The door never crushes or kills: a player in the doorway goes to the side where most of
+	// their capsule is (TIDEWALL.md 11.2, the Main Door rule).
+	const FVector Size = Config.DoorwayMax - Config.DoorwayMin;
+	const int32 Axis = Size.X < Size.Y ? 0 : 1;
+	const FVector Center = GetDoorwayCenter();
+	for (TActorIterator<ASGCharacter> It(GetWorld()); It; ++It)
+	{
+		ASGCharacter* Character = *It;
+		if (Character->IsDead())
+		{
+			continue;
+		}
+		const float Radius = Character->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const FVector Location = Character->GetActorLocation();
+		const FBox Blocked(Config.DoorwayMin - FVector(Radius, Radius, HalfHeight), Config.DoorwayMax + FVector(Radius, Radius, HalfHeight));
+		if (!Blocked.IsInsideOrOn(Location))
+		{
+			continue;
+		}
+		const double Side = Location[Axis] >= Center[Axis] ? 1.0 : -1.0;
+		FVector Target = Location;
+		Target[Axis] = (Side > 0.0 ? Config.DoorwayMax[Axis] : Config.DoorwayMin[Axis]) + Side * (Radius + 5.0);
+		Character->TeleportTo(Target, Character->GetActorRotation(), false, true);
+		UE_LOG(LogSGStation, Log, TEXT("STATION %s pushed %s out of the doorway."), *Config.Id.ToString(), *GetNameSafe(Character));
+	}
+}

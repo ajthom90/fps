@@ -9,6 +9,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGCrewStation.h"
 #include "SGFigureComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitboxComponent.h"
@@ -137,6 +138,7 @@ void ASGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASGCharacter, ServerFrame);
 	DOREPLIFETIME(ASGCharacter, bIsDead);
+	DOREPLIFETIME(ASGCharacter, bUsingStation);
 }
 
 void ASGCharacter::BeginPlay()
@@ -202,6 +204,13 @@ void ASGCharacter::Tick(float DeltaSeconds)
 		// One snapshot per server tick, so clients really interpolate two ticks behind.
 		ForceNetUpdate();
 	}
+	// The predicted weapon-lowering ends when the server's hold ends, or if it never confirms one.
+	if (bPredictUsingStation && ((bWasUsingStation && !bUsingStation)
+		|| (!bUsingStation && GetWorld()->GetTimeSeconds() - PredictUsingStationTime > 0.5)))
+	{
+		bPredictUsingStation = false;
+	}
+	bWasUsingStation = bUsingStation;
 }
 
 bool ASGCharacter::UsesSnapshotInterpolation() const
@@ -274,6 +283,49 @@ void ASGCharacter::SetSprinting(bool bSprint)
 void ASGCharacter::SetAiming(bool bAim)
 {
 	Weapon->SetAimHeld(bAim);
+}
+
+void ASGCharacter::SetInteractHeld(bool bHeld)
+{
+	if (bInteractHeld == bHeld)
+	{
+		return;
+	}
+	bInteractHeld = bHeld;
+	bPredictUsingStation = false;
+	if (bHeld && !bIsDead && !HasAuthority())
+	{
+		// Lower the weapon now if the server should accept the hold; it confirms through bUsingStation.
+		const ASGCrewStation* Station = ASGCrewStation::FindInReach(this);
+		bPredictUsingStation = Station && Station->GetBlock() == ESGStationBlock::None;
+		PredictUsingStationTime = GetWorld()->GetTimeSeconds();
+	}
+	ServerSetInteractHeld(bHeld);
+}
+
+void ASGCharacter::ServerSetInteractHeld_Implementation(bool bHeld)
+{
+	bInteractHeld = bHeld;
+	if (bHeld && !bIsDead)
+	{
+		if (ASGCrewStation* Station = ASGCrewStation::FindInReach(this))
+		{
+			Station->TryBeginHold(this);
+		}
+	}
+	// Letting go is seen by the station on its next tick, which ends the hold.
+}
+
+void ASGCharacter::SetUsingStation(bool bUsing)
+{
+	if (HasAuthority())
+	{
+		bUsingStation = bUsing;
+		if (bUsing)
+		{
+			Weapon->StopFire();
+		}
+	}
 }
 
 void ASGCharacter::HandleDeath()

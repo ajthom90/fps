@@ -3,10 +3,12 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGCrewStation.h"
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
@@ -73,6 +75,47 @@ void ASGHUD::DrawHUD()
 	DrawText(FString::Printf(TEXT("HEALTH  %.0f"), Health->GetHealth()), FLinearColor::White, 40.f * Scale, H - 80.f * Scale, Font, 1.6f * Scale);
 	const FString AmmoText = Weapon->IsReloading() ? TEXT("RELOADING") : FString::Printf(TEXT("%d / %d"), Weapon->GetDisplayedAmmo(), Weapon->GetMagazineSize());
 	DrawText(AmmoText, FLinearColor::White, W - 260.f * Scale, H - 80.f * Scale, Font, 1.6f * Scale);
+	// Crew stations (docs/maps/TIDEWALL.md 11.2). Every station's state is always on screen for both
+	// teams, standing in for the map screen until there is one; who worked it is never shown.
+	int32 StationRow = 0;
+	for (TActorIterator<ASGCrewStation> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsConfigured())
+		{
+			continue;
+		}
+		const bool bShut = It->IsShut();
+		const TCHAR* StateText = It->IsMoving() ? (bShut ? TEXT("SHUTTING") : TEXT("OPENING")) : (bShut ? TEXT("SHUT") : TEXT("OPEN"));
+		DrawText(FString::Printf(TEXT("%s  %s"), *It->GetConfig().Label.ToUpper(), StateText),
+			bShut ? FLinearColor(1.f, 0.45f, 0.3f) : FLinearColor(0.55f, 0.95f, 0.6f), W - 330.f * Scale, (30.f + 26.f * StationRow++) * Scale, Font, 1.2f * Scale);
+	}
+	if (const ASGCrewStation* Station = Character->IsDead() ? nullptr : ASGCrewStation::FindInReach(Character))
+	{
+		const FString Label = Station->GetConfig().Label;
+		const TCHAR* Verb = Station->IsShut() ? TEXT("open") : TEXT("shut");
+		const float PromptY = Center.Y + 110.f * Scale;
+		if (Station->GetHolder() == Character)
+		{
+			// The hold, as the server counts it.
+			const float BarW = 260.f * Scale, BarH = 10.f * Scale;
+			DrawText(FString::Printf(TEXT("Hauling the chain to %s the %s"), Verb, *Label), FLinearColor::White, Center.X - 170.f * Scale, PromptY, Font, 1.2f * Scale);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW, BarH);
+			DrawRect(FLinearColor(1.f, 0.75f, 0.2f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW * Station->GetHoldAlpha(), BarH);
+		}
+		else if (Station->GetBlock() == ESGStationBlock::InUse)
+		{
+			DrawText(FString::Printf(TEXT("%s chain in use"), *Label), FLinearColor(0.8f, 0.8f, 0.8f), Center.X - 110.f * Scale, PromptY, Font, 1.2f * Scale);
+		}
+		else if (Station->GetBlock() == ESGStationBlock::LockedOut)
+		{
+			DrawText(FString::Printf(TEXT("%s: wait"), *Label), FLinearColor(0.8f, 0.8f, 0.8f), Center.X - 80.f * Scale, PromptY, Font, 1.2f * Scale);
+		}
+		else
+		{
+			DrawText(FString::Printf(TEXT("Hold [F] to %s the %s"), Verb, *Label), FLinearColor::White, Center.X - 140.f * Scale, PromptY, Font, 1.2f * Scale);
+		}
+	}
+
 	if (Character->IsDead())
 	{
 		DrawText(TEXT("ELIMINATED - respawning"), FLinearColor(1.f, 0.3f, 0.2f), Center.X - 160.f * Scale, Center.Y + 60.f * Scale, Font, 1.6f * Scale);

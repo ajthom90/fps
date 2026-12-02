@@ -47,6 +47,8 @@ private:
 	void OnAimStart();
 	void OnAimStop();
 	void OnReload();
+	void OnInteractStart();
+	void OnInteractStop();
 	void TickTestBots(float DeltaTime);
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
@@ -60,6 +62,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> FireAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AimAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ReloadAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
 
 	double BotStrafeTimer = 0.0;
 	float BotStrafeDirection = 1.f;
