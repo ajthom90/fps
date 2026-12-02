@@ -116,4 +116,4 @@ So the doc's §9 question 5 (do defenders win too often?) is back to where the d
 - **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: no trim, edges, pipes or props. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
-- **Bots:** they play the map ([BOTS.md](../../BOTS.md)), but they do not jump, drop from ledges or crouch, so they never take a route the navmesh does not have.
+- **Bots:** they play the map ([BOTS.md](../../BOTS.md)), but they do not jump to get anywhere (a stuck bot hops once to free itself), drop from ledges or crouch, so they never take a route the navmesh does not have.
