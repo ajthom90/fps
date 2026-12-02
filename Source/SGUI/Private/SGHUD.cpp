@@ -14,6 +14,7 @@
 #include "Misc/Paths.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGGameMode.h"
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
@@ -39,15 +40,36 @@ namespace
 			return;
 		}
 		bListening = true;
-		GEngine->OnNetworkFailure().AddLambda([](UWorld*, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
+		GEngine->OnNetworkFailure().AddLambda([](UWorld* World, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
 		{
-			PendingNotice = FString::Printf(TEXT("Connection problem: %s"), Error.IsEmpty() ? ENetworkFailure::ToString(Type) : *Error);
-			UE_LOG(LogSGMenu, Warning, TEXT("%s"), *PendingNotice);
+			// A host hears about every client that drops; only this machine's own connection is news here.
+			if (World && World->GetNetMode() != NM_Client && World->GetNetMode() != NM_Standalone)
+			{
+				return;
+			}
+			switch (Type)
+			{
+			case ENetworkFailure::ConnectionLost:
+			case ENetworkFailure::ConnectionTimeout:
+				PendingNotice = TEXT("The server stopped answering.");
+				break;
+			case ENetworkFailure::OutdatedClient:
+			case ENetworkFailure::OutdatedServer:
+				PendingNotice = TEXT("The server runs a different version of the game.");
+				break;
+			case ENetworkFailure::PendingConnectionFailure:
+				PendingNotice = TEXT("Could not reach a server at that address.");
+				break;
+			default:
+				PendingNotice = TEXT("The connection to the server failed.");
+				break;
+			}
+			UE_LOG(LogSGMenu, Warning, TEXT("Network failure %s: %s"), ENetworkFailure::ToString(Type), *Error);
 		});
 		GEngine->OnTravelFailure().AddLambda([](UWorld*, ETravelFailure::Type Type, const FString& Error)
 		{
-			PendingNotice = FString::Printf(TEXT("Could not load the game: %s"), Error.IsEmpty() ? ETravelFailure::ToString(Type) : *Error);
-			UE_LOG(LogSGMenu, Warning, TEXT("%s"), *PendingNotice);
+			PendingNotice = TEXT("Could not load the game.");
+			UE_LOG(LogSGMenu, Warning, TEXT("Travel failure %s: %s"), ETravelFailure::ToString(Type), *Error);
 		});
 	}
 
@@ -81,7 +103,7 @@ bool ASGHUD::IsFrontEnd() const
 {
 	// Config/DefaultEngine.ini adds ?frontend to the default map (ASGGameMode::InitGame has the details).
 	const UWorld* World = GetWorld();
-	return World && World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("frontend"));
+	return World && World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("frontend")) && ASGGameMode::IsDefaultMap(World);
 }
 
 void ASGHUD::BeginPlay()
@@ -101,6 +123,13 @@ void ASGHUD::BeginPlay()
 	{
 		// Joined or started a game: an old problem is no longer news.
 		PendingNotice.Reset();
+		// The input mode lives on the viewport and outlasts the map: a game reached from the main menu
+		// would otherwise start with the keyboard and mouse still given to a menu that is gone.
+		if (PlayerOwner && PlayerOwner->IsLocalController())
+		{
+			PlayerOwner->SetInputMode(FInputModeGameOnly());
+			PlayerOwner->SetShowMouseCursor(false);
+		}
 	}
 #if !UE_BUILD_SHIPPING
 	if (Tour > 0)
@@ -117,9 +146,18 @@ void ASGHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		PC->OnMenuRequested.Remove(MenuRequestedHandle);
 	}
 	// The widget lives in the viewport, not the world: without this it would outlast the map.
-	if (Menu.IsValid() && GEngine && GEngine->GameViewport)
+	if (Menu.IsValid())
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		}
+		// This HUD can go while its player stays (the server sets a new HUD): hand the input back.
+		if (PlayerOwner && !PlayerOwner->IsActorBeingDestroyed() && PlayerOwner->IsLocalController())
+		{
+			PlayerOwner->SetInputMode(FInputModeGameOnly());
+			PlayerOwner->SetShowMouseCursor(false);
+		}
 	}
 	Menu.Reset();
 	Super::EndPlay(EndPlayReason);

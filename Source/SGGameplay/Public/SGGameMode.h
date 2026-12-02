@@ -19,6 +19,9 @@ public:
 	/** True on the front end: the default map opened with ?frontend, where the main menu shows and nobody spawns. */
 	bool IsFrontEnd() const { return bFrontEnd; }
 
+	/** True when the world is the project's default map, the only map the front end runs on. */
+	static bool IsDefaultMap(const UWorld* World);
+
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;

@@ -1,6 +1,7 @@
 #include "SSGMenu.h"
 
 #include "Engine/Console.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -21,6 +22,7 @@
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/SViewport.h"
 #include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "SGMenu"
@@ -127,7 +129,7 @@ TSharedRef<SWidget> SSGMenu::MakeHome()
 			[
 				SAssignNew(AddressBox, SEditableTextBox)
 				.Style(&Style.TextBox)
-				.HintText(LOCTEXT("AddressHint", "Server address, e.g. 192.168.0.20:7777"))
+				.HintText(LOCTEXT("AddressHint", "Server IP address, e.g. 192.168.0.20:7777"))
 				.Text(FText::FromString(SGUserSettings::GetString(LastAddressKey)))
 				.ClearKeyboardFocusOnCommit(false)
 				.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type Type)
@@ -214,6 +216,11 @@ void SSGMenu::ShowScreen(ESGMenuScreen Screen)
 
 FReply SSGMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& KeyEvent)
 {
+	// A held key backs out one level only: its repeats are swallowed.
+	if (KeyEvent.IsRepeat())
+	{
+		return FReply::Handled();
+	}
 	const FKey Pressed = KeyEvent.GetKey();
 	if (Pressed == EKeys::Escape || Pressed == EKeys::Gamepad_FaceButton_Right || Pressed == EKeys::Gamepad_Special_Right)
 	{
@@ -254,7 +261,10 @@ void SSGMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime
 	const ULocalPlayer* LocalPlayer = Player.IsValid() ? Player->GetLocalPlayer() : nullptr;
 	const UConsole* Console = LocalPlayer && LocalPlayer->ViewportClient ? LocalPlayer->ViewportClient->ViewportConsole : nullptr;
 	const bool bConsoleOpen = Console && Console->ConsoleActive();
-	if (FSlateApplication::Get().IsActive() && !bConsoleOpen && !HasKeyboardFocus() && !HasFocusedDescendants())
+	// Only from there: another window or an editor panel that has the keyboard keeps it.
+	const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+	const TSharedPtr<SWidget> GameViewport = GEngine && GEngine->GameViewport ? StaticCastSharedPtr<SWidget>(GEngine->GameViewport->GetGameViewportWidget()) : nullptr;
+	if (FSlateApplication::Get().IsActive() && !bConsoleOpen && (!Focused.IsValid() || Focused == GameViewport))
 	{
 		FSlateApplication::Get().SetKeyboardFocus(AsShared(), EFocusCause::SetDirectly);
 	}
@@ -262,17 +272,23 @@ void SSGMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime
 
 void SSGMenu::Join()
 {
-	const FString Address = AddressBox.IsValid() ? AddressBox->GetText().ToString().TrimStartAndEnd() : FString();
-	// An address is a host name or IP with an optional port. Anything else (a map path, URL options) is not for this box.
-	const bool bLooksLikeAddress = !Address.IsEmpty() && !Address.Contains(TEXT("/")) && !Address.Contains(TEXT("?")) && !Address.Contains(TEXT(" "));
+	FString Address = AddressBox.IsValid() ? AddressBox->GetText().ToString().TrimStartAndEnd() : FString();
+	// The engine reads a bare name as a map, so this box takes an IP address or a dotted host name, with an
+	// optional port. Anything else (a map path, URL options) is not for this box.
+	if (Address.StartsWith(TEXT("localhost"), ESearchCase::IgnoreCase))
+	{
+		Address = TEXT("127.0.0.1") + Address.RightChop(9);
+	}
+	const bool bLooksLikeAddress = (Address.Contains(TEXT(".")) || Address.StartsWith(TEXT("[")))
+		&& !Address.Contains(TEXT("/")) && !Address.Contains(TEXT("?")) && !Address.Contains(TEXT(" "));
 	if (!bLooksLikeAddress || !Player.IsValid())
 	{
-		Status = LOCTEXT("BadAddress", "Enter the server's address, like 192.168.0.20 or 192.168.0.20:7777.");
+		Status = LOCTEXT("BadAddress", "Enter the server's IP address, like 192.168.0.20 or 192.168.0.20:7777.");
 		bStatusIsProblem = true;
 		return;
 	}
 	SGUserSettings::SetString(LastAddressKey, Address);
-	Status = FText::Format(LOCTEXT("Connecting", "Connecting to {0}. This can take up to 20 seconds if the server does not answer."), FText::FromString(Address));
+	Status = FText::Format(LOCTEXT("Connecting", "Connecting to {0}. If the server does not answer, the game gives up after a short wait."), FText::FromString(Address));
 	bStatusIsProblem = false;
 	Player->ClientTravel(Address, TRAVEL_Absolute);
 }

@@ -141,7 +141,9 @@ FReply SSGKeyButton::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoint
 {
 	if (bListening)
 	{
-		return Choose(MouseEvent.GetEffectingButton());
+		// A left click anywhere else is a change of mind, not a wish to bind the left button.
+		const bool bOnButton = MyGeometry.IsUnderLocation(MouseEvent.GetScreenSpacePosition());
+		return (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && !bOnButton) ? StopListening() : Choose(MouseEvent.GetEffectingButton());
 	}
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{

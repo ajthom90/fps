@@ -225,7 +225,18 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeControlsTab()
 			SNew(SSGSlider)
 			.Value_Lambda([]() { return SensitivityToSlider(); })
 			.KeyStep(0.02f)
-			.OnValueChanged_Lambda([](float T) { SGUserSettings::Set(ESGSetting::MouseSensitivity, SensitivityFromSlider(T), /*bFlush*/ false); })
+			.OnValueChanged_Lambda([](float T)
+			{
+				// Near the bottom one key step is less than the 0.01 the value rounds to: move at least that much.
+				const float Current = SGUserSettings::Get(ESGSetting::MouseSensitivity);
+				const float Before = SensitivityToSlider();
+				float Value = SensitivityFromSlider(T);
+				if (Value == Current && !FMath::IsNearlyEqual(T, Before, 1.e-4f))
+				{
+					Value = Current + (T > Before ? 0.01f : -0.01f);
+				}
+				SGUserSettings::Set(ESGSetting::MouseSensitivity, Value, /*bFlush*/ false);
+			})
 			.OnCommitted_Lambda([]() { SGUserSettings::Flush(); }),
 			TAttribute<FText>::CreateLambda([]() { return FText::FromString(FString::Printf(TEXT("%.2f"), SGUserSettings::Get(ESGSetting::MouseSensitivity))); }))
 	];
@@ -250,7 +261,7 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeControlsTab()
 		.Font(FSGMenuStyle::Get().SmallFont)
 		.ColorAndOpacity(FSGMenuStyle::Get().TextDim)
 		.AutoWrapText(true)
-		.Text(LOCTEXT("KeysHint", "Click a key, then press the key or mouse button to use instead. A key already in use swaps with the one it replaces. Gamepad buttons are fixed for now."))
+		.Text(LOCTEXT("KeysHint", "Click a key, then press the key or mouse button to use instead. Escape or a click elsewhere cancels. A key already in use swaps with the one it replaces. Gamepad buttons are fixed for now."))
 	];
 	return SNew(SScrollBox) + SScrollBox::Slot()[ Rows ];
 }
@@ -355,7 +366,8 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 				.ColorAndOpacity(Style.TextDim)
 				.Text_Lambda([this]()
 				{
-					return HasPendingDisplayChange() ? LOCTEXT("DisplayPending", "Window mode and resolution change when you press Apply.") : FText::GetEmpty();
+					return PendingWindowMode == EWindowMode::WindowedFullscreen ? LOCTEXT("DisplayBorderless", "A borderless window always uses the desktop resolution.")
+						: HasPendingDisplayChange() ? LOCTEXT("DisplayPending", "Window mode and resolution change when you press Apply.") : FText::GetEmpty();
 				})
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
@@ -394,7 +406,8 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 				{
 					Settings->GetResolutionScaleInformationEx(Normalized, Value, Min, Max);
 				}
-				return FMath::Clamp((Value - 50.f) / 50.f, 0.f, 1.f);
+				// 0 is the engine's "project default", which is full resolution here.
+				return Value <= 0.f ? 1.f : FMath::Clamp((Value - 50.f) / 50.f, 0.f, 1.f);
 			})
 			.OnValueChanged_Lambda([](float T)
 			{
@@ -412,7 +425,7 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 				{
 					Settings->GetResolutionScaleInformationEx(Normalized, Value, Min, Max);
 				}
-				return FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value)));
+				return FText::FromString(FString::Printf(TEXT("%d%%"), Value <= 0.f ? 100 : FMath::RoundToInt(Value)));
 			}))
 	];
 	Rows->AddSlot().AutoHeight()
@@ -442,18 +455,38 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 			{
 				if (UGameUserSettings* Settings = Video())
 				{
-					// The nearest listed limit to the current one, then one step along the list.
+					// The list runs 30 up to 240, then unlimited (0). From a limit that is not listed, go to
+					// the next listed one in that direction.
 					const int32 Current = FMath::RoundToInt(Settings->GetFrameRateLimit());
 					const int32 Count = UE_ARRAY_COUNT(FrameLimits);
-					int32 Nearest = Count - 1;
-					for (int32 Index = 0; Index < Count - 1 && Current > 0; ++Index)
+					int32 Next = Count - 1;
+					if (Current <= 0)
 					{
-						if (Nearest == Count - 1 || FMath::Abs(FrameLimits[Index] - Current) < FMath::Abs(FrameLimits[Nearest] - Current))
+						Next = Direction > 0 ? 0 : Count - 2;
+					}
+					else if (Direction > 0)
+					{
+						for (int32 Index = 0; Index < Count - 1; ++Index)
 						{
-							Nearest = Index;
+							if (FrameLimits[Index] > Current)
+							{
+								Next = Index;
+								break;
+							}
 						}
 					}
-					Settings->SetFrameRateLimit(static_cast<float>(FrameLimits[(Nearest + Direction + Count) % Count]));
+					else
+					{
+						for (int32 Index = Count - 2; Index >= 0; --Index)
+						{
+							if (FrameLimits[Index] < Current)
+							{
+								Next = Index;
+								break;
+							}
+						}
+					}
+					Settings->SetFrameRateLimit(static_cast<float>(FrameLimits[Next]));
 					ApplyVideo();
 				}
 			}))
@@ -500,7 +533,6 @@ void SSGSettingsPanel::ResetCurrentTab()
 			Settings->SetFrameRateLimit(0.f);
 			ApplyVideo();
 		}
-		ReadDisplayState();
 	}
 	else
 	{

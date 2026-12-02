@@ -182,11 +182,11 @@ TStatId USGAudioSubsystem::GetStatId() const
 void USGAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
-	SGUserSettings::Load();
 	if (InWorld.GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
+	SGUserSettings::Load();
 
 	LoadSounds();
 	MakeSettings();
