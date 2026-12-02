@@ -1,6 +1,8 @@
 # Does rain hide a player? The figure stands on the West dock in front of the Annex wall; a fixed
 # camera looks at it from 30 m and from 55 m (from over the sea, raised enough to see its feet over
-# the sea wall; all but the 3 m under the catwalk is in the rain), with rain as the map sets it and
+# the sea wall; the line is in the rain except under the catwalk and the Apron, y 9-18, which also
+# means the 30 m camera's outermost streak layer falls under cover and is not tested; the 55 m
+# camera's four layers are all in the open), with rain as the map sets it and
 # with it switched off (sg.Rain 0), at the game's field of view (95) and aimed (62). Several frames per state: the streaks differ from frame to frame.
 # Run with Tools/demo/run.sh rain -benchmark -fps=45, then Tools/demo/rain_check.py.
 0    tp 36 18.5 -2 -90 0

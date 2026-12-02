@@ -795,6 +795,9 @@ def add_services(solid, swept, details, piece):
 
     def cylinder(cx, cy, cz, length, dia, along_x, surface):
         """A horizontal pipe: the engine's cylinder stands on end, so it is pitched (or rolled) flat."""
+        hx, hy = (length / 2, dia / 2) if along_x else (dia / 2, length / 2)
+        assert not any(cx - hx < rx1 - 1e-6 and cx + hx > rx0 + 1e-6 and cy - hy < ry1 - 1e-6 and cy + hy > ry0 + 1e-6
+                       for (rx0, ry0, rx1, ry1) in RESERVED_ZONES), f"pipe at ({cx}, {cy}) is inside a reserved zone"
         details.append({"kind": "detail", "x": round(cx - dia / 2, 4), "y": round(cy - dia / 2, 4), "w": dia, "h": dia,
                         "z0": round(cz - length / 2, 4), "z1": round(cz + length / 2, 4), "color": COLOR["solid"],
                         "shape": "cylinder", "collide": False, "side": "C", "surface": surface,
