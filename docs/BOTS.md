@@ -72,7 +72,7 @@ The bot turns the same view a player turns and fires through the weapon's ordina
 
 - Its view closes on the aim point with a lag and a top turning speed, so it takes time to swing onto a target. It follows a target in sight by part of that target's own motion across its view (its `TrackingLead`), so it trails a crossing target by about (1 − `TrackingLead`) × the target's speed × the lag: about 15 cm on someone walking past a Regular, about 45 cm past a Recruit.
 - A wandering error is added to the aim point. It is larger on a new target and settles, and it grows with the target's sideways speed, the bot's own movement and being hit.
-- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (measured with the carbine on bursts of ten rounds or more: about 2.8° for a Recruit, 1.8° for a Regular and 1.4° for a Veteran), which is why it fires bursts. When the climb takes the view off the target the burst ends early. After a burst the weapon settles back by itself; the bot does not let that pull its view under the target.
+- Recoil kicks the bot's view exactly as it kicks a player's, and the bot does not cancel a kick the moment it happens. It pulls the kick back out over 0.12 s / `RecoilControl`, so sustained fire climbs by about the weapon's kick per second times that (measured with the carbine on bursts of ten rounds or more: about 2.8° for a Recruit, 1.9° for a Regular and 1.4° for a Veteran), which is why it fires bursts. When the climb takes the view off the target the burst ends early. After a burst the weapon settles back by itself; the bot does not let that pull its view under the target.
 - It pulls the trigger when it believes it is on target, and holds fire when a teammate is in the line.
 
 ### Moving
@@ -95,7 +95,7 @@ A profile is a JSON file in `Content/Data/Tuning/Bots/`, read into `FSGBotTuning
 | Goes for the head | never | 15% of fights | 35% of fights |
 | Looks for cover when a fight starts | 30% | 50% | 70% |
 
-The numbers were tuned on four-minute bot-against-bot matches on Tidewall (three a side, the Shift at one minute). Hits on enemies per round fired came to about 22% for Recruits, 26 to 29% for Regulars and 34 to 39% for Veterans. By range a Regular landed about 35% inside 8 m, 25% at 8 to 20 m and 20% at 20 to 40 m; a Recruit 30%, 18% and 7%. Three Veterans beat three Recruits 35 kills to 6 and three Regulars 27 to 16. Nobody has yet measured them against people: tune them again from playtests, and add a profile by adding a file.
+The numbers were tuned on four-minute bot-against-bot matches on Tidewall (three a side, the Shift at one minute). Hits on enemies per round fired came to about 22% for Recruits, 26 to 34% for Regulars and 31 to 39% for Veterans; one match to the next differs by several points, so in matches of one profile against itself a Regular team can out-shoot a Veteran one. By range a Regular landed about 35% inside 8 m, 25% at 8 to 20 m and 20% at 20 to 40 m; a Recruit 30%, 18% and 7%. Three Veterans beat three Recruits 35 kills to 6 and three Regulars 27 to 16. Nobody has yet measured them against people: tune them again from playtests, and add a profile by adding a file.
 
 ## For the campaign
 
