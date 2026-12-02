@@ -7549,7 +7549,8 @@
   "ConcreteWall": {
    "material": "/Game/Materials/MI_SG_ConcreteWall.MI_SG_ConcreteWall",
    "scalars": {
-    "Wetness": 0.3
+    "Wetness": 0.45,
+    "MacroContrast": 0.2
    }
   },
   "ConcreteFloor": {
@@ -7561,13 +7562,19 @@
   "ConcreteFloorOpen": {
    "material": "/Game/Materials/MI_SG_ConcreteFloor.MI_SG_ConcreteFloor",
    "scalars": {
-    "Wetness": 0.7
+    "Wetness": 0.85,
+    "Puddles": 1.0,
+    "PuddleTileMetres": 8.0,
+    "WetDarken": 0.38
    }
   },
   "ConcreteFloorWet": {
    "material": "/Game/Materials/MI_SG_ConcreteFloor.MI_SG_ConcreteFloor",
    "scalars": {
-    "Wetness": 1.0
+    "Wetness": 1.0,
+    "Puddles": 1.25,
+    "PuddleTileMetres": 8.0,
+    "WetDarken": 0.38
    }
   },
   "ConcreteWet": {
@@ -7616,29 +7623,33 @@
    "pitch": -20,
    "yaw": -38,
    "lux": 9,
-   "kelvin": 7000,
-   "sourceAngle": 1.5,
+   "kelvin": 6500,
+   "sourceAngle": 12,
    "shaftIntensity": 1.5,
-   "cloudShadowStrength": 0.45
+   "cloudShadowStrength": 0.5
   },
   "atmosphere": {
-   "mieScale": 0.02,
+   "mieScale": 0.035,
    "mieAnisotropy": 0.8,
-   "aerialPerspective": 2.0
+   "aerialPerspective": 2.0,
+   "rayleighScale": 0.004,
+   "otherAbsorptionScale": 0.0,
+   "skyLuminance": "#e6eee2"
   },
   "clouds": {
    "enabled": 1,
-   "bottomKm": 0.9,
+   "bottomKm": 0.6,
    "heightKm": 5,
    "params": {
-    "Cloud_GlobalCoverage": 0.2,
-    "Cloud_GlobalDensity": 0.012,
+    "Cloud_GlobalCoverage": 0.12,
+    "Cloud_GlobalDensity": 0.03,
     "Cloud_AlbedoColor": [
-     0.75,
-     0.78,
-     0.82,
+     0.6,
+     0.62,
+     0.63,
      0.5
     ],
+    "Layout_CloudGlobalScale": 100,
     "Layout_WindControls": [
      0,
      0,
@@ -7648,7 +7659,8 @@
    }
   },
   "skyLight": {
-   "intensity": 2.6
+   "intensity": 1.0,
+   "color": "#eef2e8"
   },
   "fog": {
    "baseZ": -6,
@@ -7662,7 +7674,7 @@
    "volumetricDistanceM": 120
   },
   "post": {
-   "exposureMinEV": -0.8,
+   "exposureMinEV": -2.2,
    "exposureMaxEV": 3.0,
    "exposureBias": -0.3,
    "bloom": 0.5,
@@ -7675,15 +7687,18 @@
    "lumenSceneQuality": 2,
    "lumenSceneDetail": 2,
    "lumenFinalGatherQuality": 2,
-   "lumenReflectionQuality": 2
+   "lumenReflectionQuality": 2,
+   "lumenSkylightLeaking": 0.08
   },
   "fittings": {
-   "lumens": 450,
-   "kelvin": 4300,
+   "lumens": 260,
+   "indirect": 3.0,
+   "kelvin": 5600,
    "emissive": 30,
    "lengthM": 1.2,
    "shadows": 0,
-   "shaftIntensity": 0.5
+   "shaftIntensity": 0.5,
+   "dropM": 0.45
   }
  },
  "lights": [
@@ -7907,11 +7922,11 @@
   },
   {
    "name": "hall_from_west_main_door",
-   "x": 43,
-   "y": 38,
+   "x": 42.5,
+   "y": 44.5,
    "z": 1.7,
-   "pitch": 0,
-   "yaw": 0,
+   "pitch": 2,
+   "yaw": -18,
    "top": false
   },
   {
@@ -7970,20 +7985,20 @@
   },
   {
    "name": "fp_west_spawn",
-   "x": 2,
-   "y": 40,
+   "x": 3,
+   "y": 28,
    "z": 1.7,
    "pitch": 0,
-   "yaw": -35,
+   "yaw": 40,
    "top": false
   },
   {
    "name": "fp_east_spawn",
-   "x": 138,
-   "y": 40,
+   "x": 137,
+   "y": 28,
    "z": 1.7,
    "pitch": 0,
-   "yaw": -145,
+   "yaw": 140,
    "top": false
   }
  ]

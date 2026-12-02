@@ -146,7 +146,10 @@ def concrete_wall(n=2048):
     fine = fractal(n, 12, beta=1.2, lo=24)
     grain = fractal(n, 13, beta=0.4, lo=200)
     pores = speckle(n, 14, 0.0008, 0.7)
-    big_pores = speckle(n, 15, 0.00004, 1.4)
+    # Bugholes: a few millimetres across, and they come in clusters where the pour trapped air.
+    cluster = smoothstep(0.35, 0.75, fractal(n, 21, beta=2.4, lo=2, hi=20))
+    pores *= 0.25 + 0.75 * cluster
+    big_pores = speckle(n, 15, 0.00006, 0.75) * (0.15 + 0.85 * cluster)
     seams = grid_lines(n, 2.4 * px_m, 1.2 * px_m, 1.6, offset_rows=True)
     # Each formwork panel pours slightly lighter or darker.
     yy, xx = np.mgrid[0:n, 0:n]
@@ -163,7 +166,7 @@ def concrete_wall(n=2048):
                 cx = (c + u) * 2.4 * px_m + (r % 2) * 1.2 * px_m
                 cy = (r + v) * 1.2 * px_m
                 d2 = ((xx - cx + n / 2) % n - n / 2) ** 2 + ((yy - cy + n / 2) % n - n / 2) ** 2
-                ties = np.maximum(ties, np.exp(-d2 / (0.011 * px_m) ** 2))
+                ties = np.maximum(ties, np.exp(-d2 / (0.009 * px_m) ** 2))
     # Rain streaks run down the wall from random starts; image y is world down on a side projection.
     streak_src = (np.random.default_rng(17).random((n, n)) < 0.00025).astype(np.float64)
     streaks = norm01(blur(streak_src, 2.0, 170.0)) ** 0.8
@@ -172,16 +175,16 @@ def concrete_wall(n=2048):
     hair = cracks(n, 19, 2, 700, width=0.7)
 
     tone = 0.21 + 0.07 * (mottle - 0.5) + 0.04 * (fine - 0.5) + 0.025 * (grain - 0.5) + 0.014 * panel
-    tone -= 0.05 * pores + 0.08 * big_pores + 0.05 * seams + 0.10 * ties + 0.04 * hair
+    tone -= 0.04 * pores + 0.06 * big_pores + 0.05 * seams + 0.10 * ties + 0.04 * hair
     base = colour(np.clip(tone, 0.02, 1), (0.98, 0.985, 0.98))
     base = lerp(base, colour(np.ones((n, n)), (0.085, 0.075, 0.06)), 0.55 * streaks)           # dark run-off
     lime = smoothstep(0.62, 0.9, fractal(n, 20, beta=2.2, lo=2, hi=30)) * (1 - streaks)
     base = lerp(base, colour(np.ones((n, n)), (0.30, 0.30, 0.29)), 0.15 * lime)                # efflorescence
 
     height = 0.5 + 0.25 * (mottle - 0.5) + 0.10 * (fine - 0.5) + 0.05 * (grain - 0.5)
-    height -= 0.15 * pores + 0.3 * big_pores + 0.35 * seams + 0.6 * ties + 0.12 * hair
+    height -= 0.08 * pores + 0.14 * big_pores + 0.35 * seams + 0.45 * ties + 0.12 * hair
     rough = 0.80 + 0.10 * (fine - 0.5) - 0.12 * streaks + 0.06 * lime
-    ao = 1.0 - 0.3 * big_pores - 0.35 * seams - 0.7 * ties - 0.15 * hair - 0.1 * pores
+    ao = 1.0 - 0.2 * big_pores - 0.35 * seams - 0.6 * ties - 0.15 * hair - 0.06 * pores
     save("ConcreteWall", base, np.ones((n, n)), height, 14.0, ao, rough, np.zeros((n, n)))
 
 
@@ -261,7 +264,7 @@ def tread_plate(n=1024):
     dirt = fractal(n, 62, beta=1.8, lo=4, hi=80)
     grain = fractal(n, 63, beta=0.6, lo=120)
     patches, detail, rust = rust_layer(n, 64)
-    rusted = smoothstep(0.60, 0.80, patches) * (1 - 0.8 * height)       # rust sits between the lozenges
+    rusted = 0.6 * smoothstep(0.70, 0.90, patches) * (1 - 0.8 * height)  # a little rust between the lozenges
     steel = colour(0.36 + 0.10 * height * wear + 0.04 * (grain - 0.5) - 0.10 * dirt * (1 - height), (0.95, 0.97, 1.0))
     base = lerp(steel, rust, rusted)
     rough = 0.45 - 0.20 * height * wear + 0.25 * dirt * (1 - height)
@@ -277,13 +280,13 @@ def corrugated(n=1024):
     Near-white with alpha so Tint colours it: galvanised grey for roofs, paint colours for containers."""
     px_m = n / 2.0
     y, x = np.mgrid[0:n, 0:n].astype(np.float64)
-    ribs = 16
+    ribs = 26   # 77 mm pitch
     wave = 0.5 + 0.5 * np.cos(x / n * ribs * 2 * np.pi)
     wave = wave ** 0.8
     laps = grid_lines(n, 0, 1.0 * px_m, 2.0)
     screws = np.zeros((n, n))
     for ly in (0.5 * px_m, 1.5 * px_m):
-        for k in range(0, ribs, 2):
+        for k in range(0, ribs, 4):
             cx = k * n / ribs
             d2 = ((x - cx + n / 2) % n - n / 2) ** 2 + (y - ly - 8) ** 2
             screws = np.maximum(screws, np.exp(-d2 / 4.0 ** 2))
@@ -296,11 +299,11 @@ def corrugated(n=1024):
     base = lerp(sheet, rust, rusted)
     base = lerp(base, colour(np.ones((n, n)), (0.10, 0.10, 0.10)), 0.6 * screws)
     tint = (1 - rusted) * (1 - screws)
-    height = 0.75 * wave - 0.15 * laps + 0.25 * screws - 0.04 * rusted * detail
-    rough = lerp(0.40 + 0.10 * (fade - 0.5), 0.9, rusted)
+    height = 0.5 * wave - 0.15 * laps + 0.25 * screws - 0.04 * rusted * detail
+    rough = lerp(0.58 + 0.10 * (fade - 0.5), 0.9, rusted)   # weathered zinc, not fresh galvanising
     metal = np.zeros((n, n))
-    ao = 0.65 + 0.35 * wave - 0.2 * laps
-    save("Corrugated", base, tint, height, 34.0, ao, rough, metal)
+    ao = 0.86 + 0.14 * wave - 0.2 * laps
+    save("Corrugated", base, tint, height, 13.0, ao, rough, metal)
 
 
 def water_normal(n=1024):
@@ -315,13 +318,19 @@ def water_normal(n=1024):
 
 def macro(n=1024):
     """Large-scale variation, sampled once per 30 m so tiles don't repeat by eye.
-    R broad light/dark, G damp patches, B dirt that gathers low on walls (used with world height)."""
+    R broad light/dark, G damp patches, B dirt that gathers low on walls (used with world height).
+    A is the slab's low spots, where puddles stand: the material samples it every few metres and puts
+    the water line at 0.5. It is scaled so that 20% of the texture is above 0.5, with a wide margin
+    either side so the material can raise or lower the water."""
     r = fractal(n, 91, beta=2.6, lo=1, hi=30)
     g = smoothstep(0.5, 0.8, fractal(n, 92, beta=2.9, lo=1, hi=16))
     b = fractal(n, 93, beta=2.0, lo=2, hi=60)
+    low = fractal(n, 94, beta=3.4, lo=3, hi=40) + 0.10 * fractal(n, 95, beta=2.0, lo=30, hi=160)
+    line = np.quantile(low, 0.80)
+    a = np.clip(0.5 + (low - line) / (4.0 * low.std()), 0, 1)
     os.makedirs(OUT, exist_ok=True)
-    Image.fromarray((np.stack([r, g, b], -1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, "T_SG_Macro.png"), optimize=True)
-    print(f"wrote T_SG_Macro ({n} px)")
+    Image.fromarray((np.stack([r, g, b, a], -1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "T_SG_Macro.png"), optimize=True)
+    print(f"wrote T_SG_Macro ({n} px); puddle cover at the 0.5 line: {(a > 0.5).mean():.2f}, at +0.12: {(a > 0.38).mean():.2f}")
 
 
 SURFACES = {

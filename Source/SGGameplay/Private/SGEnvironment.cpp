@@ -44,6 +44,11 @@ namespace
 		return Obj.IsValid() && Obj->TryGetObjectField(Field, Out) ? *Out : nullptr;
 	}
 
+	bool Has(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field)
+	{
+		return Obj.IsValid() && Obj->HasField(Field);
+	}
+
 	FActorSpawnParameters AlwaysSpawn()
 	{
 		FActorSpawnParameters Params;
@@ -56,7 +61,7 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 {
 	const FActorSpawnParameters Params = AlwaysSpawn();
 
-	// Sun: low and warm, raking along the wall, so shadows give the concrete its shape.
+	// Sun: low, raking along the wall. How strong, warm and wide it is comes from the JSON.
 	const TSharedPtr<FJsonObject> SunCfg = Child(Environment, TEXT("sun"));
 	const FRotator SunRotation(Num(SunCfg, TEXT("pitch"), -20.f), Num(SunCfg, TEXT("yaw"), -35.f), 0.f);
 	if (ADirectionalLight* Sun = World.SpawnActor<ADirectionalLight>(FVector::ZeroVector, SunRotation, Params))
@@ -86,6 +91,20 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 		Sky->SetMieScatteringScale(Num(AtmosphereCfg, TEXT("mieScale"), 0.012f));
 		Sky->SetMieAnisotropy(Num(AtmosphereCfg, TEXT("mieAnisotropy"), 0.8f));
 		Sky->SetAerialPespectiveViewDistanceScale(Num(AtmosphereCfg, TEXT("aerialPerspective"), 1.5f));
+		// Less Rayleigh scattering takes the blue out of the sky; skyLuminance tints what is left.
+		if (Has(AtmosphereCfg, TEXT("rayleighScale")))
+		{
+			Sky->SetRayleighScatteringScale(Num(AtmosphereCfg, TEXT("rayleighScale"), 0.0331f));
+		}
+		if (Has(AtmosphereCfg, TEXT("otherAbsorptionScale")))
+		{
+			// Ozone. With little Rayleigh scattering left, its absorption turns the sky violet.
+			Sky->SetOtherAbsorptionScale(Num(AtmosphereCfg, TEXT("otherAbsorptionScale"), 0.001881f));
+		}
+		if (Has(AtmosphereCfg, TEXT("skyLuminance")))
+		{
+			Sky->SetSkyLuminanceFactor(Color(AtmosphereCfg, TEXT("skyLuminance"), FLinearColor::White));
+		}
 	}
 
 	const TSharedPtr<FJsonObject> CloudCfg = Child(Environment, TEXT("clouds"));
@@ -141,9 +160,14 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 	{
 		USkyLightComponent* Light = Sky->GetLightComponent();
 		Light->SetMobility(EComponentMobility::Movable);
-		Light->bRealTimeCapture = true;
 		Light->SetIntensity(Num(SkyLightCfg, TEXT("intensity"), 1.f));
-		Light->RecaptureSky();
+		if (Has(SkyLightCfg, TEXT("color")))
+		{
+			Light->SetLightColor(Color(SkyLightCfg, TEXT("color"), FLinearColor::White));
+		}
+		// Through the setter, so the render proxy is rebuilt as a real-time capture. Setting the
+		// flag alone left the proxy with an empty capture: the sky light added nothing at all.
+		Light->SetRealTimeCaptureEnabled(true);
 	}
 
 	const TSharedPtr<FJsonObject> FogCfg = Child(Environment, TEXT("fog"));
@@ -208,6 +232,13 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 		S.LumenFinalGatherQuality = Num(PostCfg, TEXT("lumenFinalGatherQuality"), 2.f);
 		S.bOverride_LumenReflectionQuality = true;
 		S.LumenReflectionQuality = Num(PostCfg, TEXT("lumenReflectionQuality"), 2.f);
+		// Optional: only overridden when the JSON names them.
+		if (Has(PostCfg, TEXT("lumenSkylightLeaking")))
+		{
+			// A floor of sky light inside closed rooms, so shade never goes to pure black.
+			S.bOverride_LumenSkylightLeaking = true;
+			S.LumenSkylightLeaking = Num(PostCfg, TEXT("lumenSkylightLeaking"), 0.f);
+		}
 	}
 }
 
@@ -238,7 +269,7 @@ void SGEnvironment::SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& E
 		Mesh->SetMaterial(0, Material);
 	}
 
-	if (APointLight* Light = World.SpawnActor<APointLight>(Location - FVector(0, 0, 20.f), FRotator::ZeroRotator, Params))
+	if (APointLight* Light = World.SpawnActor<APointLight>(Location - FVector(0, 0, Num(Cfg, TEXT("dropM"), 0.2f) * 100.f), FRotator::ZeroRotator, Params))
 	{
 		UPointLightComponent* Comp = Cast<UPointLightComponent>(Light->GetLightComponent());
 		Comp->SetMobility(EComponentMobility::Movable);
@@ -252,5 +283,9 @@ void SGEnvironment::SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& E
 		Comp->SetSoftSourceRadius(10.f);
 		Comp->SetCastShadows(Num(Cfg, TEXT("shadows"), 0.f) > 0.f);
 		Comp->SetVolumetricScatteringIntensity(Num(Cfg, TEXT("shaftIntensity"), 0.5f));
+		// Above 1, each fitting bounces more light than it should. The graybox has far fewer fittings
+		// than a real station, so this stands in for the ones that are missing and keeps faces
+		// turned away from the nearest fitting out of the black.
+		Comp->SetIndirectLightingIntensity(Num(Cfg, TEXT("indirect"), 1.f));
 	}
 }

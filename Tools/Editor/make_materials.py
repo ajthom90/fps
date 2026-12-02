@@ -10,7 +10,7 @@
 #                   UVs stretch, so textures are projected in world space at a fixed size in metres.
 #                   Side faces and top faces can use different texture sets (a wall's top is a slab).
 #   MI_SG_*         one instance per surface: ConcreteWall, ConcreteFloor, PaintedSteel, TreadPlate, Corrugated.
-#   M_SG_Water      single-layer water with two panning ripple normals; MI_SG_WaterBasin, MI_SG_WaterSea.
+#   M_SG_Water      single-layer water with two panning ripple normals and a swell; MI_SG_WaterBasin, MI_SG_WaterSea.
 #   M_SG_Emissive   glowing light fittings.
 import os
 
@@ -167,7 +167,9 @@ float4 bcY = Texture2DSample(SideBC, SideBCSampler, uvY);
 // Soffits (downward faces) are cast against formwork like the walls, not trowelled like the floors.
 float down = step(n.z, 0.0);
 float2 uvD = float2(p.x, p.y) / SideTile;
-float4 bcZ = lerp(Texture2DSample(TopBC, TopBCSampler, uvZ), Texture2DSample(SideBC, SideBCSampler, uvD), down);
+// A soffit takes its colour from a low mip, which blurs away the wall's rain streaks (they would all run
+// along world Y); the pores, seams and tie holes still come through the normal and the occlusion.
+float4 bcZ = lerp(Texture2DSample(TopBC, TopBCSampler, uvZ), Texture2DSampleLevel(SideBC, SideBCSampler, uvD, 5.0), down);
 float4 bc = bcX * w.x + bcY * w.y + bcZ * w.z;
 
 float3 ormX = Texture2DSample(SideORM, SideORMSampler, uvX).rgb;
@@ -190,17 +192,27 @@ float3 macro = Texture2DSample(Macro, MacroSampler, (p.xy + p.z * float2(0.37, 0
 float3 base = bc.rgb * lerp(float3(1, 1, 1), Tint, bc.a);
 base *= lerp(1.0 - MacroContrast, 1.0 + MacroContrast, macro.r);
 
-// Wetness: water darkens porous surfaces and fills the low spots with a smooth film. Damp patches
-// come from the macro map; upward faces hold more water than walls.
+// Wetness: water soaks into porous surfaces and darkens them a lot (wet concrete reflects about
+// half as much as dry) and gives them a satin sheen, not a mirror. Damp patches come from the macro
+// map; upward faces hold more water than walls.
 float up = saturate(n.z);
-float wet = saturate(Wetness * (0.35 + 0.65 * up) + (macro.g - 0.5) * Wetness * 1.2);
+float flat = saturate((n.z - 0.9) * 10.0);
 float porous = 1.0 - orm.b;
-base *= lerp(1.0, 0.55, wet * porous);
-float rough = lerp(orm.g, 0.08, wet * (0.45 + 0.55 * up));
-// A puddle is flat: fade the surface detail out under standing water.
-float puddle = saturate((wet - 0.6) * 4.0) * up;
-nrm = normalize(lerp(nrm, n, puddle * 0.85));
-rough = lerp(rough, 0.03, puddle);
+float damp = saturate(Wetness * (0.5 + 0.5 * up) + (macro.g - 0.5) * Wetness * 0.8);
+// Puddles: standing water in the slab's low spots. The macro map's alpha is a height field sampled
+// every few metres; Puddles moves the water line (0 none, 1 about a fifth of the slab under water).
+float low = Texture2DSample(Macro, MacroSampler, p.xy / PuddleTile).a;
+float level = low + (Puddles - 1.0) * 0.12 + (orm.g - 0.68) * 0.06;
+float puddle = smoothstep(0.50, 0.54, level) * flat * step(0.001, Puddles);
+// The slab is soaked dark around each puddle, fading out over a few hand's widths.
+damp = max(damp, smoothstep(0.30, 0.50, level) * flat * step(0.001, Puddles));
+base *= lerp(1.0, WetDarken, damp * porous);
+float rough = lerp(orm.g, min(orm.g, WetRoughness), damp * (0.4 + 0.6 * up));
+// A puddle is flat, dark and mirror-smooth: fade the surface detail out under the water.
+// What you see in it is the reflection, so the slab under it only darkens a little more.
+nrm = normalize(lerp(nrm, n, puddle * 0.94));
+base *= lerp(1.0, 0.8, puddle);
+rough = lerp(rough, 0.02, puddle);
 
 OutNormal = nrm;
 OutORM = float3(orm.r, rough, orm.b);
@@ -232,6 +244,10 @@ def build_surface():
         ("MacroContrast", scalar(mat, "MacroContrast", 0.14, -900, 940)),
         ("NormalStrength", scalar(mat, "NormalStrength", 1.0, -900, 1020)),
         ("Wetness", scalar(mat, "Wetness", 0.0, -900, 1100)),
+        ("Puddles", scalar(mat, "Puddles", 0.0, -900, 1260)),
+        ("PuddleTile", scalar(mat, "PuddleTileMetres", 13.0, -900, 1340)),
+        ("WetDarken", scalar(mat, "WetDarken", 0.42, -900, 1420)),
+        ("WetRoughness", scalar(mat, "WetRoughness", 0.30, -900, 1500)),
         ("Tint", node(mat, unreal.MaterialExpressionVectorParameter, -900, 1180, parameter_name="Tint",
                       default_value=unreal.LinearColor(1, 1, 1, 1), group="Surface")),
     ]
@@ -307,9 +323,27 @@ def build_water():
                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, group="Water")
         link(pan, "", s, "UVs")
         samples.append(s)
-    add = node(mat, unreal.MaterialExpressionAdd, -250, 200)
-    link(samples[0], "RGB", add, "A")
-    link(samples[1], "RGB", add, "B")
+    add2 = node(mat, unreal.MaterialExpressionAdd, -250, 200)
+    link(samples[0], "RGB", add2, "A")
+    link(samples[1], "RGB", add2, "B")
+    # A long slow swell on top of the ripples (the sea turns it up; the basin leaves it off).
+    swell_k = node(mat, unreal.MaterialExpressionConstant, -1100, 800, r=1.0 / 4.3)
+    swell_uv = node(mat, unreal.MaterialExpressionMultiply, -900, 700)
+    link(uv, "", swell_uv, "A")
+    link(swell_k, "", swell_uv, "B")
+    swell_pan = node(mat, unreal.MaterialExpressionPanner, -700, 700, speed_x=0.006, speed_y=0.011)
+    link(swell_uv, "", swell_pan, "Coordinate")
+    swell = node(mat, unreal.MaterialExpressionTextureSampleParameter2D, -500, 700,
+                 parameter_name="SwellNormal", texture=tex("Water_N"),
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, group="Water")
+    link(swell_pan, "", swell, "UVs")
+    swell_strength = scalar(mat, "SwellStrength", 0.0, -500, 950, "Water")
+    swell_scaled = node(mat, unreal.MaterialExpressionMultiply, -350, 800)
+    link(swell, "RGB", swell_scaled, "A")
+    link(swell_strength, "", swell_scaled, "B")
+    add = node(mat, unreal.MaterialExpressionAdd, -200, 250)
+    link(add2, "", add, "A")
+    link(swell_scaled, "", add, "B")
     strength = scalar(mat, "RippleStrength", 0.5, -500, 600, "Water")
     one = node(mat, unreal.MaterialExpressionConstant, -500, 680, r=1.0)
     scale3 = node(mat, unreal.MaterialExpressionAppendVector, -250, 620)
@@ -326,18 +360,20 @@ def build_water():
     out(mat, nrm, "", unreal.MaterialProperty.MP_NORMAL)
 
     base = node(mat, unreal.MaterialExpressionVectorParameter, -250, -300, parameter_name="WaterColor",
-                default_value=unreal.LinearColor(0.012, 0.03, 0.032, 1), group="Water")
+                default_value=unreal.LinearColor(0.020, 0.024, 0.018, 1), group="Water")
     out(mat, base, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
     out(mat, scalar(mat, "Roughness", 0.04, -250, -100, "Water"), "", unreal.MaterialProperty.MP_ROUGHNESS)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, -20, r=0.0), "", unreal.MaterialProperty.MP_METALLIC)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, 40, r=0.255), "", unreal.MaterialProperty.MP_SPECULAR)
 
-    # Murky harbour water: you see a hand's depth into it, then silt. Coefficients are per centimetre.
+    # Murky harbour water: you see a hand's depth into it, then silt, grey-green to brown. It scatters
+    # little (so it is dark, and most of what you see is the sky's reflection) and absorbs blue most.
+    # Coefficients are per centimetre.
     slw = node(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, 300, 600)
     scatter = node(mat, unreal.MaterialExpressionVectorParameter, 0, 550, parameter_name="Scattering",
-                   default_value=unreal.LinearColor(0.004, 0.007, 0.006, 1), group="Water")
+                   default_value=unreal.LinearColor(0.0052, 0.0060, 0.0040, 1), group="Water")
     absorb = node(mat, unreal.MaterialExpressionVectorParameter, 0, 750, parameter_name="Absorption",
-                  default_value=unreal.LinearColor(0.020, 0.009, 0.010, 1), group="Water")
+                  default_value=unreal.LinearColor(0.014, 0.011, 0.016, 1), group="Water")
     link(scatter, "RGB", slw, "ScatteringCoefficients")
     link(absorb, "RGB", slw, "AbsorptionCoefficients")
     link(node(mat, unreal.MaterialExpressionConstant, 0, 950, r=0.0), "", slw, "PhaseG")
@@ -345,9 +381,10 @@ def build_water():
     eal.save_loaded_asset(mat)
 
     instance("MI_SG_WaterBasin", mat, scalars={"RippleTileMetres": 5.0, "RippleStrength": 0.35})
-    instance("MI_SG_WaterSea", mat, scalars={"RippleTileMetres": 22.0, "RippleStrength": 0.9, "Roughness": 0.08},
-             vectors={"Scattering": unreal.LinearColor(0.002, 0.004, 0.004, 1),
-                      "Absorption": unreal.LinearColor(0.030, 0.012, 0.010, 1)})
+    instance("MI_SG_WaterSea", mat,
+             scalars={"RippleTileMetres": 14.0, "RippleStrength": 0.8, "SwellStrength": 1.6, "Roughness": 0.10},
+             vectors={"Scattering": unreal.LinearColor(0.0016, 0.0022, 0.0019, 1),
+                      "Absorption": unreal.LinearColor(0.022, 0.014, 0.015, 1)})
 
 
 # ---------------------------------------------------------------------------- M_SG_Emissive

@@ -458,7 +458,7 @@ views = [
     ("east_annex_mezz", 116, 47, 1.7, 6, -125, False),
     ("winch_site_from_catwalk", 88, 10.5, 8.7, -4, 8, False),
     ("sluice_site", 99.5, 60.5, 0.2, 4, -35, False),
-    ("hall_from_west_main_door", 43, 38, 1.7, 0, 0, False),
+    ("hall_from_west_main_door", 42.5, 44.5, 1.7, 2, -18, False),
     ("gallery", 42, 25.7, 5.2, -6, 0, False),
     ("spillway_ledge", 16, 71, -0.8, -4, 0, False),
     ("basin_and_bridge", 60, 54.5, 1.7, -16, 55, False),
@@ -466,8 +466,8 @@ views = [
     ("east_annex_dock_door_from_dock", 119, 9.8, 0.2, -4, 100, False),
     ("east_annex_dock_door_inside", 113, 31, 1.7, -2, -65, False),
     # Eye height at player starts: what a player sees first.
-    ("fp_west_spawn", 2, 40, 1.7, 0, -35, False),
-    ("fp_east_spawn", 138, 40, 1.7, 0, -145, False),
+    ("fp_west_spawn", 3, 28, 1.7, 0, 40, False),
+    ("fp_east_spawn", 137, 28, 1.7, 0, 140, False),
 ]
 
 
@@ -480,11 +480,11 @@ def _mat(name):
 
 
 surfaces = {
-    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.3}},
+    "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.45, "MacroContrast": 0.2}},
     "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.2}},
-    "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.7}},
+    "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85, "Puddles": 1.0, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
     # The spillway, basin and dock levels are never dry.
-    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0}},
+    "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0, "Puddles": 1.25, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
     "ConcreteWet": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.6}},
     "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d9a21e"},
     "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#8a9e92", "scalars": {"SideTileMetres": 3.0}},
@@ -545,26 +545,36 @@ def assign_surfaces():
             b["surface"] = "ConcreteWet" if low else "ConcreteWall"
 
 
-# Late afternoon under broken storm cloud: a low sun from the south-west rakes along the wall and
-# reaches into the hall through the south openings; the sea side is in haze. Field meanings are in
-# Source/SGGameplay/Private/SGEnvironment.cpp. Tune here, rerun this script, and restart the game.
+# Late afternoon under a storm deck. The sky lights the yard: the sun is a weak, wide source low in
+# the south-west that only adds soft shadows (cloudShadowStrength is how much of it the deck stops at
+# the map). The air is grey, not blue (little Rayleigh scattering, no ozone, more haze), and the sea
+# fades into it. Interiors run on a few cool fittings and an exposure floor: rooms far from a fitting
+# stay darker than the yard, but a room with a fitting close by exposes about as bright as the yard. Field meanings are in Source/SGGameplay/Private/SGEnvironment.cpp. Tune here,
+# rerun this script, and restart the game.
 environment = {
-    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 7000, "sourceAngle": 1.5, "shaftIntensity": 1.5,
-            "cloudShadowStrength": 0.45},
-    "atmosphere": {"mieScale": 0.02, "mieAnisotropy": 0.8, "aerialPerspective": 2.0},
+    "sun": {"pitch": -20, "yaw": -38, "lux": 9, "kelvin": 6500, "sourceAngle": 12, "shaftIntensity": 1.5,
+            "cloudShadowStrength": 0.5},
+    "atmosphere": {"mieScale": 0.035, "mieAnisotropy": 0.8, "aerialPerspective": 2.0, "rayleighScale": 0.004, "otherAbsorptionScale": 0.0,
+                   "skyLuminance": "#e6eee2"},
     # Parameters of the engine's m_SimpleVolumetricCloud (numbers are scalars, [r, g, b, a] are vectors):
-    # a heavy low deck with breaks the sun comes through. Its StormClouds switch turns the sky black.
+    # a low, dense, grey deck. Layout_CloudGlobalScale (default 256) is the size of the cloud pattern:
+    # smaller puts more shapes in the sky. Its StormClouds switch turns the sky black; leave it at 0.
     # The wind is off so the clouds hold still: every player gets the same light for the whole match.
-    "clouds": {"enabled": 1, "bottomKm": 0.9, "heightKm": 5, "params": {
-        "Cloud_GlobalCoverage": 0.2, "Cloud_GlobalDensity": 0.012, "Cloud_AlbedoColor": [0.75, 0.78, 0.82, 0.5],
-        "Layout_WindControls": [0, 0, 0, 0]}},
-    "skyLight": {"intensity": 2.6},
+    "clouds": {"enabled": 1, "bottomKm": 0.6, "heightKm": 5, "params": {
+        "Cloud_GlobalCoverage": 0.12, "Cloud_GlobalDensity": 0.03, "Cloud_AlbedoColor": [0.60, 0.62, 0.63, 0.5],
+        "Layout_CloudGlobalScale": 100, "Layout_WindControls": [0, 0, 0, 0]}},
+    "skyLight": {"intensity": 1.0, "color": "#eef2e8"},
+    # Fog is unchanged from the first pass: thin inside the 55 m sightline cap. The far haze comes from
+    # the atmosphere's Mie scattering, which works over kilometres.
     "fog": {"baseZ": -6, "density": 0.035, "heightFalloff": 0.06, "startM": 10, "maxOpacity": 0.9, "volumetric": 1,
             "scatteringDistribution": 0.6, "extinctionScale": 1.0, "volumetricDistanceM": 120},
-    "post": {"exposureMinEV": -0.8, "exposureMaxEV": 3.0, "exposureBias": -0.3, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
+    # lumenSkylightLeaking is a small floor of sky light inside closed rooms.
+    "post": {"exposureMinEV": -2.2, "exposureMaxEV": 3.0, "exposureBias": -0.3, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
              "saturation": 0.85, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
-             "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2},
-    "fittings": {"lumens": 450, "kelvin": 4300, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5},
+             "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2, "lumenSkylightLeaking": 0.08},
+    # indirect > 1: each fitting bounces more than it should, standing in for the fittings a real station
+    # would have. dropM is how far below the tube the light sits (too close and the ceiling burns out).
+    "fittings": {"lumens": 260, "indirect": 3.0, "kelvin": 5600, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5, "dropM": 0.45},
 }
 
 
