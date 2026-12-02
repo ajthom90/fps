@@ -70,6 +70,7 @@ void ASGPlayerController::BuildInput()
 	JumpAction = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	SprintAction = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	FireAction = MakeAction(TEXT("IA_Fire"), EInputActionValueType::Boolean);
+	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Boolean);
 	ReloadAction = MakeAction(TEXT("IA_Reload"), EInputActionValueType::Boolean);
 
 	MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Default"));
@@ -114,6 +115,8 @@ void ASGPlayerController::BuildInput()
 	MappingContext->MapKey(SprintAction, EKeys::Gamepad_LeftThumbstick);
 	MappingContext->MapKey(FireAction, EKeys::LeftMouseButton);
 	MappingContext->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
+	MappingContext->MapKey(AimAction, EKeys::RightMouseButton);
+	MappingContext->MapKey(AimAction, EKeys::Gamepad_LeftTrigger);
 	MappingContext->MapKey(ReloadAction, EKeys::R);
 	MappingContext->MapKey(ReloadAction, EKeys::Gamepad_FaceButton_Left);
 }
@@ -135,6 +138,8 @@ void ASGPlayerController::SetupInputComponent()
 	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnSprintStop);
 	Input->BindAction(FireAction, ETriggerEvent::Started, this, &ASGPlayerController::OnFireStart);
 	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnFireStop);
+	Input->BindAction(AimAction, ETriggerEvent::Started, this, &ASGPlayerController::OnAimStart);
+	Input->BindAction(AimAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnAimStop);
 	Input->BindAction(ReloadAction, ETriggerEvent::Started, this, &ASGPlayerController::OnReload);
 }
 
@@ -191,6 +196,22 @@ void ASGPlayerController::OnFireStop()
 	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
 		SGCharacter->GetWeapon()->StopFire();
+	}
+}
+
+void ASGPlayerController::OnAimStart()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetAiming(true);
+	}
+}
+
+void ASGPlayerController::OnAimStop()
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->SetAiming(false);
 	}
 }
 

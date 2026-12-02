@@ -40,16 +40,22 @@ void ASGHUD::DrawHUD()
 		}
 	}
 
-	// Crosshair.
-	const float Gap = 6.f * Scale, Len = 10.f * Scale;
-	const FLinearColor Cross(1.f, 1.f, 1.f, 0.9f);
+	// Crosshair: its gap is the cone the next shot falls in, at the current field of view. It fades
+	// out as the sights come up, leaving a dot until the weapon has real sights.
+	const USGHitscanWeaponComponent* Weapon = Character->GetWeapon();
+	const float Fov = PlayerOwner->PlayerCameraManager ? PlayerOwner->PlayerCameraManager->GetFOVAngle() : 90.f;
+	const float PixelsPerTan = (W * 0.5f) / FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f));
+	const float Gap = FMath::Max(3.f * Scale, FMath::Tan(FMath::DegreesToRadians(Weapon->GetCurrentSpreadDeg())) * PixelsPerTan);
+	const float Len = 9.f * Scale;
+	const float Aim = Weapon->GetAdsAlpha();
+	const FLinearColor Cross(1.f, 1.f, 1.f, 0.9f * (1.f - Aim));
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.9f * Aim), Center.X - 1.f * Scale, Center.Y - 1.f * Scale, 2.f * Scale, 2.f * Scale);
 	DrawLine(Center.X - Gap - Len, Center.Y, Center.X - Gap, Center.Y, Cross, 2.f);
 	DrawLine(Center.X + Gap, Center.Y, Center.X + Gap + Len, Center.Y, Cross, 2.f);
 	DrawLine(Center.X, Center.Y - Gap - Len, Center.X, Center.Y - Gap, Cross, 2.f);
 	DrawLine(Center.X, Center.Y + Gap, Center.X, Center.Y + Gap + Len, Cross, 2.f);
 
 	// Hit marker on server confirmation only, so it never lies.
-	const USGHitscanWeaponComponent* Weapon = Character->GetWeapon();
 	const FSGWeaponClientStats& Stats = Weapon->GetClientStats();
 	const double SinceHit = GetWorld()->GetTimeSeconds() - Stats.LastConfirmedHitTime;
 	if (Stats.LastConfirmedHitTime >= 0.0 && SinceHit < 0.25)

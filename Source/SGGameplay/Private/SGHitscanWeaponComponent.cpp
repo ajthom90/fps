@@ -1,18 +1,21 @@
 #include "SGHitscanWeaponComponent.h"
 
-#include "DrawDebugHelpers.h"
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
+#include "Math/RandomStream.h"
+#include "SGCharacter.h"
+#include "SGCharacterMovementComponent.h"
 #include "SGGameMode.h"
 #include "SGHealthComponent.h"
 #include "SGHitboxComponent.h"
 #include "SGLagCompensationSubsystem.h"
 #include "SGNetTimeline.h"
 #include "SGTuning.h"
+#include "SGWeaponViewComponent.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGWeapon, Log, All);
@@ -73,7 +76,7 @@ bool USGHitscanWeaponComponent::GetEyes(FVector& OutLocation, FRotator& OutRotat
 	return true;
 }
 
-double USGHitscanWeaponComponent::TraceWorld(const FVector& Origin, const FVector& Direction, double MaxDistance) const
+double USGHitscanWeaponComponent::TraceWorld(const FVector& Origin, const FVector& Direction, double MaxDistance, FHitResult* OutHit) const
 {
 	// World geometry only. Players are tested through hitboxes, never through physics bodies.
 	FCollisionObjectQueryParams Objects;
@@ -82,27 +85,125 @@ double USGHitscanWeaponComponent::TraceWorld(const FVector& Origin, const FVecto
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(SGHitscanWorld), /*bTraceComplex*/ false, GetOwner());
 
 	FHitResult Hit;
-	if (GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Direction * MaxDistance, Objects, Params))
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Direction * MaxDistance, Objects, Params);
+	if (OutHit)
 	{
-		return Hit.Distance;
+		*OutHit = Hit;
 	}
-	return MaxDistance;
+	return bHit ? Hit.Distance : MaxDistance;
 }
 
-void USGHitscanWeaponComponent::DrawShot(const FVector& Origin, const FVector& End, bool bPredictedHit) const
+float USGHitscanWeaponComponent::GetCurrentSpreadDeg() const
 {
-#if ENABLE_DRAW_DEBUG
-	// Graybox stand-ins for tracer and impact VFX. The shooter's own tracer starts at the gun, not the eye.
-	FVector Start = Origin;
-	FVector Eyes;
-	FRotator View;
-	if (IsLocallyControlled() && GetEyes(Eyes, View))
+	const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner());
+	const USGCharacterMovementComponent* Movement = Character ? Character->GetSGMovement() : nullptr;
+	if (!Movement)
 	{
-		Start = Eyes + View.RotateVector(FVector(80.f, 16.f, -17.f));
+		return 0.f;
 	}
-	DrawDebugLine(GetWorld(), Start, End, bPredictedHit ? FColor(255, 80, 40) : FColor(255, 220, 120), false, 0.08f, 0, 0.f);
-	DrawDebugPoint(GetWorld(), End, bPredictedHit ? 14.f : 7.f, bPredictedHit ? FColor::Red : FColor::White, false, 0.4f);
-#endif
+	const float SpeedFraction = FMath::Clamp(Movement->Velocity.Size2D() / FMath::Max(1.f, Movement->GetTuning().WalkSpeed), 0.f, 1.5f);
+	const float Air = Movement->IsFalling() ? Stats.AirSpreadDeg : 0.f;
+	const float Hip = Stats.HipSpreadDeg + Stats.MoveSpreadDeg * SpeedFraction + Air + Bloom;
+	const float Aimed = Stats.AdsSpreadDeg + Stats.AdsMoveSpreadDeg * SpeedFraction + Air + Bloom * 0.3f;
+	return FMath::Lerp(Hip, Aimed, AdsAlpha);
+}
+
+void USGHitscanWeaponComponent::AddRecoilForShot()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastShotTime > Stats.RecoilResetSeconds)
+	{
+		BurstShotIndex = 0;
+	}
+	auto PatternAt = [this](const TArray<float>& Pattern, int32 Index, float Default)
+	{
+		if (Pattern.IsEmpty())
+		{
+			return Default;
+		}
+		if (Index >= Pattern.Num())
+		{
+			const int32 LoopStart = FMath::Clamp(Stats.RecoilLoopStart, 0, Pattern.Num() - 1);
+			Index = LoopStart + (Index - Pattern.Num()) % (Pattern.Num() - LoopStart);
+		}
+		return Pattern[Index];
+	};
+	const float Scale = FMath::Lerp(1.f, Stats.AdsRecoilScale, AdsAlpha);
+	RecoilPending += FVector2D(PatternAt(Stats.RecoilPitchPattern, BurstShotIndex, 0.6f), PatternAt(Stats.RecoilYawPattern, BurstShotIndex, 0.f)) * double(Scale);
+	Bloom = FMath::Min(Stats.BloomMaxDeg, Bloom + Stats.BloomPerShotDeg);
+	++BurstShotIndex;
+	LastShotTime = Now;
+}
+
+void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
+{
+	ASGCharacter* Character = Cast<ASGCharacter>(GetOwner());
+	USGCharacterMovementComponent* Movement = Character ? Character->GetSGMovement() : nullptr;
+	AController* Controller = Character ? Character->GetController() : nullptr;
+	if (!Movement || !Controller)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+
+	// Aiming and firing both end a sprint. Aim and sprint are predicted moves, so the server slows
+	// the player on the same tick the client does.
+	const bool bAiming = bAimHeld && !bLocalReloading && !Character->IsDead();
+	Movement->SetWantsToAim(bAiming);
+	Movement->SetWantsToSprint(Character->IsSprintHeld() && !bAiming && !bWantsToFire);
+	if (Movement->IsSprinting())
+	{
+		LastSprintTime = Now;
+	}
+	const bool bRaised = bAiming && Now - LastSprintTime >= Stats.SprintOutSeconds;
+	AdsAlpha = FMath::FInterpConstantTo(AdsAlpha, bRaised ? 1.f : 0.f, DeltaTime, 1.f / FMath::Max(0.01f, Stats.AdsSeconds));
+	Bloom = FMath::Max(0.f, Bloom - Stats.BloomDecayDegPerSec * DeltaTime);
+
+	// Recoil moves the real view, so the next shot goes where the weapon now points and the player
+	// controls it by pulling against it. Whatever the player pulls back is theirs to keep: only the
+	// kick they did not counter settles back after the burst.
+	FRotator Rotation = Controller->GetControlRotation();
+	if (bHasLastControlRotation)
+	{
+		const float PlayerPitch = FRotator::NormalizeAxis(Rotation.Pitch - LastControlRotation.Pitch);
+		const float PlayerYaw = FRotator::NormalizeAxis(Rotation.Yaw - LastControlRotation.Yaw);
+		if (RecoilApplied.X > 0.f && PlayerPitch < 0.f)
+		{
+			RecoilApplied.X = FMath::Max(0.0, RecoilApplied.X + double(PlayerPitch));
+		}
+		if (RecoilApplied.Y * PlayerYaw < 0.f)
+		{
+			RecoilApplied.Y = FMath::Sign(RecoilApplied.Y) * FMath::Max(0.0, FMath::Abs(RecoilApplied.Y) - double(FMath::Abs(PlayerYaw)));
+		}
+	}
+
+	FVector2D Step = FVector2D::ZeroVector;
+	if (!RecoilPending.IsNearlyZero(1e-4))
+	{
+		Step = RecoilPending * double(FMath::Min(1.f, DeltaTime * 3.f / FMath::Max(0.005f, Stats.RecoilKickSeconds)));
+		if ((RecoilPending - Step).IsNearlyZero(1e-3))
+		{
+			Step = RecoilPending;
+		}
+		RecoilPending -= Step;
+		RecoilApplied += Step;
+	}
+	else if (Now - LastShotTime > Stats.RecoilRecoveryDelay && !RecoilApplied.IsNearlyZero(1e-4))
+	{
+		// Faster at first, easing in as it nears the original aim.
+		const double Remaining = RecoilApplied.Size();
+		const double Move = FMath::Min(Remaining, double(Stats.RecoilRecoveryDegPerSec) * (0.4 + Remaining) * double(DeltaTime));
+		Step = -RecoilApplied / Remaining * Move;
+		RecoilApplied += Step;
+	}
+	if (!Step.IsZero())
+	{
+		Rotation.Pitch = FMath::ClampAngle(Rotation.Pitch + Step.X, -89.0, 89.0);
+		Rotation.Yaw += Step.Y;
+		Controller->SetControlRotation(Rotation);
+	}
+	LastControlRotation = Controller->GetControlRotation();
+	bHasLastControlRotation = true;
 }
 
 void USGHitscanWeaponComponent::StartFire()
@@ -148,10 +249,18 @@ void USGHitscanWeaponComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	if (const USGHealthComponent* Health = GetOwner()->FindComponentByClass<USGHealthComponent>(); Health && Health->IsDead())
 	{
 		bWantsToFire = false;
+		bAimHeld = false;
+		UpdateHandling(DeltaTime);
 		return;
 	}
+	UpdateHandling(DeltaTime);
 
 	const double Now = GetWorld()->GetTimeSeconds();
+	// Coming out of a sprint takes a moment before the first shot.
+	if (Now - LastSprintTime < Stats.SprintOutSeconds)
+	{
+		NextShotTime = FMath::Max(NextShotTime, LastSprintTime + Stats.SprintOutSeconds);
+	}
 	const double Interval = 60.0 / Stats.RoundsPerMinute;
 	if (!bWantsToFire || bLocalReloading)
 	{
@@ -181,11 +290,21 @@ void USGHitscanWeaponComponent::FireLocalShot()
 	{
 		return;
 	}
-	const FVector Direction = Rotation.Vector();
-	const double WorldDistance = TraceWorld(Origin, Direction, Stats.RangeCm);
-
 	FSGShotRequest Shot;
 	Shot.ShotId = NextShotId++;
+
+	// Spread: a point in the current cone, picked from the shot's id so a replay gives the same shot.
+	FVector Direction = Rotation.Vector();
+	if (const float SpreadDeg = GetCurrentSpreadDeg(); SpreadDeg > KINDA_SMALL_NUMBER)
+	{
+		FRandomStream Random(Shot.ShotId * 7919 + 17);
+		const float Off = FMath::Tan(FMath::DegreesToRadians(SpreadDeg)) * FMath::Sqrt(Random.FRand());
+		const float Around = Random.FRand() * UE_TWO_PI;
+		Direction = Rotation.RotateVector(FVector(1.f, Off * FMath::Cos(Around), Off * FMath::Sin(Around))).GetSafeNormal();
+	}
+	FHitResult WorldHit;
+	const double WorldDistance = TraceWorld(Origin, Direction, Stats.RangeCm, &WorldHit);
+
 	Shot.Origin = Origin;
 	Shot.Direction = Direction;
 
@@ -213,7 +332,14 @@ void USGHitscanWeaponComponent::FireLocalShot()
 	--LocalAmmo;
 	++ClientStats.ShotsFired;
 	ClientStats.PredictedHits += bPredictedHit ? 1 : 0;
-	DrawShot(Origin, Origin + Direction * EndDistance, bPredictedHit);
+	if (USGWeaponViewComponent* View = GetOwner()->FindComponentByClass<USGWeaponViewComponent>())
+	{
+		// A shot that stops on the world leaves a mark; one that stops on a player does not.
+		const bool bWorldImpact = !bPredictedHit && WorldHit.bBlockingHit;
+		View->OnLocalShot();
+		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true);
+	}
+	AddRecoilForShot();
 
 	ServerFire(Shot);
 }
@@ -403,5 +529,12 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 	{
 		return;
 	}
-	DrawShot(Origin, End, false);
+	if (USGWeaponViewComponent* View = GetOwner()->FindComponentByClass<USGWeaponViewComponent>())
+	{
+		// Find the surface again locally for the mark's normal: the server only sends the two ends.
+		const FVector Direction = (FVector(End) - FVector(Origin)).GetSafeNormal();
+		FHitResult Hit;
+		TraceWorld(FVector(End) - Direction * 30.f, Direction, 60.0, &Hit);
+		View->PlayShotFx(Origin, End, Hit.bBlockingHit, Hit.ImpactNormal, false);
+	}
 }

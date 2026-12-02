@@ -29,7 +29,7 @@ void USGCharacterMovementComponent::InitializeComponent()
 
 bool USGCharacterMovementComponent::IsSprinting() const
 {
-	if (!bWantsToSprint || !IsMovingOnGround() || !CharacterOwner)
+	if (!bWantsToSprint || bWantsToAim || !IsMovingOnGround() || !CharacterOwner)
 	{
 		return false;
 	}
@@ -56,6 +56,10 @@ float USGCharacterMovementComponent::GetMaxSpeed() const
 	{
 		return Tuning.SprintSpeed;
 	}
+	if (MovementMode == MOVE_Walking && bWantsToAim)
+	{
+		return FMath::Min(Super::GetMaxSpeed(), Tuning.AimSpeed);
+	}
 	return Super::GetMaxSpeed();
 }
 
@@ -75,6 +79,7 @@ void USGCharacterMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
 {
 	Super::UpdateFromCompressedFlags(Flags);
 	bWantsToSprint = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+	bWantsToAim = (Flags & FSavedMove_Character::FLAG_Custom_1) != 0;
 }
 
 FNetworkPredictionData_Client* USGCharacterMovementComponent::GetPredictionData_Client() const
@@ -98,11 +103,13 @@ void USGCharacterMovementComponent::OnClientCorrectionReceived(FNetworkPredictio
 
 bool USGCharacterMovementComponent::ClientUpdatePositionAfterServerUpdate()
 {
-	// Replaying saved moves overwrites bWantsToSprint through PrepMoveFor; the engine restores
+	// Replaying saved moves overwrites the custom flags through PrepMoveFor; the engine restores
 	// jump and crouch afterwards but not custom flags, so restore the live input here.
 	const bool bRealWantsToSprint = bWantsToSprint;
+	const bool bRealWantsToAim = bWantsToAim;
 	const bool bResult = Super::ClientUpdatePositionAfterServerUpdate();
 	bWantsToSprint = bRealWantsToSprint;
+	bWantsToAim = bRealWantsToAim;
 	return bResult;
 }
 
@@ -112,6 +119,7 @@ void FSGSavedMove::Clear()
 {
 	Super::Clear();
 	bSavedWantsToSprint = false;
+	bSavedWantsToAim = false;
 }
 
 uint8 FSGSavedMove::GetCompressedFlags() const
@@ -121,12 +129,17 @@ uint8 FSGSavedMove::GetCompressedFlags() const
 	{
 		Flags |= FLAG_Custom_0;
 	}
+	if (bSavedWantsToAim)
+	{
+		Flags |= FLAG_Custom_1;
+	}
 	return Flags;
 }
 
 bool FSGSavedMove::CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* InCharacter, float MaxDelta) const
 {
-	if (bSavedWantsToSprint != static_cast<const FSGSavedMove*>(NewMove.Get())->bSavedWantsToSprint)
+	const FSGSavedMove* Other = static_cast<const FSGSavedMove*>(NewMove.Get());
+	if (bSavedWantsToSprint != Other->bSavedWantsToSprint || bSavedWantsToAim != Other->bSavedWantsToAim)
 	{
 		return false;
 	}
@@ -139,6 +152,7 @@ void FSGSavedMove::SetMoveFor(ACharacter* Character, float InDeltaTime, FVector 
 	if (const USGCharacterMovementComponent* Movement = Cast<USGCharacterMovementComponent>(Character->GetCharacterMovement()))
 	{
 		bSavedWantsToSprint = Movement->WantsToSprint();
+		bSavedWantsToAim = Movement->WantsToAim();
 	}
 }
 
@@ -148,5 +162,6 @@ void FSGSavedMove::PrepMoveFor(ACharacter* Character)
 	if (USGCharacterMovementComponent* Movement = Cast<USGCharacterMovementComponent>(Character->GetCharacterMovement()))
 	{
 		Movement->SetWantsToSprint(bSavedWantsToSprint);
+		Movement->SetWantsToAim(bSavedWantsToAim);
 	}
 }
