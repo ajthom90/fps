@@ -33,6 +33,7 @@
 33   shot station-rim-hauling
 # The fixed camera becomes the player's view point, so they look away from the chain: the hold must carry on.
 34   cam fixed 64 53.4 1.7 1.2
+34.3 shot station-rim-lookaway   # mid-hold, looking away: the progress bar stays up
 36   shot station-rim-shut
 36   use 0
 # The door never crushes: a player standing in the doorway is moved to the nearer side.
