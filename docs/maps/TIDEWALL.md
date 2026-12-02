@@ -1,6 +1,6 @@
-# Tidewall: Level Design Document v0.4
+# Tidewall: Level Design Document v0.5
 
-> Map 1 of 8 and the vertical-slice map (DESIGN.md §5.1, §6 M1). Modes: **Skirmish, Relay, Groundstrike**. Shift: **Turbine Surge**. Status: **paper design, ready for graybox.** Every number here is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. v0.2 and v0.3 apply two rounds of independent review. v0.4 adds the Annex dock doors and resizes the Winch Stair tower after graybox route measurements.
+> Map 1 of 8 and the vertical-slice map (DESIGN.md §5.1, §6 M1). Modes: **Skirmish, Relay, Groundstrike**. Shift: **Turbine Surge**. Status: **paper design, ready for graybox.** Every number here is a blockout starting value that playtests will change. Where this conflicts with DESIGN.md, DESIGN.md wins. v0.2 and v0.3 apply two rounds of independent review. v0.4 adds the Annex dock doors and resizes the Winch Stair tower after graybox route measurements. v0.5 adds the map's first crew station, the South Door chain (§11; DESIGN.md §4.2 pillar 5).
 
 ---
 
@@ -15,6 +15,8 @@ A medium three-lane map set on a section of a working sea wall. The ocean lies t
 | **Lower: Spillway** | −4 m tunnels and an open outfall basin | Covered tunnels, open basin | 8–54 m | Flank lane: fast in Calm, slow in Surge |
 
 The map is **mirrored** across its north–south centre line, so West and East are equal in Skirmish and Relay. Groundstrike uses the same geometry with defenders in the East.
+
+**The crew station, in one line:** any player can shut or reopen the hall's South Door by hand, cutting or restoring the centre link between the middle and lower lanes (§11).
 
 **The Shift, in one line:** Turbine Surge seals the two hall Main Doors, opens the turbine gallery above the hall floor, floods the spillway to waist height and lowers a gantry bridge across the basin. Mid moves **up**, and the flank becomes a choice between **slow and hidden** (wading) or **fast and exposed** (ledges and bridge).
 
@@ -67,7 +69,7 @@ Callouts are named so a player can say them in one breath. West names are listed
 | **Annex** | 20–40, 20–52 | 0 and +3.5 | Each team's two-storey connector between spawn and hall. The **Annex dock door** (x 20.5–24.5 in the north wall) opens onto steps (y 16.5–20) down to the dock, beside the spawn's own dock steps. A full-height loading counter (29–31, 30–46) stops lines from the hall through the Main Door into the Annex and spawn passage. The **Mezz** (22–40, 22–34, +3.5) leads up to the catwalk and, after the Shift, into the gallery. |
 | **Pump Hall** | 40–100, 24–52 | 0 | The central hall. Four turbine drums (6 m wide, 5 m tall) at x = 50, 60, 80 and 90 on y = 38. **Pipe banks** (full-height) stand in the aisles at x 54–57 and 65–66.5 (and their mirrors). The **Plaza** (66.5–73.5, 36–40 and the space south of it) is entered from each side through a 3 m opening (y 36.5–39.5) reached by a 2 m lane between the inner drum and the pipe bank, and from the south aisle. A wall with the Main Door in it separates hall and Annex. A 1 m console (68–72) sits south of the Plaza with 1.5 m lanes either side. |
 | **Main Doors** | x = 40 and x = 100, y 35–41 | 0 | 6 m blast doors from each Annex into the hall. **Open in Calm, sealed in Surge.** |
-| **North Door / South Door** | 68–72, at y = 24 and y = 52 | 0 | 4 m doors in the middle of the hall's long walls. Always open. |
+| **North Door / South Door** | 68–72, at y = 24 and y = 52 | 0 | 4 m doors in the middle of the hall's long walls. The North Door is always open. The South Door is open by default and is the map's **crew station**: players can close and reopen it by hand (§11). |
 | **Turbine Gallery** | 40–100, 24–27.4 | +3.5 | 3.4 m walkway along the inside of the hall's north wall. **Shuttered in Calm** (seen from the floor as a closed walkway; nothing can be seen or shot through it), **open in Surge.** Two staggered, overlapping duct housings on each side (x 46 and 50) make a chicane with 1.6 m lanes. Entrances: both Mezzes, both North Stairs landings, and the two gallery stairs into the Booth. |
 | **Booth** | 66–74, 24–30 | +3.5 | The widened centre of the gallery, overlooking the Plaza. Two 3.5 m-wide **gallery stairs** (66.5–70 and 70–73.5, y 30–35.5) climb into it side by side from the Plaza, gated shut in Calm. |
 | **Basin Rim** | 52–88, 52–56 | 0 | Walkway along the basin's north edge, outside the South Door. Full-height pump housings (60–62 × 52–54, 66–74 × 54–56 and mirror) break the line along it. Two **basin stairs** (54–57 and 83–86, y 56–64, with a landing) drop to the basin floor. |
@@ -81,7 +83,7 @@ Callouts are named so a player can say them in one breath. West names are listed
 
 ### 2.4 How the lanes connect
 
-Every lane change a team needs is on its own side, so a team can rotate without crossing the centre. The centre adds the North Stairs and the South Door to Rim link, which anyone can use.
+Every lane change a team needs is on its own side, so a team can rotate without crossing the centre. The centre adds the North Stairs and the South Door to Rim link, which anyone can use, and which anyone can shut (§11).
 
 | From → To | Own-side link | Centre link |
 |---|---|---|
@@ -126,6 +128,8 @@ The check is 2D: it ignores lines between levels (for example from the Rim down 
 | S8 | Ledge → Bridge → Valve Tower gate | 36–40 m | Surge | Fast but exposed, and exposed again to the Rim from above. |
 
 **Annex dock door.** The 2D check tests each level on its own, so it misses lines from the dock up through the Annex dock door. Checked separately (dock, door and Annex as one zone): the longest is about 51 m, from the sea wall to the Annex's south wall. It is under the cap but runs into a team's Annex, so watch it in playtests.
+
+**South Door (§11).** The 2D check treats the hall and the Rim as separate zones, so it never tests a line through the South Door. Checked separately, as for the Annex dock door (hall, door and Rim as one zone, same grid): the longest is about 43 m, from the Rim just outside the door to the hall's north-east corner. Shutting the door only removes lines.
 
 **Spawns are blind:** no line from any enemy-reachable spot sees into a spawn hall (§4.1).
 
@@ -192,6 +196,7 @@ The sites are named, not lettered, so they don't clash with Relay's A/B/C.
 - **Rotations:** defenders rotate between sites through their Annex and Mezz in about **10 s**. Attackers can rotate without touching the Mezz in about **18 s**: down the East Winch Stair, along the dock, in through the East Annex dock door and down the Annex stair. Its last 30 m, across the Annex ground floor and down the single Annex stair, is the defenders' rotation too, so it is a race to the same choke that defenders reach first and from above. The centre route (Crane Deck, North Stairs, hall, Rim) takes about 19.5 s. This 8 s gap is the main balance lever. Moving the dock door along the Annex wall towards the Winch Stair (East x 101–105, West x 35–39) would cut it to about 5 s; shortening the attackers' hall crossing is the other lever (§9). Times are measured in the graybox ([tidewall/GRAYBOX.md](tidewall/GRAYBOX.md)).
 - **Calm** favours the hall: the Main Doors give attackers a fast mid route that splits to both sites, and the Spillway is the fast Sluice flank.
 - **Surge** shifts pressure to the gallery: its east end comes out in the defenders' Mezz, between the two sites. The Sluice gets slower from the tunnel (wading) but gains the Bridge.
+- **South Door (§11):** each team may shut it once per round, not in the first 25 s; anyone may reopen it. It does not touch the defenders' rotation or the attackers' dock rotation; it adds 5 s to the attackers' centre rotation and cuts the hall off from the Rim, which only costs the attackers (§11.6).
 - **Balance target:** attack round win rate within 45–55% for each site in each state, from telemetry (§9).
 
 ### 5.4 Round-mode Shift schedule (Groundstrike)
@@ -232,7 +237,7 @@ The server runs the whole sequence from the match clock, so every client sees th
 | Lane | Calm | Surge | Net effect |
 |---|---|---|---|
 | Upper | Catwalks, crane, dock | Unchanged | The steady lane. It gets more traffic in Surge because mid and lower slow down. |
-| Mid | Hall floor through the Main Doors; Plaza brawl | Main Doors sealed. The floor is reached only by the North and South Doors, or by dropping from the gallery. The gallery is the route, with height over the floor. | Mid moves up and gets narrower (3.4 m, with 1.6 m chicane lanes). The Booth is the prize. |
+| Mid | Hall floor through the Main Doors; Plaza brawl | Main Doors sealed. The floor is reached only by the North and South Doors (the South Door only while it is open, §11), by the gallery stairs, or by dropping from the gallery. The gallery is the route, with height over the floor. | Mid moves up and gets narrower (3.4 m, with 1.6 m chicane lanes). The Booth is the prize. |
 | Lower | Dry channel with ankle-deep puddles, fast. Baffles give cover. No bridge. | Channel and basin flooded to 1.1 m. The Ledge stays dry: fast but single-file. The Bridge crosses the basin. Baffles show only 0.1 m above the water, so they no longer give cover. | The flank becomes a choice: wade slowly with cover from the culvert pillars, or run the Ledge and Bridge, fast and exposed to the Rim. |
 
 ### 6.3 Movement metrics (blockout values, tuned in M1)
@@ -285,12 +290,13 @@ Times are path lengths measured on the tables at sprint speed, with stairs at 85
 
 1. **Skeleton:** floors on each level, the hall shell and the spawn halls. Walk every route in §6.4 with a stopwatch and adjust lengths until timings fit within ±1 s.
 2. **Sightline blockers:** drums, pipe banks, crane machinery house, Rail Buffers, Winch Houses, Valve Tower, gallery chicanes. Check every line in §3 with a debug line trace. The script's 2D check is a guide, not a substitute.
-3. **Shift actors:** Main Doors, gallery shutters, water and bridge as replicated actors driven by one server-side Shift controller (a `SGGameplay` class, for example `ASGShiftDirector`). Test a mid-match Shift with bots in all three modes.
-4. **Mode data:** relay positions per state, Groundstrike sites and the round schedule live in data assets (DESIGN.md §3.1), not in the level.
-5. **Navigation:** a dynamic nav mesh with runtime modifiers for the water depth, the sealed doors and shutters, and the bridge. Bot hints for the Ledge, Bridge and gallery stairs.
-6. **Playtest, then art.** Marketplace kits are re-textured to the Stormglass palette; the crane, the Valve Tower and the offshore tower are original landmark assets (DESIGN.md §7).
+3. **Crew station:** the South Door and its four chains as one replicated, server-authoritative actor (§11.2), built on the same door code as the Main Doors but driven by players, not by the Shift controller.
+4. **Shift actors:** Main Doors, gallery shutters, water and bridge as replicated actors driven by one server-side Shift controller (a `SGGameplay` class, for example `ASGShiftDirector`). Test a mid-match Shift with bots in all three modes.
+5. **Mode data:** relay positions per state, Groundstrike sites and the round schedule live in data assets (DESIGN.md §3.1), not in the level.
+6. **Navigation:** a dynamic nav mesh with runtime modifiers for the water depth, the sealed doors and shutters, the bridge and the South Door (§11). Bot hints for the Ledge, Bridge and gallery stairs.
+7. **Playtest, then art.** Marketplace kits are re-textured to the Stormglass palette; the crane, the Valve Tower and the offshore tower are original landmark assets (DESIGN.md §7).
 
-**Status:** a generated graybox covers most of steps 1 and 3 and part of 5 (route times not yet all within ±1 s; Shift parts are driven from one replicated clock; no bots yet). Measured route times and the rotation result are in [tidewall/GRAYBOX.md](tidewall/GRAYBOX.md).
+**Status:** a generated graybox covers most of steps 1 and 4 and part of 6 (route times not yet all within ±1 s; Shift parts are driven from one replicated clock; no bots yet). Measured route times and the rotation result are in [tidewall/GRAYBOX.md](tidewall/GRAYBOX.md).
 
 **Level structure.** A 140 × 80 m map doesn't need World Partition. Plan: one non-World-Partition persistent level with One File Per Actor (DESIGN.md §3.6), plus two **lighting-scenario sublevels** (Calm, Surge) for the baked lighting each state needs (DESIGN.md §3.4). **M1 spike:** swapping lighting scenarios mid-match. Measure the hitch and the extra lightmap memory on A15 and A12. If the swap is too costly, the fallback is one baked scenario with the Surge differences carried by emissives and a few movable lights.
 
@@ -320,8 +326,8 @@ Collision, cover, sightlines and Shift timing are **identical on every tier** (D
 | **Draw calls and culling** | Hall, Annexes, tunnels and Sluice Rooms are enclosed and occlude each other well; use precomputed visibility and HLODs per area. Starting budget: 1,200 draw calls or fewer and 1.2 M triangles or fewer in view on A15, lower on A12 Apple TV. Measured in M1. |
 | **Download size** | Tidewall is the likely map shipped inside the iOS/tvOS install (DESIGN.md §3.4, 2 GB or less in total), so its Mobile texture set targets 400 MB or less. |
 | **Screen size** | At 50+ m a player is only a few dozen pixels tall on a phone. M1 measures the on-screen size at S1 on an iPhone at default FOV; if it is under 30 px, S1 gets shortened with another screen on the catwalk. Enemy outlines and contrast follow the visibility-parity gate. |
-| **Visibility-parity reference spots** | 1. Catwalk with the sky behind (S1). 2. Hall floor under the gallery in Surge (darkest spot). 3. Spillway Ledge. 4. Basin, a player waist-deep in water. 5. Bridge, seen from the Rim. 6. Inside each Sluice Room. Contrast is measured at each spot in both states on every tier. |
-| **Touch** | Auto-sprint switches off in deep water. Auto-mantle only marks optional shortcuts; no required route needs a mantle or a jump. Interaction prompts (relays, grounding) have trigger areas 1.5 m wider for touch. |
+| **Visibility-parity reference spots** | 1. Catwalk with the sky behind (S1). 2. Hall floor under the gallery in Surge (darkest spot). 3. Spillway Ledge. 4. Basin, a player waist-deep in water. 5. Bridge, seen from the Rim. 6. Inside each Sluice Room. 7. The hall's south aisle by the South Door, with the door open and shut, and the Rim strip under the door's canopy seen from the open Rim (§11.5). Contrast is measured at each spot in both states on every tier. |
+| **Touch** | Auto-sprint switches off in deep water. Auto-mantle only marks optional shortcuts; no required route needs a mantle or a jump. Interaction prompts (relays, grounding, the South Door chains) have trigger areas 1.5 m wider for touch. The chain needs the same 4 s hold on every input. |
 | **tvOS** | Controller only, same as the Controller pool. No tvOS-specific geometry. |
 
 ---
@@ -339,9 +345,114 @@ Questions for the first playtests:
 5. In Groundstrike, do defenders win too often? The 8 s rotation gap and the single 3 m catwalk gap toward the Winch site both favour them. The Annex dock door (v0.4) is the first fix and was placed to bring the measured gap from 9.4 s back to 8 s. If defenders still win too often, move the door along the Annex wall towards the Winch Stair (about 5 s at East x 101–105, West x 35–39), then shorten the attackers' hall crossing.
 6. In Groundstrike, is the gallery's exit into the defenders' Mezz too strong in Surge? Fallback: give defenders a shutter they can close once per round.
 7. Are the 10 s for new relays fair to the team that was farther away?
+8. Is the South Door chain worth using (§11.7)?
 
 ---
 
 ## 10. Originality
 
 Tidewall's layout, callouts, Shift and landmarks are designed for Stormglass, and the review found nothing that reads as a copy of an existing map. Mid-match flooding as a general idea has appeared in other shooters, so Tidewall's identity rests on what is specific to it: the sea-wall pumping station, the turbine gallery reveal, the Valve Tower, and the choice between wading and the bridge. Keep those prominent in art and marketing. Before public use, run the name check in DESIGN.md §5.
+
+---
+
+## 11. Crew station: the South Door chain
+
+DESIGN.md §4.2 pillar 5 gives every map one or two crew stations: pieces of the site's machinery that any player can work by hand. Tidewall's first is the **South Door**, and it is the station the M1 slice uses to find out whether crew work is fun. It is a paper design; every number is a starting value.
+
+### 11.1 What it is
+
+The South Door (x 68–72, y 52) is the 4 m doorway between the Pump Hall and the Basin Rim, on the map's centre line. In v0.5 it holds a counterweighted steel lift door, worked by a **hand chain**. A chain hangs on each jamb, on both faces of the wall: two inside the hall and two on the Rim.
+
+- **Default: open.** Every match and every round starts with the door open, which is the layout §2 to §6 describe and the graybox measured. Nothing in the default map changes.
+- **Shut,** it blocks movement, sight, bullets and grenades, like a wall.
+- **Canopy.** The 2 m strip of Rim between the door and the pump housing behind it (66–74, 54–56) gets a roof at door-head height, so little daylight reaches the hall through the doorway whether the door is open or shut (§11.5). It is overhead only and changes no collision or sightline at eye level.
+- It is not part of Turbine Surge. The Shift does not move it, open it or reset it, and it does nothing to the Main Doors, shutters, water or bridge.
+
+### 11.2 Operating it
+
+| Rule | Starting value |
+|---|---|
+| Who | Any player on either team, from any of the four chains. No kit, perk or role. |
+| Action | Hold the interact input for **4 s**, facing the chain. The player's weapon is lowered for the whole hold; they can look around but not fire, reload, sprint or use a kit. |
+| Movement | The door does not move during the hold. When the hold completes it travels to its new state in **1 s**. |
+| Interrupting | If the player lets go, is killed or takes a step away, nothing happens to the door, and that player's team cannot start a hold for **3 s**; the other team can. There are no half-open states. Only one chain can be held at a time: the first hold wins. |
+| Sound | A chain rattle for the whole hold (taking up the slack) and a slam (shut) or a clang (open) at the end, audible to **30 m**, the same range as deep-water footsteps (§6.3). It is loud at the Plaza, on the whole Rim, at both basin stairs and in the Booth. |
+| Lockout | For **6 s** after the door stops moving, no chain can be used, so two players cannot flap the door. |
+| Safety | The door never crushes or kills. A player in the doorway as it shuts is pushed to the side where most of their capsule is (the Main Door rule, §6.1). A dropped storm core is pushed the same way. Deployable cover or any other placed kit in the doorway is destroyed. |
+| Breaching | The door cannot be breached or damaged in v0.5. Whether the breaching charge opens it is decided when that kit is designed. |
+| Limits | Respawn modes: reversible by anyone, as often as the lockout allows. Groundstrike: limited (§11.6). |
+| Map screen | The door's state (open or shut) is shown on the map screen and minimap for both teams at all times. Who operated it is not shown. |
+| Authority | The server owns the door's state, the hold timer and the lockouts. Clients predict only the animation of their own hands. |
+
+The chains are on both jambs so that the station is the same for both teams on a mirrored map, and for left and right peeks.
+
+### 11.3 What it changes
+
+The South Door is the centre link between the middle and lower lanes (§2.4). Shutting it leaves each team its own-side link (Annex stair to Sluice Room) and nothing else at the centre.
+
+| | Door open (default) | Door shut |
+|---|---|---|
+| Hall ↔ Rim at the centre | Through the door | No link. Round by a team's own Annex stair, Sluice Room and Rim Passage, or 5 s to open it (4 s hold, 1 s travel). |
+| Ways onto the hall floor, Calm | Two Main Doors, North Door, South Door | Two Main Doors, North Door |
+| Ways onto the hall floor, Surge | North Door, South Door, two gallery stairs, drops from the gallery | North Door, two gallery stairs, drops from the gallery |
+| Ways onto the Rim | South Door, two Rim Passages, two basin stairs | Two Rim Passages, two basin stairs |
+
+Nobody can be shut in, but the hall floor in Surge gets tight: with the door shut its only exits are the North Door and the two gallery stairs, all within about 12 m of each other under the Booth. That is the state to watch (§11.7).
+
+**Who it helps.** In Skirmish and Relay, whoever shuts it loses the link too, so shutting it is a trade, not a free lock (Groundstrike is different, §11.6):
+- A team holding the Plaza shuts it to stop a push from the Basin arriving behind them, and gives up their own quick way down to the Basin.
+- A team losing the hall shuts it from the Rim side to stop the enemy following them out, and has 4 s with no weapon up to do it.
+- A team that wants the link back has to send someone to stand at a known spot for 4 s while everyone within 30 m hears it.
+
+### 11.4 Timings
+
+Estimates from the graybox figures in [tidewall/GRAYBOX.md](tidewall/GRAYBOX.md). They are not measurements: measuring them in the graybox, with the door open and shut, is a gate before the station is playtested.
+
+| Route | Calm | Surge |
+|---|---|---|
+| Spawn to a hall-side chain (Calm: Main Door and south aisle; Surge: gallery, Booth, gallery stair, Plaza) | about 12 s | about 16.5 s |
+| Spawn to a Rim-side chain (Annex stair, Sluice Room, Rim Passage, Rim) | about 12.5 s | about 12.5 s |
+| Attackers' centre rotation Winch ↔ Sluice, door open | 19.5 s | 19.5 s |
+| The same with the door shut (4 s hold + 1 s travel) | 24.5 s | 24.5 s |
+| Attackers' dock rotation (unchanged) | 18.4 s | 18.4 s |
+| Defenders' rotation (unchanged) | 10.1 s | 10.1 s |
+
+The map is mirrored, so both teams reach the chains at the same moment in every mode. No spawn point, damage zone or forward cluster is within 18 m of the door, so spawn scoring (§4.1) is unaffected.
+
+### 11.5 Sightlines, lighting and parity
+
+- **Sightlines.** With the door open the map is the one described in §3. The one set of lines the 2D check had never covered, hall to Rim through the doorway, was checked for this version: about 43 m at most (§3). Shut, the door only removes lines. No route in §6.4 changes while the door is open.
+- **The players on the chains.** A hall-side operator can be seen from the Plaza, along the south aisle and on diagonals across the hall up to about 38 m, and from the Booth in Surge (S7). A Rim-side operator is hidden from the basin floor by the housing behind them (66–74, 54–56) but can be seen past the housings from the far Rim Passage and the far Sluice Room, about 40 m away; the west-jamb chain can be seen from inside the East Sluice site. All four spots are exposed on purpose.
+- **Lighting.** A station must not change light (DESIGN.md §4.2), and on tiers with baked lighting (§7.2, §8) the bake cannot follow a door that players move. So the doorway is built not to be a light source: the canopy (§11.1) keeps direct daylight out, and the hall's south aisle is lit by the hall's own lamps. The bake is made with the door open and the shut door is a movable occluder. To prove the two states look the same, the south aisle with the door open and shut is reference spot 7 in §8, together with the shaded Rim strip under the canopy where the Rim-side operators stand, and must pass the visibility-parity tolerance (DESIGN.md §3.4) on every tier before the station ships. If it fails, the canopy is deepened; the rule does not bend.
+- The station changes no light, mist or replication rule (DESIGN.md §4.2).
+
+### 11.6 Modes
+
+- **Skirmish (the M1 test).** No extra rules. The door matters most in Calm, when the Plaza and the Basin are the two centre fights and the door is the 14 m between them.
+- **Relay.** In Calm the door is one of the four ways to relay B on the Plaza; shut, B has three. In Surge the Booth's four fronts (§5.2) are unchanged, because none of them is the South Door. The door is not reset when the relays relocate. One play to watch: shutting it from the Rim side just before the Shift, as the Main Doors close (T−5), leaves a team on the Plaza with only the North Door and, from T 0, the gallery stairs, and delays its move to the tunnel-mouth relays (§11.7).
+- **Groundstrike.** Here shutting the door is not an even trade. The defenders' routes never use the hall-to-Rim link, so a shut door only costs the attackers: it takes away Sluice approach 2's hall branch and their split from mid, and adds 5 s to their centre rotation. (Attackers can still come along the Rim from their own Rim Passage, which the graybox found is their fastest route to the Sluice, and the defenders' rotation and the attackers' dock rotation are untouched, so the 8 s rotation gap in §5.3 does not move.) Because it leans to the defenders on a map that already does (§9, question 5), Groundstrike starts with a version of the Hollow Peak bridge rule: the door starts every round open, **each team may shut it once per round, and nobody may shut it in the first 25 s** after the barrier drops. Reopening is never limited.
+- **Bots (M1).** The shut door is a nav link that costs 5 s, not a hole in the nav mesh, so a bot's path can still go through it. A bot uses a chain only to open a shut door on its path, and only when no enemy is in sight. Bots do not shut the door in M1.
+- **Campaign.** The station is part of the map, so mission 1 can use it (CAMPAIGN.md principle 4). CAMPAIGN.md is not changed by this version.
+
+### 11.7 Telemetry and what would change the design
+
+Collected per match and per state: how often the door is operated and by which team, how long it spends shut, deaths while on a chain, kills within 5 s of a completed move within 20 m of the door, and (Groundstrike) site win rate with the door open and shut at the moment of grounding.
+
+| If playtests show | Then |
+|---|---|
+| The door is operated fewer than twice a match on average | First find out why. The South Door only takes a route away, and Skirmish has no objective to protect, so ask players and run the same build in Relay: if it is used there, the station is fine and Skirmish gives no reason to use it; if it is unused in both, the station is the problem. Then shorten the hold to 3 s, and if that doesn't help, try the North Door. |
+| The door is shut for more than 70% of the average match | Shutting it has become a chore, not a choice. Add a cost: a longer hold to shut than to open. |
+| More than half of all chain attempts end in the operator's death | The chains are too exposed. Move them 1 m back from the jambs into the wall's thickness. |
+| Groundstrike attack win rate at the Sluice leaves 45–55% only when the door is shut | The once-per-team limit and the 25 s lock (§11.6) are not enough. Disable shutting in Groundstrike: the door stays open. |
+| In Surge, deaths on the hall floor rise sharply while the door is shut, or teams on the Plaza at the Shift reach the tunnel-mouth relays more than 5 s late | The shut door pens players in. Lock the door open from T−20 to T+10 around the Shift (a Shift reset, which DESIGN.md §4.2 allows; §11.1 would be amended to say so). |
+| Players report not knowing the door's state | Add a state light above each face of the door before changing anything else. |
+
+### 11.8 Why this station
+
+Other candidates were looked at and set aside for the first station:
+- **The Annex dock doors.** Each is on one team's own side, and that team has a second way to the dock through its spawn, so keeping its own door shut would cost it almost nothing. In Groundstrike it would also slow the attackers' dock rotation, the lever that holds the 8 s gap.
+- **A new opening from the North Door foyer to the dock.** A good centre link, but the steps it needs would block the dock's passage south of the Crane Pit, which changes the default layout.
+- **A gate through the Valve Tower at basin level.** On the tunnels' line it makes a 76 m sightline, over the 55 m cap; off that line it is no shorter than going round.
+- Anything on the Main Doors, gallery, water or bridge is the Shift's and is off limits (DESIGN.md §4.2).
+
+Its weakness is that it only takes a route away; a station that opens a new one would be a stronger show of the idea, and none was found that leaves the default layout alone. The South Door needs no new collision, leaves the default map untouched, sits on the centre line where both teams reach it together, and costs the team that shuts it the same link it takes from the enemy.
