@@ -1,0 +1,49 @@
+# The South Door crew station on Tidewall (docs/maps/TIDEWALL.md 11). Run with Tools/demo/run.sh station.
+# Check the log for the STATION lines: hold started, shut, hold aborted, opened, pushed.
+0    tp 67.6 50.9 0 90 -5    # at the hall-side west chain, facing the wall
+1    shot station-prompt
+# A full hold: 4 s with the rifle lowered, then the door drops in 1 s.
+1.5  use 1
+2.5  fire 1                  # must not fire: no DEMO shot line between here and 2.8
+2.8  fire 0
+3.5  shot station-hauling
+4    cam fixed 72.5 45.5 1.8 1.2
+5.3  shot station-hauling-outside
+6.0  shot station-shutting
+7    shot station-shut
+7    use 0
+# The 6 s lockout after the door stops: a new hold is refused.
+8    cam fp
+8.2  use 1
+8.7  shot station-lockout
+9    use 0
+# An aborted hold, then the 3 s wait for the player who let go.
+13   use 1
+14.5 use 0
+15   use 1                   # refused: no "hold started" line here
+15.5 use 0
+18   use 1                   # allowed again
+20   cam fixed 72.5 45.5 1.8 1.2
+23.5 shot station-open-again
+23.5 use 0
+# From the Rim side, under the canopy.
+30   cam fp
+30   tp 72.4 52.95 0 -90 -5
+30.5 use 1
+33   shot station-rim-hauling
+# The fixed camera becomes the player's view point, so they look away from the chain: the hold must carry on.
+34   cam fixed 64 53.4 1.7 1.2
+34.3 shot station-rim-lookaway   # mid-hold, looking away: the progress bar stays up
+36   shot station-rim-shut
+36   use 0
+# The door never crushes: a player standing in the doorway is moved to the nearer side.
+37   cmd sg.Station.Set south_door open
+37.5 cam fp
+37.5 tp 70 52.05 0 0 0
+38   trace 1
+38.2 cmd sg.Station.Set south_door shut
+38.6 trace 0
+39   cam fixed 64 53.4 1.9 1.2
+39.5 shot station-pushed
+40   cmd sg.Station.Set south_door open
+41   quit

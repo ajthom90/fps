@@ -5,6 +5,7 @@
 #include "SGBlockoutSubsystem.generated.h"
 
 class AActor;
+class ASGCrewStation;
 class ASGShiftDirector;
 class FJsonObject;
 class UInstancedStaticMeshComponent;
@@ -32,10 +33,11 @@ struct FSGBlockoutMap
  * that playtests can change). It also places the player starts (server), the Shift director
  * (server), interior lights (clients) and, for route measurement, the navmesh bounds (server). It
  * moves the Shift's moving parts each frame from the director's clock and answers water depth for
- * movement.
+ * movement. It also spawns the map's crew stations (server) and moves the pieces each one drives
+ * from that station's own replicated clock (docs/maps/TIDEWALL.md 11).
  *
  * Diagnostics (server or standalone): sg.Blockout.Routes measures route times on the navmesh in Calm
- * and Surge; sg.Blockout.Photo saves the JSON's screenshot views (standalone game).
+ * and Surge, then in Calm again with every crew station shut; sg.Blockout.Photo saves the JSON's screenshot views (standalone game).
  */
 UCLASS(Config = Game)
 class SGGAMEPLAY_API USGBlockoutSubsystem : public UTickableWorldSubsystem
@@ -52,7 +54,7 @@ public:
 	/** Water depth in cm above the floor at a feet location; 0 when dry or outside the water areas. */
 	float GetWaterDepthAt(const FVector& FeetLocation) const;
 
-	/** Calm, then Surge: navmesh path length and time for each route in the JSON, logged as ROUTE lines. */
+	/** Calm, Surge, then Calm with every crew station shut: navmesh path length and time for each route in the JSON, logged as ROUTE lines. */
 	void MeasureRoutes(bool bQuitWhenDone);
 
 	/** Saves a screenshot per view in the JSON, in the current state. Standalone game only. */
@@ -73,6 +75,16 @@ private:
 		float LastAlpha = -1.f;
 	};
 
+	/** A piece a crew station moves: at its listed place when the station is open, + Offset when shut. */
+	struct FStationMover
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FVector OpenLocation = FVector::ZeroVector;
+		FVector Offset = FVector::ZeroVector;
+		FName StationId;
+		float LastAlpha = -1.f;
+	};
+
 	struct FWater
 	{
 		TArray<FBox2D> Rects;
@@ -87,6 +99,9 @@ private:
 	void SpawnPiece(UWorld& World, const TSharedPtr<FJsonObject>& Box);
 	UMaterialInterface* GetPieceMaterial(const TSharedPtr<FJsonObject>& Box);
 	void SpawnStarts(UWorld& World);
+	void SpawnStations(UWorld& World);
+	ASGCrewStation* GetStation(FName Id) const;
+	void SetAllStations(bool bShut);
 	void RestartEarlyPlayers(UWorld& World);
 	void SpawnLights(UWorld& World);
 	bool SpawnNavigation(UWorld& World);
@@ -122,6 +137,8 @@ private:
 	void AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform);
 
 	TArray<FMover> Movers;
+	TArray<FStationMover> StationMovers;
+	mutable TMap<FName, TWeakObjectPtr<ASGCrewStation>> CachedStations;
 	TArray<TWeakObjectPtr<AActor>> Roofs;
 	FWater Water;
 	bool bBuilt = false;
