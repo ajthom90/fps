@@ -24,7 +24,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogSGBots, Log, All);
  * use the odd-numbered starts (East on Tidewall), even teams the even ones.
  */
 UCLASS()
-class SGGAMEPLAY_API USGBotSubsystem : public UTickableWorldSubsystem
+class SGAI_API USGBotSubsystem : public UTickableWorldSubsystem
 {
 	GENERATED_BODY()
 

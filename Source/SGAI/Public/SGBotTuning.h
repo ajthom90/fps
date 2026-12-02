@@ -104,24 +104,24 @@ namespace SGBotMath
 	 * One frame of turning one view axis toward a desired angle: an exponential approach with the
 	 * given time constant, capped at a top speed. Angles in degrees; takes the short way round.
 	 */
-	SGGAMEPLAY_API float StepAngle(float Current, float Desired, float DeltaTime, float SmoothingSeconds, float MaxDegPerSec);
+	SGAI_API float StepAngle(float Current, float Desired, float DeltaTime, float SmoothingSeconds, float MaxDegPerSec);
 
 	/**
 	 * Awareness gained per second (1 = noticed) for a target in view. Slower toward the edge of
 	 * vision and with distance; faster when the target moves or fires, or the bot is already alert.
 	 * Zero outside the view cone or sight range, unless within CloseSenseCm.
 	 */
-	SGGAMEPLAY_API float NoticeRate(const FSGBotTuning& Tuning, float DistanceCm, float AngleDeg, bool bTargetMoving, bool bTargetFiring, bool bAlert);
+	SGAI_API float NoticeRate(const FSGBotTuning& Tuning, float DistanceCm, float AngleDeg, bool bTargetMoving, bool bTargetFiring, bool bAlert);
 
 	/** Rounds per burst by range: long bursts up close, taps at distance. */
-	SGGAMEPLAY_API void BurstShots(float DistanceCm, int32& OutMin, int32& OutMax);
+	SGAI_API void BurstShots(float DistanceCm, int32& OutMin, int32& OutMax);
 
 	/** The bot only pulls the trigger when its view is within this angle of where it means to hit. */
-	SGGAMEPLAY_API float FireConeDeg(float DistanceCm);
+	SGAI_API float FireConeDeg(float DistanceCm);
 
 	/** How far away a character moving at Speed can be heard (0 = silent). */
-	SGGAMEPLAY_API float FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed);
+	SGAI_API float FootstepRadius(const FSGBotTuning& Tuning, float Speed, float WalkSpeed);
 
 	/** Distance from Point to the segment A-B. OutAlong (optional) is how far along the segment the nearest point is. */
-	SGGAMEPLAY_API double DistanceToSegment(const FVector& Point, const FVector& A, const FVector& B, double* OutAlong = nullptr);
+	SGAI_API double DistanceToSegment(const FVector& Point, const FVector& A, const FVector& B, double* OutAlong = nullptr);
 }

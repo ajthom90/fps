@@ -46,7 +46,7 @@ struct FSGBotScore
  * profile per enemy type, the campaign's human enemies (docs/CAMPAIGN.md).
  */
 UCLASS()
-class SGGAMEPLAY_API ASGBotController : public AAIController
+class SGAI_API ASGBotController : public AAIController
 {
 	GENERATED_BODY()
 

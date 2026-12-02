@@ -63,7 +63,7 @@ Routes come from the map's navmesh, which `USGBlockoutSubsystem` builds the firs
 
 ## Profiles
 
-A profile is a JSON file in `Content/Data/Tuning/Bots/`, read into `FSGBotTuning` ([SGBotTuning.h](../Source/SGGameplay/Public/SGBotTuning.h) documents every field). Fields a file leaves out keep the defaults in the header.
+A profile is a JSON file in `Content/Data/Tuning/Bots/`, read into `FSGBotTuning` ([SGBotTuning.h](../Source/SGAI/Public/SGBotTuning.h) documents every field). Fields a file leaves out keep the defaults in the header.
 
 | | Recruit | Regular | Veteran |
 |---|---|---|---|
@@ -88,14 +88,20 @@ The campaign's enemies are human and take the same damage the player deals ([CAM
 
 ## How it is built
 
-| Piece | File | Job |
+Bots are their own module, `SGAI`, above `SGGameplay` in the layering ([CAMPAIGN.md](CAMPAIGN.md) §7.2). It is built into every target that can be a server (the dedicated server, the Game target, the editor) and left out of the connect-only Client target.
+
+| Piece | Where | Job |
 |---|---|---|
-| `ASGBotController` | `SGBotController.*` | One bot: senses, the state machine, route following, aim and trigger. An `AAIController`, so it only exists on the server. |
-| `FSGBotTuning`, `SGBotMath` | `SGBotTuning.*` | The profile, and the pure rules (noticing, turning, burst length, hearing) with unit tests in `Tests/SGBotTests.cpp`. |
-| `USGBotSubsystem` | `SGBotSubsystem.*` | Adds and removes bots, picks their start spots, the console commands and the chase camera. |
-| `USGNoiseSubsystem` | `SGNoiseSubsystem.*` | Server-side "a shot was fired from here to there". No audio; that is SGAudio's on each client. |
+| `ASGBotController` | `SGAI` | One bot: senses, the state machine, route following, aim and trigger. An `AAIController`, so it only exists on the server. |
+| `FSGBotTuning`, `SGBotMath` | `SGAI` | The profile, and the pure rules (noticing, turning, burst length, hearing) with unit tests in `Tests/SGBotTests.cpp`. |
+| `USGBotSubsystem` | `SGAI` | Adds and removes bots, picks their start spots, the console commands and the chase camera. |
+| `ISGBotProvider` | `SGGameplay` | How a game mode asks for bots without depending on `SGAI`: `ISGBotProvider::Get()->AddBots(...)`. `SGAI` registers the implementation when it loads. Nothing calls it yet. |
+| `USGNoiseSubsystem` | `SGGameplay` | Server-side "a shot was fired from here to there". No audio; that is SGAudio's on each client. |
+| `USGHealthComponent::OnDamaged` | `SGGameplay` | Server-side "this character was just hit, by whom". |
 
 Bots spawn and respawn through the game mode like players, and the weapon cannot tell them apart from one: on the server a bot's pawn is locally controlled, so the weapon's owning-client code runs there and sends the shot to itself.
+
+**Differences from the campaign doc's plan.** [CAMPAIGN.md](CAMPAIGN.md) §7.2 names StateTree as the likely way to write per-character behaviour, to be confirmed by a spike. This first version decides in a plain C++ state machine instead, because it had to be reviewable as text and buildable without the editor. The senses, route following, aim and cover search do not depend on what makes the decisions, so moving the decisions to StateTree later replaces `TickState` and its helpers and leaves the rest. Cover is found by sampling the navmesh around the bot when it is needed, not from a pre-generated set of cover points; that is cheap enough for a handful of bots and is the part most likely to need the generator §7.2 describes.
 
 ## Not done yet
 
