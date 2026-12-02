@@ -20,7 +20,9 @@ CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Scr
 # The holder's client is killed mid-hold, B takes the chain; then C joins with the door shut:
 CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Script $D/station_net_drop_b.txt" \
   KILL_A_WHEN="hold started by" KILL_A_DELAY=2 CLIENT_C_WHEN="shut by" CLIENT_C_DELAY=4 \
-  CLIENT_C_CMDS="sg.Debug.Script $D/station_net_join_c.txt" Tools/netcheck-mac.sh 60 150
+  CLIENT_C_CMDS="sg.Debug.Script $D/station_net_join_c.txt" Tools/netcheck-mac.sh 75 150
+# B listens to A's holds at 5 m and 25 m with sound on and records Saved/AudioCaptures/station-sound.wav:
+CLIENT_SOUND=1 CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Script $D/station_net_sound_b.txt" Tools/netcheck-mac.sh 85 50
 ```
 
 Each client logs to `Saved/NetCheck/<run>/clientA.log` (and B, C); screenshots go to `Saved/Demo` (A's are

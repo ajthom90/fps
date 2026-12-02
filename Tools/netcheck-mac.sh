@@ -93,24 +93,25 @@ B_PID=$!; PIDS+=("$B_PID")
 # client joins. Polled every half second.
 C_PID=""
 START=$(date +%s)
-due() {  # due <after seconds> <when pattern> <delay seconds> <name>: prints 1 once the event is due
+due() {  # due <after seconds> <when pattern> <delay seconds> <name>: true once the event is due
   local after="$1" when="$2" delay="${3:-0}" name="$4" now; now=$(date +%s)
-  if [[ -n "$after" && $((now - START)) -ge "$after" ]]; then echo 1; return; fi
+  if [[ -n "$after" && $((now - START)) -ge "$after" ]]; then return 0; fi
   if [[ -n "$when" ]]; then
     local seen="SEEN_$name"
     if [[ -z "${!seen:-}" ]] && grep -Eq -- "$when" "$RUN/server.log" 2>/dev/null; then printf -v "$seen" '%s' "$now"; fi
-    if [[ -n "${!seen:-}" ]] && awk -v n="$now" -v s="${!seen}" -v d="$delay" 'BEGIN{exit !(n - s >= d)}'; then echo 1; fi
+    if [[ -n "${!seen:-}" && $((now - ${!seen})) -ge "$delay" ]]; then return 0; fi
   fi
+  return 1
 }
 KILL_PENDING=$([[ -n "${KILL_A_AFTER:-}${KILL_A_WHEN:-}" ]] && echo 1 || true)
 C_PENDING=$([[ -n "${CLIENT_C_AFTER:-}${CLIENT_C_WHEN:-}" ]] && echo 1 || true)
 while [[ $(( $(date +%s) - START )) -lt "$SECONDS_TO_RUN" ]]; do
-  if [[ -n "$KILL_PENDING" && -n "$(due "${KILL_A_AFTER:-}" "${KILL_A_WHEN:-}" "${KILL_A_DELAY:-0}" killA)" ]]; then
+  if [[ -n "$KILL_PENDING" ]] && due "${KILL_A_AFTER:-}" "${KILL_A_WHEN:-}" "${KILL_A_DELAY:-0}" killA; then
     kill -9 "$A_PID" 2>/dev/null || true
     echo "client A killed at $(date +%H:%M:%S)"
     KILL_PENDING=""
   fi
-  if [[ -n "$C_PENDING" && -n "$(due "${CLIENT_C_AFTER:-}" "${CLIENT_C_WHEN:-}" "${CLIENT_C_DELAY:-0}" startC)" ]]; then
+  if [[ -n "$C_PENDING" ]] && due "${CLIENT_C_AFTER:-}" "${CLIENT_C_WHEN:-}" "${CLIENT_C_DELAY:-0}" startC; then
     launch clientC "${CLIENT[@]}" "${CLIENT_COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=650 -WinY=400 \
       -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120}${CLIENT_C_CMDS:+,${CLIENT_C_CMDS}}${LAG_CMD}"
     C_PID=$!; PIDS+=("$C_PID")
