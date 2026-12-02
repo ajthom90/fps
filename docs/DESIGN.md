@@ -67,6 +67,7 @@ Runner-up was Godot 4 (free, open, text assets) at the cost of tvOS and AAA fide
 │   SGGameplay  weapons, movement, kits, modes                 │
 │   SGNet       prediction, lag comp, replication policies     │
 │   SGUI        HUD/menus (UMG/CommonUI), client only          │
+│   SGAudio     game audio (docs/AUDIO.md), client only        │
 │   SGOnline    platform-agnostic online interface             │
 ├─────────────────────────────────────────────────────────────┤
 │  Platform layer (thin, per-store modules)    — ~5% of code  │
@@ -80,7 +81,7 @@ Runner-up was Godot 4 (free, open, text assets) at the cost of tvOS and AAA fide
 
 Rules:
 - Gameplay code never includes a platform header. Platform features go through `ISGPlatformServices` in `SGOnline`; each store implementation is its own module, limited to its platforms, and registers itself at startup.
-- Dependencies point downward only: `SGUI → SGGameplay → SGNet/SGOnline → SGCore`. Gameplay never depends on UI, so the server never pulls in client code.
+- Dependencies point downward only: `SGUI, SGAudio → SGGameplay → SGNet/SGOnline → SGCore`. Gameplay never depends on UI, so the server never pulls in client code.
 - The dedicated server is a separate `TargetType.Server` target (`StormglassServer`) built from the same gameplay code without rendering. Clients predict with the same code the server runs; divergence (including x64/arm64 floating-point differences) is corrected by reconciliation, not assumed away.
 - All tunable gameplay values live in data assets with JSON mirrors so they can be reviewed in diffs. Pushing tuning to live servers requires a reviewed change, never an ad-hoc edit.
 

@@ -8,6 +8,6 @@ public class StormglassClientTarget : TargetRules
 		Type = TargetType.Client;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new string[] { "SGCore", "SGNet", "SGOnline", "SGGameplay", "SGUI" });
+		ExtraModuleNames.AddRange(new string[] { "SGCore", "SGNet", "SGOnline", "SGGameplay", "SGUI", "SGAudio" });
 	}
 }
