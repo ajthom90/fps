@@ -17,10 +17,10 @@ struct FSGWeaponViewTuning
 
 	UPROPERTY() float BaseFov = 95.f;
 	/** Weapon position relative to the camera (cm: forward, right, up), at the hip and aimed. */
-	UPROPERTY() FVector HipOffset = FVector(40.f, 16.f, -17.f);
-	UPROPERTY() FVector AimOffset = FVector(34.f, 0.f, -9.5f);
+	UPROPERTY() FVector HipOffset = FVector(34.f, 13.f, -15.f);
+	UPROPERTY() FVector AimOffset = FVector(30.f, 0.f, -6.3f);
 	/** Muzzle relative to the weapon's origin. */
-	UPROPERTY() FVector MuzzleOffset = FVector(22.f, 0.f, 0.f);
+	UPROPERTY() FVector MuzzleOffset = FVector(44.f, 0.f, 0.6f);
 
 	/** Walk bob: half-width of the figure of eight in cm, and the stride it follows. */
 	UPROPERTY() float BobCm = 0.9f;

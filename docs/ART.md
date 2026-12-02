@@ -53,3 +53,9 @@ Water boxes (the basin and the 6 km sea) are kept out of distance-field lighting
 Volumetric clouds are the most expensive part of the look: on the Mac Studio (uncooked `-game`, 1080p) they take a typical view from about 70 fps to about 45. Lighting is fully dynamic (Lumen and virtual shadow maps). The baked paths the lower tiers need (DESIGN.md §3.4) are not built yet.
 
 All of it is cosmetic. Fog and cloud must stay thin enough that nothing inside the 55 m sightline cap is hidden, and the visibility-parity spots in [maps/TIDEWALL.md](maps/TIDEWALL.md) §8 have not been measured with this lighting yet.
+
+## Players and the rifle (stand-ins)
+
+Until real character and weapon models exist, `USGFigureComponent` builds a human figure from primitive shapes and poses it in code each frame: legs that step with the distance covered (along the direction of travel, so strafing steps sideways), arms on a shouldered rifle that follows the aim, a lean and a low carry in a sprint, hanging legs in the air and a backwards fall on death. The same component builds the first-person rifle and forearms. The vest and helmet carry the team colour.
+
+The hitboxes did not change (a body capsule and a head sphere on the character). The figure is sized to sit inside them, so anything you can see of the body can be hit, but the capsule is wider than the figure: a shot just past an arm can still hit. Per-limb hitboxes come with the real models.
