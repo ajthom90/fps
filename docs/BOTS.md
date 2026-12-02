@@ -117,6 +117,7 @@ Bots are their own module, `SGAI`, above `SGGameplay` in the layering ([CAMPAIGN
 | `USGBotSubsystem` | `SGAI` | Adds and removes bots, picks their start spots, the console commands and the chase camera. |
 | `ISGBotProvider` | `SGGameplay` | How a game mode asks for bots without depending on `SGAI`: `ISGBotProvider::Get()->AddBots(...)`. `SGAI` registers the implementation when it loads. The base game mode calls `PrepareRespawn` before every respawn; nothing asks for bots through it yet. |
 | `USGNoiseSubsystem` | `SGGameplay` | Server-side "a shot was fired from here to there". No audio; that is SGAudio's on each client. |
+| `SGAudio` | its own module | What players hear, on each client, from the same shots and the same movement: a bot's gunfire and footsteps sound like a player's because they come through the players' weapon and movement code. Bots do not listen to it; they hear through `USGNoiseSubsystem` and by reading how fast a character moves. |
 | `USGHealthComponent::OnDamaged` | `SGGameplay` | Server-side "this character was just hit, by whom". |
 | `ASGGameMode::OnPawnKilled` | `SGGameplay` | Server-side "this character died, killed by whom", for every character. The bot subsystem scores kills from it. |
 
@@ -127,8 +128,23 @@ Bots spawn and respawn through the game mode like players (it asks `ISGBotProvid
 ## Not done yet
 
 - **No jumping as a way to get anywhere, and no dropping, mantling or crouching.** Bots only use routes the navmesh has (the one hop when stuck is to free themselves, not a route), and only cover a standing person fits behind: the 1 m parapets are not cover to them.
-- **No crew stations, objectives or modes.** They fight; they do not work the South Door chain or play Relay or Groundstrike.
+- **No crew stations, objectives or modes.** They fight; they do not work the South Door chain or play Relay or Groundstrike. A bot never presses interact, so it cannot start or interrupt a station; it walks past one like any other piece of the map. When a player shuts a station's door the navmesh rebuilds there and a bot routes round it, the same way it does for the Shift's doors (not yet watched happening: in the bot matches nobody worked the station, so it stayed open).
 - **No squad behaviour**, and same-team bots can still hit each other with a stray round: the game has no friendly-fire rule yet.
 - **Mist and darkness do not hide anyone.** Sight is range, angle and line of sight only. Maps whose Shift changes visibility need that fed in ([DESIGN.md](DESIGN.md) §5 requires it server-side anyway).
 - **Humans are one team.** In a listen game the second human spawns East, among team 1's bots, and with `sg.Bots.Teams=2` team 2 starts West among the first human, until game modes assign sides.
-- **Cost is unmeasured** on a dedicated server with a full lobby of bots. The navmesh is the part to watch: it is built at runtime and rebuilds tiles during the Shift.
+- **Cost is only measured small.** A headless server spent about 0.5 ms a frame on 6 bots and 0.6 to 0.9 ms on 12, holding 60 Hz. A full lobby has not been run. The navmesh is the part to watch: it is built at runtime and rebuilds tiles during the Shift. The cover search is the next: one search can take about 60 navmesh projections and 180 line traces in a frame, at most once every 1.5 s per bot.
+
+## Known issues
+
+What the test matches and frames left unconvincing, or never showed at all.
+
+- **Against a careful human at range: untested.** The scripted test player aims perfectly with no spread, which says nothing about a person, and in the bot matches almost no round was fired beyond 40 m. Whether a Regular loses to someone who takes their time at distance, as intended, is not known.
+- **Hit rates are noisy.** One four-minute match to the next, the same profile moves by several points (Regulars 26 to 34%, Veterans 31 to 39%), and two teams of the same profile in one match have differed by 14. Head to head the better profile wins clearly; the percentages alone do not rank them.
+- **Running for cover when hurt rarely saves a bot.** In one Regular match 17 of 30 bots that broke for cover after being hurt or running dry died on the way, most within half a second: they were already losing. That is also why most deaths are logged in the Cover state.
+- **Investigate and Search alternate.** With gunfire going on nearby a bot goes to a sound, finds nobody, starts searching, hears the next shot and sets off again: 16 to 30 such switches within three seconds per match, in runs of two or three. It looks like chasing the latest noise.
+- **A bot stood still at the top of the East Rim Passage ramp** for seven seconds at a time in two early matches (three bots). A fix was made to how routes pick their end points and it has not been seen in the twenty or so matches since, but the cause was never proven.
+- **Debug labels overlap and show through walls** when bots stand in line from the camera.
+- **Fights are close.** Most rounds are fired inside 20 m, in the hall and on the decks; bots rarely trade fire down the long sight lines.
+- **Paths that have never run in a match:** the restart after a bot's pawn is destroyed under it (falling out of the world), fighting from where it stands when it cannot close on an enemy beyond 40 m, an enemy becoming a friend mid-fight (`sg.Bots.IgnoreHumans` switched on), removing the bot the chase camera is following, and the warning for `sg.Bots.Watch` on a bot that never appears. Giving up on a place with no route has run twice.
+- **The Client target has not been built since the HUD changes** (hiding the player's HUD on another view, keeping the Shift banner). They compile in the editor and were seen working in a standalone game and on a networked editor client; a Client build is still owed.
+- **Screenshots predate the merge with the realism pass.** The frames under "What it looks like" show the bots as they behave now, but the map has since gained beams, rails, rain and bullet marks, and the HUD a crew-station line.
