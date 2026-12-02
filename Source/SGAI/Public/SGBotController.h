@@ -136,7 +136,7 @@ private:
 	bool FindPath(const FVector& From, const FVector& To, TArray<FVector>& OutPoints, bool& bOutPartial) const;
 	bool ProjectToNav(const FVector& Point, FVector& OutPoint, const FVector& Extent) const;
 	/** Starts following a navmesh path to Goal (a floor or capsule-centre point). False when there is no path. */
-	bool MoveTo(const FVector& Goal, bool bSprint, bool bAllowPartial = false);
+	bool MoveToPoint(const FVector& Goal, bool bSprint, bool bAllowPartial = false);
 	void StopMove();
 	void TickMove(float DeltaSeconds);
 	bool IsMoving() const { return bMoveActive; }

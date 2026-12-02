@@ -22,7 +22,7 @@ namespace
 	constexpr float ChestAboveCentre = 25.f;
 	constexpr float SenseInterval = 0.1f;
 
-	const TCHAR* StateName(ESGBotState State)
+	const TCHAR* BotStateName(ESGBotState State)
 	{
 		switch (State)
 		{
@@ -160,7 +160,7 @@ FString ASGBotController::Describe() const
 		}
 	}
 	return FString::Printf(TEXT("%s [%s t%d] %s%s hp %.0f ammo %d target %s%s"),
-		*GetNameSafe(Bot), *Profile, int32(GetTeam()), StateName(State), Phase,
+		*GetNameSafe(Bot), *Profile, int32(GetTeam()), BotStateName(State), Phase,
 		Bot ? Bot->GetHealth()->GetHealth() : 0.f, Bot ? Bot->GetWeapon()->GetDisplayedAmmo() : 0,
 		Enemy ? *GetNameSafe(Target.Get()) : TEXT("none"), Enemy ? (Enemy->bVisible ? TEXT(" (in sight)") : TEXT(" (out of sight)")) : TEXT(""));
 }
@@ -309,8 +309,8 @@ void ASGBotController::TickSenses()
 		if (Distance <= FMath::Max(Tuning.SightRangeCm, Tuning.CloseSenseCm))
 		{
 			const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(ViewDirection, (Centre - Eye).GetSafeNormal())), -1.f, 1.f)));
-			const bool bFiring = Before && Now - Before->LastFiredTime < 0.5;
-			Rate = SGBotMath::NoticeRate(Tuning, Distance, Angle, Speed > 100.f, bFiring, bAlert);
+			const bool bTargetFiring = Before && Now - Before->LastFiredTime < 0.5;
+			Rate = SGBotMath::NoticeRate(Tuning, Distance, Angle, Speed > 100.f, bTargetFiring, bAlert);
 			if (Rate > 0.f)
 			{
 				bHead = HasLineOfSight(Eye, Centre + FVector(0, 0, HeadAboveCentre));
@@ -459,7 +459,7 @@ void ASGBotController::HandleDamaged(AActor* Victim, float Amount, AController* 
 void ASGBotController::HandleDeath(AActor* Victim, AController* Killer)
 {
 	++Score.Deaths;
-	UE_LOG(LogSGBots, Log, TEXT("BOT %s died in %s, killed by %s"), *GetNameSafe(Victim), StateName(State), Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("nobody"));
+	UE_LOG(LogSGBots, Log, TEXT("BOT %s died in %s, killed by %s"), *GetNameSafe(Victim), BotStateName(State), Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("nobody"));
 	// The game mode respawns the bot at its start spot: choose a fresh one for the next life.
 	if (USGBotSubsystem* Bots = GetWorld()->GetSubsystem<USGBotSubsystem>())
 	{
@@ -501,7 +501,7 @@ void ASGBotController::SetState(ESGBotState NewState, const TCHAR* Why)
 {
 	if (USGBotSubsystem::IsLogEnabled())
 	{
-		UE_LOG(LogSGBots, Log, TEXT("BOT %s %s -> %s (%s)"), *GetNameSafe(Bot), StateName(State), StateName(NewState), Why);
+		UE_LOG(LogSGBots, Log, TEXT("BOT %s %s -> %s (%s)"), *GetNameSafe(Bot), BotStateName(State), BotStateName(NewState), Why);
 	}
 	State = NewState;
 	StateTime = GetWorld()->GetTimeSeconds();
@@ -642,7 +642,7 @@ void ASGBotController::TickPatrol()
 		{
 			continue;
 		}
-		if (MoveTo(Place, Random.FRand() < Tuning.PatrolSprintChance))
+		if (MoveToPoint(Place, Random.FRand() < Tuning.PatrolSprintChance))
 		{
 			return;
 		}
@@ -664,7 +664,7 @@ void ASGBotController::TickInvestigate()
 		GoalLocation = SoundLocation;
 		NextRepathTime = Now + 1.0;
 		// A long way off, it is someone else's fight to join; close by, come carefully.
-		MoveTo(GoalLocation, FVector::Dist(Here, GoalLocation) > 2500.f, /*bAllowPartial*/ true);
+		MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2500.f, /*bAllowPartial*/ true);
 	}
 	if (!IsMoving() || FVector::Dist(Here, GoalLocation) < 1500.f)
 	{
@@ -704,7 +704,7 @@ void ASGBotController::TickEngage(float DeltaSeconds)
 		if (!IsMoving() || Now >= NextRepathTime)
 		{
 			NextRepathTime = Now + 1.0;
-			MoveTo(Enemy->Location, false, /*bAllowPartial*/ true);
+			MoveToPoint(Enemy->Location, false, /*bAllowPartial*/ true);
 		}
 		return;
 	}
@@ -782,7 +782,7 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why)
 	BlindPeeks = 0;
 	LastCoverTime = Now;
 	// Run for it when it is far; close by, back into it facing the enemy.
-	if (!MoveTo(Cover, FVector::Dist2D(GetFeet(), Cover) > 500.f))
+	if (!MoveToPoint(Cover, FVector::Dist2D(GetFeet(), Cover) > 500.f))
 	{
 		SetState(bEnemyVisible ? ESGBotState::Engage : ESGBotState::Hunt, TEXT("cover unreachable"));
 		return false;
@@ -931,7 +931,7 @@ void ASGBotController::TickCover()
 		}
 		if (Now >= CoverPhaseUntil && !bReloading)
 		{
-			if (bHasPeek && BlindPeeks < 2 && MoveTo(PeekPoint, false))
+			if (bHasPeek && BlindPeeks < 2 && MoveToPoint(PeekPoint, false))
 			{
 				CoverPhase = ECoverPhase::PeekOut;
 				bSawTargetThisPeek = false;
@@ -967,7 +967,7 @@ void ASGBotController::TickCover()
 		{
 			BlindPeeks = bSawTargetThisPeek ? 0 : BlindPeeks + 1;
 			CoverPhase = ECoverPhase::PeekBack;
-			if (!MoveTo(CoverPoint, false))
+			if (!MoveToPoint(CoverPoint, false))
 			{
 				CoverPhase = ECoverPhase::Holding;
 				CoverPhaseUntil = Now + Random.FRandRange(Tuning.HoldSecondsMin, Tuning.HoldSecondsMax);
@@ -1012,7 +1012,7 @@ void ASGBotController::TickHunt()
 	{
 		GoalLocation = Enemy->Location;
 		NextRepathTime = Now + 1.0;
-		MoveTo(GoalLocation, FVector::Dist(Here, GoalLocation) > 2000.f, /*bAllowPartial*/ true);
+		MoveToPoint(GoalLocation, FVector::Dist(Here, GoalLocation) > 2000.f, /*bAllowPartial*/ true);
 	}
 	if (FVector::Dist(Here, GoalLocation) < 900.f)
 	{
@@ -1069,7 +1069,7 @@ void ASGBotController::TickSearch()
 		SetState(ESGBotState::Patrol, TEXT("search over"));
 		return;
 	}
-	MoveTo(SearchPoints.Pop(), false, /*bAllowPartial*/ true);
+	MoveToPoint(SearchPoints.Pop(), false, /*bAllowPartial*/ true);
 }
 
 // ---------------------------------------------------------------------------
@@ -1118,7 +1118,7 @@ bool ASGBotController::FindPath(const FVector& From, const FVector& To, TArray<F
 	return OutPoints.Num() > 0;
 }
 
-bool ASGBotController::MoveTo(const FVector& Goal, bool bSprint, bool bAllowPartial)
+bool ASGBotController::MoveToPoint(const FVector& Goal, bool bSprint, bool bAllowPartial)
 {
 	StopMove();
 	TArray<FVector> Points;
@@ -1217,7 +1217,7 @@ void ASGBotController::TickMove(float DeltaSeconds)
 				const int32 Count = StuckCount;
 				const FVector Goal = MoveGoal;
 				const bool bSprint = bMoveSprint;
-				if (Count >= 6 || !MoveTo(Goal, bSprint, /*bAllowPartial*/ true))
+				if (Count >= 6 || !MoveToPoint(Goal, bSprint, /*bAllowPartial*/ true))
 				{
 					StopMove();
 					bMoveFailed = true;
