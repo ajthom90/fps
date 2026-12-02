@@ -16,7 +16,7 @@ floor; head dz and x are the head's centre against standing height and the capsu
 """
 import numpy as np, sys
 GroundZ=-88.; HipZ=2.; HeadZ=68.; NeckZ=54.; HipHalf=10.; TH=43.; SH=43.
-StepBase=45.; StepPer=0.21; MaxStep=190.; MaxStance=80.; AnkleH=7.; ToeAhead=19.
+SlowSpeed=150.; FastSpeed=680.; SlowCadence=1.9; FastCadence=3.5; MinStep=70.; MaxStep=220.; MaxStance=80.; AnkleH=7.; ToeAhead=19.
 MinBob=-0.8; MaxBob=3.; StrideHip=1.8; StrideBob=1.0; MaxLean=13.; MaxHipShift=14.
 def smooth(a,b,x):
     if x<a: return 0.
@@ -33,12 +33,12 @@ def rot(pitch,yaw):  # FRotator(pitch,yaw,0).RotateVector basis: returns functio
     return lambda v: fx*v[0]+fy*v[1]+fz*v[2]
 def hermite(p0,p1,m,u):
     return p0*(2*u**3-3*u*u+1)+m*(u**3-2*u*u+u)+p1*(-2*u**3+3*u*u)+m*(u**3-u*u)
-def run(speed, travel_deg, dt, secs=6., walk=450., sprint=680., yawrate=0., verbose=False):
+def run(speed, travel_deg, dt, secs=6., walk=450., sprint=680., yawrate=0., floor=-90.):
     st=dict(cycle=0., gait=0., move=0., spr=0.)
     legs=[dict(planted=False,spent=False,plant=None,pyaw=0.,rel=np.zeros(2),relheel=0.,relyaw=0.) for _ in range(2)]
     pos=np.zeros(2); yaw=0.; t=0.
     out=dict(slip=0., stretch=1., sole=1e9, clampslip=0., headz=[], headx=[], steps=0, contact=[], frames=[])
-    FloorZ=-90.
+    FloorZ=floor     # -90 on a flat floor; a stair leaves it at about -96, and -98 is as far as the legs follow
     tr=np.radians(travel_deg); Travel=np.array([np.cos(tr),np.sin(tr)])
     last=[None,None]; tstart=[None,None]
     while t<secs:
@@ -52,7 +52,8 @@ def run(speed, travel_deg, dt, secs=6., walk=450., sprint=680., yawrate=0., verb
         st['gait']=interp(st['gait'],smooth(30,90,speed),dt,10)
         FootDir=np.array([1.,0.])+Travel*0.8; FootDir/=np.linalg.norm(FootDir)
         d=float(FootDir@Travel); FootYaw=np.degrees(np.arctan2(FootDir[1],FootDir[0]))
-        Step=min(max(StepBase+StepPer*speed,StepBase),MaxStep)
+        Cadence=SlowCadence+(FastCadence-SlowCadence)*min(max((speed-SlowSpeed)/(FastSpeed-SlowSpeed),0),1)
+        Step=min(max(speed/Cadence,MinStep),MaxStep) if speed else MinStep
         Stance=min(MaxStance*(0.62+0.38*max(d,0)),1.2*Step)
         Duty=Stance/(2*Step)
         st['cycle']=(st['cycle']+speed*dt/(2*Step))%1.
@@ -114,10 +115,10 @@ def run(speed, travel_deg, dt, secs=6., walk=450., sprint=680., yawrate=0., verb
             A=StA+(SA-StA)*Gait
             HJ=Hip[s]+np.array([0,0,Drop])
             dist=np.linalg.norm(A-HJ); reach=TH+SH-0.5
-            ls=min(max(dist/reach,1),1.12)
+            ls=min(max(dist/reach,1),1.18)
             if st['gait']>0.999:
                 out['stretch']=max(out['stretch'],dist/reach)
-                if dist>reach*1.12: out['clampslip']=max(out['clampslip'],dist-reach*1.12)
+                if dist>reach*1.18: out['clampslip']=max(out['clampslip'],dist-reach*1.18)
                 fr2=rot(-heel*Gait,fy*Gait)
                 for pt in ([19.5,0,-7],[-7.5,0,-7],[19.5,5,-7],[-7.5,-5,-7]):
                     out['sole']=min(out['sole'],(A+fr2(pt))[2]-FloorZ)
@@ -129,7 +130,7 @@ def run(speed, travel_deg, dt, secs=6., walk=450., sprint=680., yawrate=0., verb
         HipC=np.array([HipShift,0,HipZ+4+Drop]); Neck=HipC+Up*(NeckZ-HipZ-4); Head=Neck+Up*(HeadZ-NeckZ)+spine([2,0,0])
         if st['gait']>0.999 or speed==0: out['headz'].append(Head[2]); out['headx'].append(Head[0])
         out['frames'].append(frame)
-    out['cadence']=speed/Step if speed else 0; out['step']=Step; out['stance']=Stance; out['duty']=Duty
+    out['cadence']=speed/Step; out['step']=Step; out['stance']=Stance; out['duty']=Duty
     return out
 stand=run(0,0,1/45.,1.)
 hz0=stand['headz'][-1]; hx0=stand['headx'][-1]
@@ -137,8 +138,9 @@ print("standing head: x=%.2f z=%.2f"%(hx0,hz0))
 print("%-28s %6s %6s %5s %7s %8s %8s %7s %7s %12s %10s"%("case","step","stance","duty","steps/s","contact","slip cm","stretch","sole cm","head dz cm","head x cm"))
 for name,sp,deg,dt,yr in [("stroll 150 fwd",150,0,1/45.,0),("aimed walk 270 fwd",270,0,1/45.,0),("walk 450 fwd 45fps",450,0,1/45.,0),("walk 450 fwd 144fps",450,0,1/144.,0),("walk 450 fwd 20fps",450,0,1/20.,0),
     ("sprint 680 fwd",680,0,1/45.,0),("strafe right 450",450,90,1/45.,0),("strafe left 450",450,-90,1/45.,0),("backpedal 450",450,180,1/45.,0),("diag fwd-right 450",450,45,1/45.,0),("diag back-left 450",450,-135,1/45.,0),
-    ("walk 450, turning 90 deg/s",450,0,1/45.,90),("sprint, turning 180 deg/s",680,0,1/45.,180)]:
-    o=run(sp,deg,dt,yawrate=yr)
+    ("walk 450, turning 90 deg/s",450,0,1/45.,90),("sprint, turning 180 deg/s",680,0,1/45.,180),
+    ("walk 450 on a stair (-96.4)",450,0,1/45.,-96.4),("sprint, floor at -98",680,0,1/45.,-98.)]:
+    o=run(sp,deg,dt,floor=yr) if yr<0 else run(sp,deg,dt,yawrate=yr)
     hz=np.array(o['headz'])-hz0; hx=np.array(o['headx'])
     ct=np.median(o['contact']) if o['contact'] else 0
     print("%-28s %6.1f %6.1f %5.2f %7.2f %8.3f %8.4f %7.3f %7.2f %+5.1f..%+5.1f %4.1f..%4.1f  forced=%d over=%.1f"%(name,o['step'],o['stance'],o['duty'],o['cadence'],ct,o['slip'],o['stretch'],o['sole'],hz.min(),hz.max(),hx.min(),hx.max(),o.get('forced',0),o['clampslip']))

@@ -38,18 +38,24 @@ namespace
 	constexpr float ShinLength = 43.f;
 	constexpr float UpperArmLength = 30.f;
 	constexpr float ForearmLength = 30.f;
-	// The stride. A step (one footfall to the next) is StepBaseCm + StepPerSpeed x speed long, so the
-	// cadence is that of a person covering the ground at that speed: 3.2 steps a second at the 4.5 m/s
-	// "walk" (a jog: 1.40 m steps), 3.6 at the 6.8 m/s sprint (1.88 m), 2.7 at the 2.7 m/s aimed walk
-	// (1.02 m) and 2.0 at a 1.5 m/s stroll (0.77 m). The first version stepped every 75 cm at any
-	// speed: 6 steps a second walking and 9 sprinting, twice what legs do.
-	constexpr float StepBaseCm = 45.f;
-	constexpr float StepPerSpeed = 0.21f;      // cm of step per cm/s
-	constexpr float MaxStepCm = 190.f;
+	// The stride. Steps a second rise with speed from SlowCadence at SlowSpeedCm to FastCadence at
+	// FastSpeedCm, and a step (one footfall to the next) is the ground covered in that time, kept
+	// between MinStepCm and MaxStepCm: 2.8 steps a second at the 4.5 m/s "walk" (a jog: 1.60 m
+	// steps), 3.5 at the 6.8 m/s sprint (1.94 m), 2.3 at the 2.7 m/s aimed walk (1.19 m) and 1.9 at a
+	// 1.5 m/s stroll (0.79 m), which is what people do. These are the numbers the footstep sounds
+	// already use (USGAudioSubsystem, which this module cannot include: keep the two alike), so the
+	// feet are seen to fall as often as they are heard to. The first version stepped every 75 cm
+	// at any speed: 6 steps a second walking and 9 sprinting.
+	constexpr float SlowSpeedCm = 150.f;
+	constexpr float FastSpeedCm = 680.f;
+	constexpr float SlowCadence = 1.9f;
+	constexpr float FastCadence = 3.5f;
+	constexpr float MinStepCm = 70.f;
+	constexpr float MaxStepCm = 220.f;
 	// How far the hips travel over one planted foot. With level hips 94 cm above the floor and 86 cm
 	// legs this is what the legs reach with the heel coming up at the back and a stretch of 6 to 8%.
 	// A step longer than this has both feet off the ground in between, as a run does: at the 4.5 m/s
-	// walk a foot is down for 0.18 s of each 0.31 s step, at the sprint for 0.12 s of 0.28 s.
+	// walk a foot is down for 0.18 s of each 0.36 s step, at the sprint for 0.12 s of 0.29 s.
 	constexpr float MaxStanceCm = 80.f;
 	// The foot: its ankle is 7 cm above the sole, and it is planted on its toe end, 19 cm ahead of
 	// the ankle (the foot is a rigid box: turning it about anything further back would push the toe
@@ -380,7 +386,8 @@ void USGFigureComponent::Pose(float DeltaTime)
 
 	// The stride: StrideCycle runs 0 to 1 over two steps, the left leg leading the right by half.
 	// Each leg is on the ground for the first Duty of its cycle and swings forward for the rest.
-	const float StepCm = FMath::Clamp(StepBaseCm + StepPerSpeed * Speed, StepBaseCm, MaxStepCm);
+	const float Cadence = FMath::Lerp(SlowCadence, FastCadence, FMath::Clamp((Speed - SlowSpeedCm) / (FastSpeedCm - SlowSpeedCm), 0.f, 1.f));
+	const float StepCm = FMath::Clamp(Speed / Cadence, MinStepCm, MaxStepCm);
 	StrideCycle = FMath::Frac(StrideCycle + Speed * DeltaTime / (2.f * StepCm));
 
 	// Legs step along the direction of travel (so strafing steps sideways). The feet point mostly the
@@ -446,7 +453,8 @@ void USGFigureComponent::Pose(float DeltaTime)
 	// own speed under the body, so it neither scuffs at lift-off nor stamps forward at touch-down.
 	// A stride is longer than straight legs under level hips can reach, and the hips cannot drop to
 	// make up for it (the head rides on them and its hitbox does not move), so the legs stretch by
-	// what is missing: 6 to 8% (Tools/demo/gait_model.py works these out).
+	// what is missing: 6 to 8% on the flat, and up to 17% on a stair, where the capsule rides high
+	// and the floor is as much as 10 cm further down (Tools/demo/gait_model.py works these out).
 	const FTransform ActorTransform = Character->GetActorTransform();
 	const float ActorYaw = float(Character->GetActorRotation().Yaw);
 	// How far ahead of the hip (along the travel) the toe comes down: placed so that the ankle, which
@@ -531,7 +539,7 @@ void USGFigureComponent::Pose(float DeltaTime)
 
 		// Two bones from the hip to the ankle, the knee forward; stretched when the ankle is out of reach.
 		const FVector HipJoint = Hip[Side] + Rise;
-		const float LegStretch = FMath::Clamp(float(FVector::Dist(HipJoint, Ankle)) / (ThighLength + ShinLength - 0.5f), 1.f, 1.12f);
+		const float LegStretch = FMath::Clamp(float(FVector::Dist(HipJoint, Ankle)) / (ThighLength + ShinLength - 0.5f), 1.f, 1.18f);
 		const FVector Knee = SolveJoint(HipJoint, Ankle, ThighLength * LegStretch, ShinLength * LegStretch, FVector::ForwardVector + Forward * 0.5f + FVector(0.f, (Side == 0 ? -0.12f : 0.12f) * Rest, 0.f));
 
 		const EPart ThighPart = Side == 0 ? ThighL : ThighR, ShinPart = Side == 0 ? ShinL : ShinR, FootPart = Side == 0 ? FootL : FootR;

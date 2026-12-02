@@ -1013,13 +1013,13 @@ environment = {
     # is the share of puddle cells with a ring in them (the RainRipples parameter of the open slabs).
     # layers: one cylinder of streaks round the camera each: [radius m, columns round the circle,
     # streak length m, streak width mm, opacity]. Streaks are faint and thin on purpose: rain must
-    # never hide a player inside the 55 m sightline cap. brightness: a drop only passes on the light of
-    # the sky behind it, so a streak must not be brighter than the sky. At 1.0 it came out at more than
-    # twice the sky's brightness (measured on the Crane Deck frame of shots/rain-1: white ticks on the
-    # dark wall); 0.42 puts it just under the sky, so streaks show against dark walls as grey, hardly
-    # at all against pale concrete, and not against the sky.
+    # never hide a player inside the 55 m sightline cap. brightness scales the streaks' own light. At
+    # 1.0 they read as white ticks on a dark wall: in the Crane Deck frame of shots/rain-1 the shaded
+    # wall is 0.044 (linear, where the sky is 0.63) and the brightest streak pixels on it 0.08 to 0.10,
+    # about twice the wall. 0.55 takes that to about one and a half times. It is a guess from that one
+    # frame, to be judged again in new ones.
     "rain": {"enabled": 1, "intensity": 1.0, "ripples": 1.0, "speedMps": 9.0, "slant": 0.05, "heightM": 24,
-             "color": "#c6ced2", "brightness": 0.42,
+             "color": "#c6ced2", "brightness": 0.55,
              "layers": [[2.0, 320, 0.45, 2.5, 0.20], [5.0, 800, 0.6, 3.5, 0.19], [11.0, 1700, 0.8, 5.0, 0.16], [24.0, 3200, 1.1, 9.0, 0.12]]},
     "fittings": {"lumens": 260, "indirect": 3.0, "kelvin": 5600, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5, "dropM": 0.45},
 }
