@@ -18,7 +18,7 @@ struct FSGWeaponViewTuning
 	UPROPERTY() float BaseFov = 95.f;
 	/** Weapon position relative to the camera (cm: forward, right, up), at the hip and aimed. */
 	UPROPERTY() FVector HipOffset = FVector(34.f, 13.f, -15.f);
-	UPROPERTY() FVector AimOffset = FVector(30.f, 0.f, -6.3f);
+	UPROPERTY() FVector AimOffset = FVector(36.f, 0.f, -5.45f);
 	/** Muzzle relative to the weapon's origin. */
 	UPROPERTY() FVector MuzzleOffset = FVector(44.f, 0.f, 0.6f);
 
@@ -74,8 +74,8 @@ public:
 	/** Owning client: a shot was just fired. */
 	void OnLocalShot();
 
-	/** Tracer and impact for one shot, local or remote. */
-	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal);
+	/** Tracer and impact for one shot, local or remote. bOnHiddenSurface: the shot stopped on a collision-only piece (a stair's ramp). */
+	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, bool bOnHiddenSurface = false);
 
 	/** World position of the first-person muzzle (the eye, for anyone but the owning client). */
 	FVector GetMuzzleLocation() const;

@@ -24,6 +24,34 @@ namespace
 	const TCHAR* MarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMark.M_SG_BulletMark");
 	const FLinearColor TracerColor(1.f, 0.62f, 0.25f);
 	constexpr int32 TracerPool = 12;
+
+	// Bullet marks alive in one world, oldest first. Twelve players firing would otherwise pile up
+	// thousands of decals before their lifetimes ran out.
+	constexpr int32 MaxMarks = 256;
+	struct FMarkRing
+	{
+		TWeakObjectPtr<UWorld> World;
+		TArray<TWeakObjectPtr<UDecalComponent>> Marks;
+		int32 Next = 0;
+	};
+	FMarkRing MarkRing;
+
+	void RememberMark(UWorld* World, UDecalComponent* Decal)
+	{
+		if (MarkRing.World != World)
+		{
+			MarkRing = FMarkRing();
+			MarkRing.World = World;
+			MarkRing.Marks.SetNum(MaxMarks);
+		}
+		TWeakObjectPtr<UDecalComponent>& Slot = MarkRing.Marks[MarkRing.Next];
+		if (UDecalComponent* Old = Slot.Get())
+		{
+			Old->DestroyComponent();
+		}
+		Slot = Decal;
+		MarkRing.Next = (MarkRing.Next + 1) % MaxMarks;
+	}
 }
 
 void USGWeaponViewComponent::FSpring::Tick(float DeltaTime, float Stiffness, float Damping)
@@ -102,6 +130,8 @@ void USGWeaponViewComponent::BeginPlay()
 		FlashLight->SetLightColor(FLinearColor(1.f, 0.72f, 0.4f));
 		FlashLight->SetAttenuationRadius(900.f);
 		FlashLight->SetCastShadows(false);
+		// The flash lights surfaces, not the air: lit fog would white out the whole view for a frame.
+		FlashLight->SetVolumetricScatteringIntensity(0.f);
 		FlashLight->SetVisibility(false);
 		FlashLight->RegisterComponent();
 
@@ -184,7 +214,7 @@ void USGWeaponViewComponent::OnLocalShot()
 	FlashTimeLeft = Tuning.FlashSeconds;
 }
 
-void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal)
+void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, bool bOnHiddenSurface)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer)
@@ -220,8 +250,12 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 			// A decal projects along its X axis; a random roll stops rows of identical marks.
 			FRotator Rotation = (-ImpactNormal).Rotation();
 			Rotation.Roll = FMath::FRandRange(0.f, 360.f);
-			if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(4.f, Size, Size), End, Rotation, Tuning.MarkSeconds))
+			// A stair collides as a hidden ramp up to half a riser from the treads that are drawn, so a
+			// mark there reaches further along its axis and lands on the step, not in the air.
+			const float Depth = bOnHiddenSurface ? 14.f : 4.f;
+			if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(Depth, Size, Size), End, Rotation, Tuning.MarkSeconds))
 			{
+				RememberMark(World, Decal);
 				Decal->SetFadeScreenSize(0.0005f);
 				// The component's life span removes it; it is owned by the world, which must not be destroyed with it.
 				Decal->SetFadeOut(FMath::Max(0.f, Tuning.MarkSeconds - 3.f), 3.f, false);
@@ -315,11 +349,11 @@ void USGWeaponViewComponent::TickViewModel(float DeltaTime)
 
 	FVector Location = FMath::Lerp(Tuning.HipOffset, Tuning.AimOffset, Aim);
 	Location += BobOffset + KickLocation.Value + Landing.Value * 0.5f;
-	Location += FVector(-4.f, -6.f, -5.f) * SprintAlpha * (1.f - Aim) + FVector(-3.f, 0.f, -14.f) * ReloadAlpha;
+	Location += FVector(-4.f, -6.f, -5.f) * SprintAlpha * (1.f - Aim) + FVector(-3.f, 0.f, -4.f) * ReloadAlpha;
 	Location += FVector(0.f, Sway.X * 0.25f, Sway.Y * 0.2f);
 
 	FRotator Rotation(
-		KickRotation.Value.X + Sway.Y + Breath.Y * BreathScale - 10.f * SprintAlpha * (1.f - Aim) - 38.f * ReloadAlpha,
+		KickRotation.Value.X + Sway.Y + Breath.Y * BreathScale - 10.f * SprintAlpha * (1.f - Aim) + 16.f * ReloadAlpha,
 		Sway.X + Breath.X * BreathScale - 32.f * SprintAlpha * (1.f - Aim) + 8.f * ReloadAlpha,
 		KickRotation.Value.Z + Sway.X * 1.5f + 14.f * Lowered);
 	Gun->SetRelativeLocationAndRotation(Location, Rotation);
@@ -347,7 +381,8 @@ void USGWeaponViewComponent::TickViewModel(float DeltaTime)
 		FlashMesh->SetVisibility(bFlash);
 		if (bFlash)
 		{
-			const float Size = FMath::FRandRange(0.035f, 0.06f);
+			// Smaller when aimed, so it does not hide what the sights are on.
+			const float Size = FMath::FRandRange(0.035f, 0.06f) * FMath::Lerp(1.f, 0.4f, Aim);
 			FlashMesh->SetWorldLocation(GetMuzzleLocation() + Gun->GetComponentQuat().GetForwardVector() * 4.f);
 			FlashMesh->SetWorldRotation(Gun->GetComponentQuat());
 			FlashMesh->SetWorldScale3D(FVector(Size * 2.2f, Size, Size));

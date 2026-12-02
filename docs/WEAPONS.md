@@ -17,7 +17,7 @@ Design pillar: clear patterns, low randomness (DESIGN.md §4.2).
 
 - Each shot of a burst kicks the view by the next entry of `RecoilPitchPattern` (up) and `RecoilYawPattern` (right, negative for left), in degrees. Past the end, the pattern loops from `RecoilLoopStart`. It starts over after `RecoilResetSeconds` without a shot. The pattern is fixed, so it can be learned.
 - The kick moves the **real view**: the next shot goes where the weapon now points, and the player controls a burst by pulling against it.
-- After `RecoilRecoveryDelay` the view settles back, but only by the kick the player did **not** pull down. Whatever they countered stays countered, so the view never dips below where they were aiming.
+- After `RecoilRecoveryDelay` the view settles back, but only by the kick the player did **not** pull down. Whatever they countered stays countered, so the view never dips below where they were aiming. It never settles while the trigger is held with rounds left, so a long frame between two shots cannot drop the view mid-burst. `RecoilRecoveryDegPerSec` sets the pace: about 0.7 s back from a whole magazine, 0.5 s from a short burst.
 - Aiming down sights scales the kick by `AdsRecoilScale`.
 
 ## Spread
@@ -27,6 +27,26 @@ Each shot lands in a cone whose half-angle is: `HipSpreadDeg`, plus `MoveSpreadD
 ## Aim down sights
 
 Hold right mouse button or left trigger. Raising the weapon takes `AdsSeconds`; the field of view narrows to `AdsFov`, look speed drops in proportion, and movement is capped at `AimSpeed` (movement tuning). Aiming or firing ends a sprint, and the first shot after a sprint waits `SprintOutSeconds`.
+
+## What you see
+
+`USGWeaponViewComponent` draws all of it, on clients only, and none of it changes where shots go.
+
+- **The rifle in first person** sits at `HipOffset` and moves to `AimOffset`, where the top of its front post and the tops of its rear sight are on the eye line, so the post marks the centre of the screen. It trails the view when turning, bobs with the stride, kicks back and up on each shot, lowers and turns aside in a sprint and tips up during a reload.
+- **Muzzle flash:** a small bright shape at the muzzle and a point light for `FlashSeconds`. The light is `FlashLumens` and does not light the fog; it is kept low because interiors are dim and a strong flash whites out a nearby wall. Aimed, the flash is drawn smaller so it does not hide the target.
+- **Tracers:** a streak from the muzzle to where the shot stopped. From behind your own rifle it is nearly end-on, a short line near the crosshair; other players' tracers are seen from the side.
+- **Bullet marks:** a decal (`M_SG_BulletMark`, see [ART.md](ART.md)) where a shot stops on the world, lasting `MarkSeconds` and fading over the last 3 s. At most 256 are alive in a world; the oldest goes first. A stair collides as a hidden ramp up to half a riser from the drawn treads, so marks there project further and land on the step that is drawn.
+
+## Checking it
+
+`Tools/demo/run.sh weapon` plays a scripted test in a standalone game and logs the view before every shot (see [Tools/demo/README.md](../Tools/demo/README.md)). Measured on 2026-12-02 with the tuning in `Carbine.json`:
+
+- A 30-round magazine from the hip climbs 15.5° (10.8° aimed), each shot adding exactly its pattern entry, and wanders no more than 1° sideways. Left alone, the view then returns to where it started.
+- A magazine fired straight up stays at the pitch limit (89.9°) and does not dive afterwards.
+- Aiming reaches the 62° field of view in 0.2 s and walking speed falls from 450 to 270 cm/s.
+- Spread from the hip is 0.8° standing and 2.2° strafing at walking speed; aimed and still it is 0, plus 0.036° of bloom per shot.
+
+Frames are in [maps/tidewall/shots/weapon-1](maps/tidewall/shots/weapon-1).
 
 ## What the server checks
 

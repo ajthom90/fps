@@ -78,6 +78,10 @@ namespace SGBlockoutCVars
 	static FAutoConsoleVariableRef CVarPhotoSettleSeconds(TEXT("sg.Blockout.PhotoSettleSeconds"), PhotoSettleSeconds,
 		TEXT("Seconds each screenshot view waits for exposure and Lumen to settle before it is saved."));
 
+	static int32 StairDetails = 1;
+	static FAutoConsoleVariableRef CVarStairDetails(TEXT("sg.Blockout.StairDetails"), StairDetails,
+		TEXT("For measuring what the stair detail costs. 0: leave out the drawn steps and handrails and show the collision ramps. 2: spawn each detail piece as its own actor instead of as an instance. Read when the map is built."));
+
 	static FAutoConsoleCommandWithWorldAndArgs CmdRoutes(TEXT("sg.Blockout.Routes"),
 		TEXT("Server/standalone: measure the blockout's routes on the navmesh in Calm and Surge (ROUTE log lines). Arg 'quit' exits afterwards."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
@@ -174,10 +178,17 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 		UE_LOG(LogSGBlockout, Error, TEXT("Blockout file %s has no boxes."), *Path);
 		return false;
 	}
+	const double BuildStart = FPlatformTime::Seconds();
 	for (const TSharedPtr<FJsonValue>& Value : *Boxes)
 	{
-		SpawnPiece(World, Value->AsObject());
+		const TSharedPtr<FJsonObject> Box = Value->AsObject();
+		if (SGBlockoutCVars::StairDetails == 0 && Box.IsValid() && Box->GetStringField(TEXT("kind")) == TEXT("detail"))
+		{
+			continue;
+		}
+		SpawnPiece(World, Box);
 	}
+	const double PieceSeconds = FPlatformTime::Seconds() - BuildStart;
 
 	const TSharedPtr<FJsonObject>* WaterObj = nullptr;
 	if (Data->TryGetObjectField(TEXT("water"), WaterObj))
@@ -203,7 +214,7 @@ bool USGBlockoutSubsystem::Build(UWorld& World, const FString& File)
 	}
 
 	bBuilt = true;
-	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers."), *File, NextPieceIndex, Movers.Num());
+	UE_LOG(LogSGBlockout, Log, TEXT("Built blockout %s: %d pieces, %d Shift movers, %.0f ms to spawn the pieces."), *File, NextPieceIndex, Movers.Num(), PieceSeconds * 1000.0);
 	return true;
 }
 
@@ -257,7 +268,7 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	// so the dedicated server skips it, and a client draws each surface's pieces as one instanced
 	// component instead of hundreds of actors. Details take no piece name, so the names of the
 	// colliding pieces match on server and client wherever details sit in the file.
-	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")))
+	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && SGBlockoutCVars::StairDetails != 2)
 	{
 		if (World.GetNetMode() != NM_DedicatedServer)
 		{
@@ -312,7 +323,7 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 
 	// A piece can be collision only: stairs collide as a ramp and are drawn as separate steps.
 	bool bHidden = false;
-	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden)
+	if (Box->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden && SGBlockoutCVars::StairDetails != 0)
 	{
 		Actor->SetActorHiddenInGame(true);
 		MeshComp->SetCastShadow(false);

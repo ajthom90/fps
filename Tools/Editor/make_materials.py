@@ -11,7 +11,8 @@
 #                   Side faces and top faces can use different texture sets (a wall's top is a slab).
 #   MI_SG_*         one instance per surface: ConcreteWall, ConcreteFloor, PaintedSteel, TreadPlate, Corrugated.
 #   M_SG_Water      single-layer water with two panning ripple normals and a swell; MI_SG_WaterBasin, MI_SG_WaterSea.
-#   M_SG_Emissive   glowing light fittings.
+#   M_SG_Emissive   glowing light fittings, muzzle flash and tracers.
+#   M_SG_BulletMark deferred decal (DBuffer): a dark pitted hole with a lighter chipped rim, drawn with maths, no texture.
 import os
 
 import unreal
@@ -71,8 +72,10 @@ def fresh_material(name):
     path = f"{DEST}/{name}"
     mat = eal.load_asset(path) if eal.does_asset_exist(path) else None
     if mat:
-        # Back to a plain lit material first, so the half-cleared graph doesn't fail to compile as water.
+        # Back to a plain lit surface material first, so the half-cleared graph doesn't fail to compile as water or as a decal.
         mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+        mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_SURFACE)
+        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
         # delete_all_material_expressions removes from the list it walks, so each call only
         # deletes about half the nodes; repeat until the graph is empty.
         for _ in range(32):
@@ -223,6 +226,9 @@ return base;
 def build_surface():
     mat = fresh_material("M_SG_Surface")
     mat.set_editor_property("tangent_space_normal", False)
+    # Stair treads and rails are drawn as instances (USGBlockoutSubsystem::AddDetailInstance). Without
+    # this flag a game build cannot compile the instanced variant and draws them in the default grey.
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
 
     wp = node(mat, unreal.MaterialExpressionWorldPosition, -900, -200)
     vn = node(mat, unreal.MaterialExpressionVertexNormalWS, -900, -100)
@@ -402,11 +408,84 @@ def build_emissive():
     eal.save_loaded_asset(mat)
 
 
+# ---------------------------------------------------------------------------- M_SG_BulletMark
+# A bullet strike on masonry, drawn in the decal's own 0-1 square: a small dark pit, a ragged crater
+# of freshly broken (lighter, dry, rough) material around it, and nothing at all towards the edge of
+# the square, so the decal's box never shows. USGWeaponViewComponent spawns it with a random roll.
+MARK_HLSL = r"""
+float2 p = (UV - 0.5) * 2.0;
+float r = length(p);
+float a = atan2(p.y, p.x);
+// A ragged outline from a few harmonics around the circle; the same wobble moves the pit off round.
+float wob = 0.10 * sin(a * 3.0 + 1.3) + 0.07 * sin(a * 5.0 + 4.1) + 0.05 * sin(a * 9.0 + 0.7);
+float holeR = 0.20 + wob * 0.18;
+float rimR = 0.62 + wob;
+// Speckle, in cells a few millimetres across.
+float2 g = floor(UV * 28.0);
+float n = frac(sin(dot(g, float2(12.9898, 78.233))) * 43758.5453);
+float2 g2 = floor(UV * 11.0 + 3.7);
+float n2 = frac(sin(dot(g2, float2(39.346, 11.135))) * 24634.6345);
+
+float pit = 1.0 - smoothstep(holeR - 0.07, holeR + 0.05, r);
+float crater = 1.0 - smoothstep(rimR - 0.20, rimR, r);
+// Chips: the crater's outer part breaks up into flakes rather than ending on a clean line.
+float outer = smoothstep(holeR + 0.1, rimR, r);
+crater *= lerp(1.0, step(0.35, n2), outer * 0.8);
+
+float3 chipped = lerp(float3(0.36, 0.35, 0.33), float3(0.52, 0.51, 0.48), n);
+float3 col = lerp(chipped, float3(0.012, 0.011, 0.010), pit);
+// A little soot just outside the pit.
+col *= lerp(1.0, 0.55, (1.0 - smoothstep(holeR, holeR + 0.22, r)) * (1.0 - pit));
+
+// The crater is a shallow bowl and the pit a steep one: tilt the normal towards the centre.
+float2 dir = p / max(r, 1e-3);
+float slope = crater * 0.55 * smoothstep(0.0, rimR, r) + pit * 0.0 + smoothstep(holeR + 0.08, holeR - 0.04, r) * smoothstep(0.0, holeR, r) * 1.6;
+slope += (n - 0.5) * 0.5 * crater;
+OutNormal = normalize(float3(-dir * slope, 1.0));
+OutOpacity = saturate(max(pit, crater * (0.80 + 0.2 * n)));
+return col;
+"""
+
+
+def build_bullet_mark():
+    mat = fresh_material("M_SG_BulletMark")
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    # DBuffer decal: it changes the surface's colour, normal and roughness before lighting, so the
+    # mark is lit, shadowed and reflected like the wall it is in.
+    mat.set_editor_property("material_decal_response", unreal.MaterialDecalResponse.MDR_COLOR_NORMAL_ROUGHNESS)
+
+    uv = node(mat, unreal.MaterialExpressionTextureCoordinate, -700, 0)
+    custom = node(mat, unreal.MaterialExpressionCustom, -400, 0)
+    custom.set_editor_property("description", "Bullet mark")
+    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    custom.set_editor_property("inputs", [struct(unreal.CustomInput, input_name="UV")])
+    custom.set_editor_property("additional_outputs", [
+        struct(unreal.CustomOutput, output_name="OutNormal", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3),
+        struct(unreal.CustomOutput, output_name="OutOpacity", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
+    ])
+    custom.set_editor_property("code", MARK_HLSL)
+    link(uv, "", custom, "UV")
+    out(mat, custom, "return", unreal.MaterialProperty.MP_BASE_COLOR)
+    out(mat, custom, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    # A decal component's fade-out (SetFadeOut) only reaches the material through this node.
+    life = node(mat, unreal.MaterialExpressionDecalLifetimeOpacity, -400, 200)
+    opacity = node(mat, unreal.MaterialExpressionMultiply, -150, 150)
+    link(custom, "OutOpacity", opacity, "A")
+    link(life, "", opacity, "B")
+    out(mat, opacity, "", unreal.MaterialProperty.MP_OPACITY)
+    out(mat, node(mat, unreal.MaterialExpressionConstant, -400, 300, r=0.92), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    out(mat, node(mat, unreal.MaterialExpressionConstant, -400, 380, r=0.0), "", unreal.MaterialProperty.MP_METALLIC)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+
+
 try:
     import_textures()
     build_surface_instances(build_surface())
     build_water()
     build_emissive()
+    build_bullet_mark()
     eal.save_directory(DEST)
     unreal.log("SG: materials built in " + DEST)
 except Exception as e:  # make the failure visible in the log, then still quit

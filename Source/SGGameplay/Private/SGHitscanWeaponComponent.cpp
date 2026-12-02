@@ -190,8 +190,10 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 		RecoilPending -= Step;
 		RecoilApplied += Step;
 	}
-	else if (Now - LastShotTime > Stats.RecoilRecoveryDelay && !RecoilApplied.IsNearlyZero(1e-4))
+	else if (Now - LastShotTime > Stats.RecoilRecoveryDelay && !RecoilApplied.IsNearlyZero(1e-4)
+		&& !(bWantsToFire && !bLocalReloading && LocalAmmo > 0))
 	{
+		// Never mid-burst: a long frame between two shots must not let the view drop back.
 		// Faster at first, easing in as it nears the original aim.
 		const double Remaining = RecoilApplied.Size();
 		const double Move = FMath::Min(Remaining, double(Stats.RecoilRecoveryDegPerSec) * (0.4 + Remaining) * double(DeltaTime));
@@ -356,7 +358,7 @@ void USGHitscanWeaponComponent::FireLocalShot()
 		// A shot that stops on the world leaves a mark; one that stops on a player does not.
 		const bool bWorldImpact = !bPredictedHit && WorldHit.bBlockingHit;
 		View->OnLocalShot();
-		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true);
+		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true, WorldHit.GetActor() && WorldHit.GetActor()->IsHidden());
 	}
 	AddRecoilForShot();
 
@@ -554,6 +556,6 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 		const FVector Direction = (FVector(End) - FVector(Origin)).GetSafeNormal();
 		FHitResult Hit;
 		TraceWorld(FVector(End) - Direction * 30.f, Direction, 60.0, &Hit);
-		View->PlayShotFx(Origin, End, Hit.bBlockingHit, Hit.ImpactNormal, false);
+		View->PlayShotFx(Origin, End, Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetActor() && Hit.GetActor()->IsHidden());
 	}
 }

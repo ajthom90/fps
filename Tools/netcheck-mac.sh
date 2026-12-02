@@ -9,6 +9,7 @@
 #   env SERVER_PREFIX="<cmd> <args>" runs the server under a wrapper command;
 #   env SERVER_ARGS="<args>" adds server command-line arguments (e.g. -NoLatencyCriticalTimers);
 #   env SERVER_CMDS_EXTRA="<cmd>,<cmd>" adds server console commands (e.g. sg.Server.TickPacer 0);
+#   env CLIENT_A_CMDS / CLIENT_B_CMDS="<cmd>,<cmd>" add console commands on that client (e.g. sg.Bot.Aim 2);
 #   env MAP=<long package name> picks the server map (default /Engine/Maps/Entry, the test range;
 #   /Game/Maps/Tidewall is the Tidewall graybox).
 #   editor: runs uncooked through UnrealEditor (-server / -game)
@@ -70,11 +71,11 @@ launch server ${SERVER_PREFIX:-} "${SERVER[@]}" "${COMMON[@]}" ${SERVER_ARGS:-} 
 SERVER_PID=$!; PIDS+=("$SERVER_PID")
 sleep 12
 launch clientA "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=0 -WinY=40 \
-  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Strafe 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Strafe 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_A_CMDS:+,${CLIENT_A_CMDS}}${LAG_CMD}"
 A_PID=$!; PIDS+=("$A_PID")
 sleep 6
 launch clientB "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=1300 -WinY=40 \
-  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Fire 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${LAG_CMD}"
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Fire 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_B_CMDS:+,${CLIENT_B_CMDS}}${LAG_CMD}"
 B_PID=$!; PIDS+=("$B_PID")
 
 sleep "$SECONDS_TO_RUN"

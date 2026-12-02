@@ -1,0 +1,61 @@
+# Weapon handling check on Tidewall (West spawn hall). Run with Tools/demo/run.sh weapon.
+0    tp 5 30 0 90 0          # looking south down the hall, 28 m to the far wall
+0    trace 1
+7    shot fp-hip
+7.5  aim 1
+8.5  shot fp-aimed
+9    aim 0
+# Hip burst, view untouched: the pitch per shot should follow RecoilPitchPattern.
+10   shotonfire fp-burst-hip 5
+10   fire 1
+11   fire 0
+# Aimed burst.
+14   aim 1
+14.6 shotonfire fp-burst-aimed 4
+14.6 fire 1
+15.4 fire 0
+18   aim 0
+# Walking, then aiming while walking: speed should fall to AimSpeed.
+18.5 move 1 0
+20   aim 1
+21.5 shot fp-aim-walk
+21.6 aim 0
+22   sprint 1
+23   shot fp-sprint
+23.2 sprint 0
+23.2 move 0 0
+# Turning: the rifle should trail the view.
+24   turn 140 0
+24.5 shot fp-sway
+24.7 turn 0 0
+# Bullet marks on the north wall from 2.5 m.
+25.5 tp 5 24.5 0 -90 0
+27.5 fire 1
+28   fire 0
+29   aim 1
+30   shot fp-marks
+30.2 aim 0
+30.3 reload
+30.9 shot fp-reload
+# Strafing hip fire: the crosshair opens.
+33   move 0 1
+33.5 shotonfire fp-strafe-fire 4
+33.5 fire 1
+34.2 fire 0
+34.2 move 0 0
+# A whole magazine from the hip and one aimed, no screenshots: the full climb and how it settles.
+35   tp 5 30 0 90 0
+36   reload
+39   fire 1
+42   fire 0
+42.2 reload
+46   aim 1
+47   fire 1
+50   fire 0
+50   aim 0
+# A whole magazine fired straight up: the view must stay at the pitch limit, not dive afterwards.
+52.2 reload
+55   look 90 89
+56   fire 1
+59   fire 0
+62   quit

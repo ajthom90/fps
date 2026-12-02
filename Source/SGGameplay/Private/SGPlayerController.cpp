@@ -12,6 +12,7 @@
 #include "InputModifiers.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGDebugScript.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
@@ -28,6 +29,8 @@ namespace SGBotCVars
 	static FAutoConsoleVariableRef CVarStrafePeriod(TEXT("sg.Bot.StrafePeriod"), StrafePeriod, TEXT("Seconds per strafe direction."));
 	static int32 Fire = 0;
 	static FAutoConsoleVariableRef CVarFire(TEXT("sg.Bot.Fire"), Fire, TEXT("Test bot: aim at the nearest drawn enemy's body and hold fire."));
+	static int32 Aim = 0;
+	static FAutoConsoleVariableRef CVarAim(TEXT("sg.Bot.Aim"), Aim, TEXT("Test bot: aim down sights (1 hold, 2 raise and lower every 1.3 s, so the aim move flag changes mid-strafe)."));
 	static float ScreenshotInterval = 0.f;
 	static FAutoConsoleVariableRef CVarScreenshot(TEXT("sg.Debug.ScreenshotInterval"), ScreenshotInterval, TEXT("Save a screenshot every N seconds (0 = off). For unattended test runs."));
 	static float ReportInterval = 5.f;
@@ -237,6 +240,7 @@ void ASGPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	TickTestBots(DeltaTime);
+	SGDebugScript::Tick(this, DeltaTime);
 }
 
 void ASGPlayerController::TickTestBots(float DeltaTime)
@@ -263,6 +267,11 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 		{
 			Self->AddMovementInput(Self->GetActorForwardVector(), 1.f);
 		}
+	}
+
+	if (SGBotCVars::Aim)
+	{
+		Self->SetAiming(SGBotCVars::Aim == 1 || FMath::Fmod(GetWorld()->GetTimeSeconds(), 2.6) < 1.3);
 	}
 
 	if (SGBotCVars::Fire)

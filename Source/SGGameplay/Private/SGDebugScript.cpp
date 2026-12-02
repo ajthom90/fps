@@ -1,0 +1,335 @@
+#include "SGDebugScript.h"
+
+#if !UE_BUILD_SHIPPING
+
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/HUD.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "SGCharacter.h"
+#include "SGCharacterMovementComponent.h"
+#include "SGHealthComponent.h"
+#include "SGHitscanWeaponComponent.h"
+#include "SGPlayerController.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSGDemo, Log, All);
+
+namespace SGDebugScript
+{
+	static FString ScriptFile;
+	static FAutoConsoleVariableRef CVarScript(TEXT("sg.Debug.Script"), ScriptFile,
+		TEXT("Test only: path of a script that drives the local player (see Tools/demo/README.md). Set at launch with -dpcvars."));
+
+	struct FStep
+	{
+		double Time = 0.0;
+		TArray<FString> Args;
+	};
+
+	enum class ECam : uint8 { FirstPerson, Orbit, Fixed };
+
+	struct FState
+	{
+		FString Loaded;
+		TArray<FStep> Steps;
+		int32 Next = 0;
+		double StartTime = -1.0;
+		FVector2D Move = FVector2D::ZeroVector;   // X right, Y forward
+		FVector2D Turn = FVector2D::ZeroVector;   // degrees per second: X yaw, Y pitch
+		bool bSprint = false;
+		bool bAim = false;
+		bool bFire = false;
+		bool bTrace = false;
+		ECam Cam = ECam::FirstPerson;
+		float CamDistance = 300.f;
+		float CamYaw = 0.f;
+		float CamPitch = -10.f;
+		float CamTargetZ = 0.f;
+		FVector CamFixed = FVector::ZeroVector;
+		TWeakObjectPtr<ACameraActor> Camera;
+		TWeakObjectPtr<ASGCharacter> LastPawn;
+		int32 LastShots = 0;
+		FString ShotOnFire;
+		int32 ShotOnFireAt = 0;
+	};
+	static FState State;
+
+	static float Num(const TArray<FString>& Args, int32 Index, float Default = 0.f)
+	{
+		return Args.IsValidIndex(Index) ? FCString::Atof(*Args[Index]) : Default;
+	}
+
+	static void Screenshot(const FString& Name)
+	{
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Demo") / (Name + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(File, false, false);
+		UE_LOG(LogSGDemo, Log, TEXT("DEMO screenshot %s"), *File);
+	}
+
+	static void Load(const FString& File)
+	{
+		State = FState();
+		State.Loaded = File;
+		TArray<FString> Lines;
+		if (!FFileHelper::LoadFileToStringArray(Lines, *File))
+		{
+			UE_LOG(LogSGDemo, Error, TEXT("DEMO cannot read script %s"), *File);
+			return;
+		}
+		for (const FString& Line : Lines)
+		{
+			FString Text = Line;
+			int32 Comment = INDEX_NONE;
+			if (Text.FindChar(TEXT('#'), Comment))
+			{
+				Text.LeftInline(Comment);
+			}
+			FStep Step;
+			Text.ParseIntoArrayWS(Step.Args);
+			if (Step.Args.Num() >= 2)
+			{
+				Step.Time = FCString::Atod(*Step.Args[0]);
+				Step.Args.RemoveAt(0);
+				State.Steps.Add(MoveTemp(Step));
+			}
+		}
+		State.Steps.StableSort([](const FStep& A, const FStep& B) { return A.Time < B.Time; });
+		UE_LOG(LogSGDemo, Log, TEXT("DEMO loaded %d steps from %s"), State.Steps.Num(), *File);
+	}
+
+	static void Run(ASGPlayerController* PC, ASGCharacter* Self, const TArray<FString>& Args)
+	{
+		const FString& Cmd = Args[0];
+		UE_LOG(LogSGDemo, Log, TEXT("DEMO step %s"), *FString::Join(Args, TEXT(" ")));
+		if (Cmd == TEXT("tp"))
+		{
+			// Metres, z at the feet; then yaw and pitch in degrees.
+			Self->TeleportTo(FVector(Num(Args, 1), Num(Args, 2), Num(Args, 3)) * 100.f + FVector(0, 0, 90.f), FRotator(0, Num(Args, 4), 0), false, true);
+			Self->GetCharacterMovement()->StopMovementImmediately();
+			PC->SetControlRotation(FRotator(Num(Args, 5), Num(Args, 4), 0));
+		}
+		else if (Cmd == TEXT("look"))
+		{
+			PC->SetControlRotation(FRotator(Num(Args, 2), Num(Args, 1), 0));
+		}
+		else if (Cmd == TEXT("turn"))
+		{
+			State.Turn = FVector2D(Num(Args, 1), Num(Args, 2));
+		}
+		else if (Cmd == TEXT("move"))
+		{
+			State.Move = FVector2D(Num(Args, 2), Num(Args, 1));
+		}
+		else if (Cmd == TEXT("sprint"))
+		{
+			State.bSprint = Num(Args, 1) != 0.f;
+		}
+		else if (Cmd == TEXT("aim"))
+		{
+			State.bAim = Num(Args, 1) != 0.f;
+		}
+		else if (Cmd == TEXT("fire"))
+		{
+			State.bFire = Num(Args, 1) != 0.f;
+			if (!State.bFire)
+			{
+				Self->GetWeapon()->StopFire();
+			}
+		}
+		else if (Cmd == TEXT("jump"))
+		{
+			Self->Jump();
+		}
+		else if (Cmd == TEXT("reload"))
+		{
+			Self->GetWeapon()->RequestReload();
+		}
+		else if (Cmd == TEXT("kill"))
+		{
+			if (USGHealthComponent* Health = Self->FindComponentByClass<USGHealthComponent>(); Health && Self->HasAuthority())
+			{
+				Health->ApplyDamage(10000.f, nullptr);
+			}
+		}
+		else if (Cmd == TEXT("cam"))
+		{
+			const FString Mode = Args.IsValidIndex(1) ? Args[1] : TEXT("fp");
+			if (Mode == TEXT("orbit"))
+			{
+				// Distance (cm), yaw relative to the way the player faces (0 = from behind, 180 = from the front), pitch, height of the point looked at.
+				State.Cam = ECam::Orbit;
+				State.CamDistance = Num(Args, 2, 300.f);
+				State.CamYaw = Num(Args, 3);
+				State.CamPitch = Num(Args, 4, -10.f);
+				State.CamTargetZ = Num(Args, 5);
+			}
+			else if (Mode == TEXT("fixed"))
+			{
+				// A camera at a fixed place (metres) that keeps looking at the player.
+				State.Cam = ECam::Fixed;
+				State.CamFixed = FVector(Num(Args, 2), Num(Args, 3), Num(Args, 4)) * 100.f;
+				State.CamTargetZ = Num(Args, 5);
+			}
+			else
+			{
+				State.Cam = ECam::FirstPerson;
+			}
+		}
+		else if (Cmd == TEXT("hud"))
+		{
+			if (AHUD* Hud = PC->GetHUD())
+			{
+				Hud->bShowHUD = Num(Args, 1) != 0.f;
+			}
+		}
+		else if (Cmd == TEXT("shot") && Args.Num() > 1)
+		{
+			Screenshot(Args[1]);
+		}
+		else if (Cmd == TEXT("shotonfire") && Args.Num() > 1)
+		{
+			// Saves the frame in which the Nth shot from now is fired (muzzle flash, tracer).
+			State.ShotOnFire = Args[1];
+			State.ShotOnFireAt = Self->GetWeapon()->GetClientStats().ShotsFired + FMath::Max(1, int32(Num(Args, 2, 1.f)));
+		}
+		else if (Cmd == TEXT("trace"))
+		{
+			State.bTrace = Num(Args, 1) != 0.f;
+		}
+		else if (Cmd == TEXT("cmd") && Args.Num() > 1)
+		{
+			TArray<FString> Rest(Args);
+			Rest.RemoveAt(0);
+			GEngine->Exec(PC->GetWorld(), *FString::Join(Rest, TEXT(" ")));
+		}
+		else if (Cmd == TEXT("quit"))
+		{
+			FPlatformMisc::RequestExit(false, TEXT("sg.Debug.Script"));
+		}
+		else
+		{
+			UE_LOG(LogSGDemo, Warning, TEXT("DEMO unknown step %s"), *Cmd);
+		}
+	}
+
+	void Tick(ASGPlayerController* PC, float DeltaTime)
+	{
+		if (ScriptFile.IsEmpty() || !PC->IsLocalPlayerController())
+		{
+			return;
+		}
+		if (State.Loaded != ScriptFile)
+		{
+			Load(ScriptFile);
+		}
+		ASGCharacter* Self = PC->GetPawn<ASGCharacter>();
+		UWorld* World = PC->GetWorld();
+		if (!Self || !World)
+		{
+			return;
+		}
+		const double Now = World->GetTimeSeconds();
+		if (State.StartTime < 0.0)
+		{
+			State.StartTime = Now;
+		}
+		if (State.LastPawn != Self)
+		{
+			State.LastPawn = Self;
+			State.LastShots = 0;
+		}
+		const double T = Now - State.StartTime;
+		while (State.Next < State.Steps.Num() && State.Steps[State.Next].Time <= T)
+		{
+			Run(PC, Self, State.Steps[State.Next++].Args);
+		}
+
+		USGHitscanWeaponComponent* Weapon = Self->GetWeapon();
+		if (!Self->IsDead())
+		{
+			Self->Move(State.Move);
+			Self->SetSprinting(State.bSprint);
+			Self->SetAiming(State.bAim);
+			if (State.bFire)
+			{
+				Weapon->StartFire();
+			}
+			if (!State.Turn.IsZero())
+			{
+				FRotator Rotation = PC->GetControlRotation();
+				Rotation.Yaw += State.Turn.X * DeltaTime;
+				Rotation.Pitch = FMath::ClampAngle(Rotation.Pitch + State.Turn.Y * DeltaTime, -89.f, 89.f);
+				PC->SetControlRotation(Rotation);
+			}
+		}
+
+		// An outside camera shows the player as others see them (the figure is hidden only from its owner's own view).
+		if (State.Cam == ECam::FirstPerson)
+		{
+			if (PC->GetViewTarget() != Self)
+			{
+				PC->SetViewTarget(Self);
+			}
+		}
+		else
+		{
+			ACameraActor* Camera = State.Camera.Get();
+			if (!Camera)
+			{
+				Camera = World->SpawnActor<ACameraActor>();
+				Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+				Camera->GetCameraComponent()->SetFieldOfView(70.f);
+				State.Camera = Camera;
+			}
+			// This runs before the player moves this frame, so lead by one frame's travel.
+			const FVector Target = Self->GetActorLocation() + Self->GetVelocity() * DeltaTime + FVector(0, 0, State.CamTargetZ);
+			FVector From = State.CamFixed;
+			if (State.Cam == ECam::Orbit)
+			{
+				From = Target - FRotator(State.CamPitch, Self->GetActorRotation().Yaw + State.CamYaw, 0).Vector() * State.CamDistance;
+			}
+			Camera->SetActorLocationAndRotation(From, (Target - From).Rotation());
+			if (PC->GetViewTarget() != Camera)
+			{
+				PC->SetViewTarget(Camera);
+			}
+		}
+
+		const int32 Shots = Weapon->GetClientStats().ShotsFired;
+		const FRotator View = PC->GetControlRotation();
+		const UCameraComponent* Eye = Self->FindComponentByClass<UCameraComponent>();
+		if (Shots != State.LastShots)
+		{
+			UE_LOG(LogSGDemo, Log, TEXT("DEMO shot=%d t=%.3f pitch=%.3f yaw=%.3f spreadDeg=%.3f ads=%.2f"), Shots, T,
+				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Weapon->GetCurrentSpreadDeg(), Weapon->GetAdsAlpha());
+			State.LastShots = Shots;
+			if (!State.ShotOnFire.IsEmpty() && Shots >= State.ShotOnFireAt)
+			{
+				Screenshot(State.ShotOnFire);
+				State.ShotOnFire.Reset();
+			}
+		}
+		if (State.bTrace)
+		{
+			const FVector Location = Self->GetActorLocation();
+			const USGCharacterMovementComponent* Movement = Self->GetSGMovement();
+			UE_LOG(LogSGDemo, Log, TEXT("DEMO trace t=%.3f x=%.1f y=%.1f feetZ=%.1f speed=%.0f ground=%d sprint=%d pitch=%.3f yaw=%.3f fov=%.2f ads=%.2f spreadDeg=%.3f shots=%d seen=%d dt=%.4f"),
+				T, Location.X, Location.Y, Location.Z - Self->GetSimpleCollisionHalfHeight(), Movement->Velocity.Size2D(), Movement->IsMovingOnGround() ? 1 : 0, Movement->IsSprinting() ? 1 : 0,
+				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Eye ? Eye->FieldOfView : 0.f, Weapon->GetAdsAlpha(), Weapon->GetCurrentSpreadDeg(), Shots, Self->WasRecentlyRendered(0.25f) ? 1 : 0, DeltaTime);
+		}
+	}
+}
+
+#else
+
+namespace SGDebugScript
+{
+	void Tick(ASGPlayerController*, float) {}
+}
+
+#endif
