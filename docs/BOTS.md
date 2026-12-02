@@ -15,7 +15,7 @@ Open Tidewall (editor, standalone or a listen server) and use the console:
 | `sg.Bots.Profile <name>` | Profile for bots added from now on: `Recruit`, `Regular` (default) or `Veteran`. For the starting bots a list split with `/` gives each team its own: `sg.Bots.Profile=Recruit/Veteran` with `sg.Bots.Teams=2` is Recruits against Veterans. |
 | `sg.Bots.Stats` | Log a `BOTSTATS` line per bot: its controller, kills, deaths, shots, hits, hits on its own side, where it is and its state. Kills count enemies only. `sg.Bots.StatsInterval <seconds>` logs them on a timer. |
 | `sg.Bots.Log 0\|1\|2` | 1 (default) logs `BOT` lines: every state change and why, every cover phase, each time a bot is stuck (the hop, routing again, giving up the move) and each time it finds no route. 2 also logs two `BOTAIM` lines per burst: shots fired and landed, range, how far recoil had climbed, why the burst ended; and, a second later, the lowest the view got against where the bot meant to point. |
-| `sg.Bots.Debug 1` | Draw each bot's state, its route, its cover and where it believes its enemies are. |
+| `sg.Bots.Debug 1` | Draw each bot's route (a line in its state's colour), its cover (cyan box) and peek spot (blue box), where it believes its enemies are (red sphere and line when in sight, orange when remembered) and the last sound it heard (yellow sphere). The code also asks for a state label above each bot, but that text does not show on screen yet; read the state from the `BOT` log lines. |
 | `sg.Bots.Watch [index\|off]` | Follow a bot with a chase camera. |
 
 To start with bots already in the map, set the count on the command line:
@@ -30,6 +30,21 @@ A dedicated server takes the same switch (`-dpcvars=sg.Bots.Count=4`) and the sa
 **Teams.** Humans are team 0. Bots on the same team do not fight each other, so the default (everything on team 1) is "all bots against the players". Team 255 is free-for-all. `sg.Bots.Teams=2` splits the starting bots over teams 1 and 2, which also fight each other (team 2, being even, starts on the West side, the first human's side), and `sg.Bots.IgnoreHumans 1` makes bots leave human players alone, so you can watch a bot match with `sg.Bots.Watch`. Until game modes have teams, a bot team's side of the map is the parity of its number: odd teams use the odd-numbered starts (East on Tidewall), even teams the even ones. The first human spawns West. A side with more bots than starts shares them: a bot that would begin inside another is moved a step or two aside.
 
 Not to be confused with `sg.Bot.Strafe` and `sg.Bot.Fire` (no "s"): those turn a *client* into a scripted test dummy for the netcode checks ([NETCODE.md](NETCODE.md)).
+
+## What it looks like
+
+Frames from Tidewall, 1920x1080, three Regulars a side or three against the player ([shots](bots/shots/)). Tracers were slowed from 450 m/s to 25 m/s for these captures only, so a still frame can catch them; at their real speed a tracer is on screen for about two frames. The chase-camera frames still carry the player's own HUD (health, ammo, crosshair), which `sg.Bots.Watch` does not hide.
+
+| Frame | What it shows |
+|---|---|
+| [chase-cam-firefight-slowed-tracers.jpg](bots/shots/chase-cam-firefight-slowed-tracers.jpg) | `sg.Bots.Watch`: the followed bot and an enemy trading fire at a few metres on the upper deck. |
+| [chase-cam-firefight-close-slowed-tracers.jpg](bots/shots/chase-cam-firefight-close-slowed-tracers.jpg) | The same fight a few seconds earlier. |
+| [chase-cam-bot-leaving-cover-to-peek.jpg](bots/shots/chase-cam-bot-leaving-cover-to-peek.jpg) | A bot stepping out from behind a wall to its peek spot (Cover, peek-out). |
+| [debug-overlay-firefight-slowed-tracers.jpg](bots/shots/debug-overlay-firefight-slowed-tracers.jpg) | `sg.Bots.Debug 1` from the chase camera: three bots in the pump hall, tracers both ways, red spheres on enemies in sight, yellow spheres where bots last heard something. |
+| [debug-overlay-bot-holding-cover.jpg](bots/shots/debug-overlay-bot-holding-cover.jpg) | A bot holding in cover: its cover spot (cyan), its peek spot (blue), an orange line to where it remembers its enemy. |
+| [debug-overlay-bot-on-stairs-with-route.jpg](bots/shots/debug-overlay-bot-on-stairs-with-route.jpg) | A bot coming down the gallery stairs to look into a sound, its route drawn ahead of it. |
+| [first-person-bot-shooting-back-slowed-tracers.jpg](bots/shots/first-person-bot-shooting-back-slowed-tracers.jpg) | The player's view: a bot firing back (its round passing to the right) while the player hits it; health 52. |
+| [first-person-debug-overlay-bot-firing-slowed-tracers.jpg](bots/shots/first-person-debug-overlay-bot-firing-slowed-tracers.jpg) | The same with the debug overlay: the red line is the bot's fix on the player. |
 
 ## What a bot does
 
