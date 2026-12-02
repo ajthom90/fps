@@ -1,0 +1,111 @@
+# The figure's stride in motion, side on, as strips of frames a fixed 2/45 s apart, then the
+# third-person pose at a crew station's chain. Run with
+#   Tools/demo/run.sh gait -benchmark -fps=45
+#   ~/.venvs/sgart/bin/python Tools/demo/gait_check.py Saved/Demo out-dir
+# (the fixed frame step is what makes the strips evenly spaced). gait_check.py lays each strip out
+# as one picture and reads the trace: steps a second, how long a foot is down, how far a planted
+# toe moved (it should not), and how far the head strayed from where it is when standing.
+0    tp 2.8 24.5 0 90 0
+0    hud 0
+0    trace 1
+0    camfov 40
+0    cam orbit 520 90 -3 -25      # side on, level with the knees, long lens
+2.5  shot gait-standing
+# The aimed walk, 2.7 m/s.
+3    aim 1
+3    move 1 0
+4.001 shot gait-aimed-00
+4.045 shot gait-aimed-01
+4.090 shot gait-aimed-02
+4.134 shot gait-aimed-03
+4.179 shot gait-aimed-04
+4.223 shot gait-aimed-05
+4.268 shot gait-aimed-06
+4.312 shot gait-aimed-07
+4.357 shot gait-aimed-08
+4.401 shot gait-aimed-09
+4.445 shot gait-aimed-10
+4.490 shot gait-aimed-11
+4.534 shot gait-aimed-12
+4.579 shot gait-aimed-13
+4.623 shot gait-aimed-14
+4.668 shot gait-aimed-15
+4.9  move 0 0
+4.9  aim 0
+# Back to the start for the walk, 4.5 m/s.
+5.5  tp 2.8 24.5 0 90 0
+6    move 1 0
+7.001 shot gait-walk-00
+7.045 shot gait-walk-01
+7.090 shot gait-walk-02
+7.134 shot gait-walk-03
+7.179 shot gait-walk-04
+7.223 shot gait-walk-05
+7.268 shot gait-walk-06
+7.312 shot gait-walk-07
+7.357 shot gait-walk-08
+7.401 shot gait-walk-09
+7.445 shot gait-walk-10
+7.490 shot gait-walk-11
+7.534 shot gait-walk-12
+7.579 shot gait-walk-13
+7.623 shot gait-walk-14
+7.668 shot gait-walk-15
+7.9  move 0 0
+# The sprint, 6.8 m/s.
+8.5  tp 2.8 24.5 0 90 0
+9    sprint 1
+9    move 1 0
+10.001 shot gait-sprint-00
+10.045 shot gait-sprint-01
+10.090 shot gait-sprint-02
+10.134 shot gait-sprint-03
+10.179 shot gait-sprint-04
+10.223 shot gait-sprint-05
+10.268 shot gait-sprint-06
+10.312 shot gait-sprint-07
+10.357 shot gait-sprint-08
+10.401 shot gait-sprint-09
+10.445 shot gait-sprint-10
+10.490 shot gait-sprint-11
+10.534 shot gait-sprint-12
+10.579 shot gait-sprint-13
+10.623 shot gait-sprint-14
+10.668 shot gait-sprint-15
+10.9 sprint 0
+10.9 move 0 0
+# Strafing left (into the hall) and walking backwards, from the front.
+11.5 tp 2.8 34 0 90 0
+11.5 cam orbit 520 180 -3 -25
+12   move 0 -1
+12.801 shot gait-strafe-00
+12.845 shot gait-strafe-01
+12.890 shot gait-strafe-02
+12.934 shot gait-strafe-03
+12.979 shot gait-strafe-04
+13.023 shot gait-strafe-05
+13.068 shot gait-strafe-06
+13.112 shot gait-strafe-07
+13.3 move -1 0
+14.001 shot gait-back-00
+14.045 shot gait-back-01
+14.090 shot gait-back-02
+14.134 shot gait-back-03
+14.179 shot gait-back-04
+14.223 shot gait-back-05
+14.268 shot gait-back-06
+14.312 shot gait-back-07
+14.6 move 0 0
+# The South Door's hall-side west chain: hauling, seen as other players see it.
+16   camfov 70
+16   tp 67.6 50.9 0 90 -5
+16.5 cam orbit 260 215 -5 10      # from the front-left, so the hand on the chain shows
+17   use 1
+18.5 shot station-third-person-a
+19.0 cam orbit 260 90 -5 10       # from the side
+19.6 shot station-third-person-b
+20.2 cam orbit 300 0 -10 10       # from behind
+20.8 shot station-third-person-c
+22.5 use 0
+23.5 shot station-third-person-after
+24   quit
