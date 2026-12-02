@@ -18,6 +18,7 @@
 #include "SGCharacter.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGShiftDirector.h"
+#include "SGUserSettings.h"
 #include "Sound/ReverbEffect.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -29,9 +30,17 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGAudio, Log, All);
 
 namespace SGAudioCVars
 {
-	static float Volume = 1.f;
-	static FAutoConsoleVariableRef CVarVolume(TEXT("sg.Audio.Volume"), Volume,
-		TEXT("Master volume for game audio, 0 to 1."));
+	/**
+	 * The player's volume for a sound group (SGUserSettings: sg.Audio.Volume times sg.Audio.EffectsVolume
+	 * or sg.Audio.AmbienceVolume). Ambience is the weather and the background: wind, rain, sea, turbines,
+	 * channel water and thunder. Weapons, footsteps, impacts, the siren and moving doors are effects.
+	 */
+	static float VolumeFor(FName Group)
+	{
+		const FString Name = Group.ToString();
+		const bool bAmbience = Name.StartsWith(TEXT("Amb_")) || Name == TEXT("Thunder");
+		return SGUserSettings::Get(ESGSetting::MasterVolume) * SGUserSettings::Get(bAmbience ? ESGSetting::AmbienceVolume : ESGSetting::EffectsVolume);
+	}
 
 	static int32 Debug = 0;
 	static FAutoConsoleVariableRef CVarDebug(TEXT("sg.Audio.Debug"), Debug,
@@ -178,6 +187,7 @@ void USGAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		return;
 	}
+	SGUserSettings::Load();
 
 	LoadSounds();
 	MakeSettings();
@@ -331,7 +341,7 @@ USoundBase* USGAudioSubsystem::Pick(FName Group)
 
 void USGAudioSubsystem::PlayAt(FName Group, const FVector& Location, float Volume, float Pitch, USoundAttenuation* Attenuation, USoundConcurrency* Concurrency)
 {
-	Volume *= SGAudioCVars::Volume;
+	Volume *= SGAudioCVars::VolumeFor(Group);
 	if (Volume < 0.01f)
 	{
 		return;
@@ -345,7 +355,7 @@ void USGAudioSubsystem::PlayAt(FName Group, const FVector& Location, float Volum
 
 void USGAudioSubsystem::Play2D(FName Group, float Volume, float Pitch, USoundConcurrency* Concurrency)
 {
-	Volume *= SGAudioCVars::Volume;
+	Volume *= SGAudioCVars::VolumeFor(Group);
 	if (Volume < 0.01f)
 	{
 		return;
@@ -377,7 +387,7 @@ UAudioComponent* USGAudioSubsystem::StartLoop(FName Group, const FVector* Locati
 
 void USGAudioSubsystem::DriveLoop(TObjectPtr<UAudioComponent>& Loop, FName Group, float Volume, float Pitch, const FVector* Location, USoundAttenuation* Attenuation)
 {
-	Volume *= SGAudioCVars::Volume;
+	Volume *= SGAudioCVars::VolumeFor(Group);
 	if (Volume <= SilentVolume)
 	{
 		// A silent loop still costs a voice; give it back until it is wanted again.
