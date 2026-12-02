@@ -31,7 +31,8 @@
 30   tp 72.4 52.95 0 -90 -5
 30.5 use 1
 33   shot station-rim-hauling
-34   cam fixed 64 53.4 1.7 1.2
+# The fixed camera moves the player's view point (and so their aim) off the chain: switch only once the hold is done.
+35   cam fixed 64 53.4 1.7 1.2
 36   shot station-rim-shut
 36   use 0
 # The door never crushes: a player standing in the doorway is moved to the nearer side.
