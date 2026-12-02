@@ -113,7 +113,7 @@ namespace
 			&& Level == Settings->GetGlobalIlluminationQuality() && Level == Settings->GetReflectionQuality()
 			&& Level == Settings->GetPostProcessingQuality() && Level == Settings->GetTextureQuality()
 			&& Level == Settings->GetVisualEffectQuality() && Level == Settings->GetFoliageQuality()
-			&& Level == Settings->GetShadingQuality();
+			&& Level == Settings->GetShadingQuality() && Level == Settings->GetLandscapeQuality();
 		return bSame ? Level : -1;
 	}
 

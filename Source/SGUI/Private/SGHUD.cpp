@@ -101,11 +101,12 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdKey(TEXT("sg.UI.Key"),
-		TEXT("Test only: send a key press (1) or release (0) through Slate as the keyboard would, e.g. sg.UI.Key W 1."),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld*)
+		TEXT("Test only, from -ExecCmds or a script: send a key press (1) or release (0) through Slate as the keyboard would, e.g. sg.UI.Key W 1. A press stays held until its release."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FKey Key(Args.Num() > 0 ? *Args[0] : TEXT(""));
-			if (!Key.IsValid() || !FSlateApplication::IsInitialized())
+			// Only in a running game: in the editor the key would go to whichever panel has the keyboard.
+			if (!Key.IsValid() || !FSlateApplication::IsInitialized() || !World || !World->IsGameWorld())
 			{
 				return;
 			}
