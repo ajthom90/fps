@@ -24,8 +24,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGEnvironment, Log, All);
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const TCHAR* EmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
+	const TCHAR* EnvCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* EnvEmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
 
 	float Num(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, float Default)
 	{
@@ -270,8 +270,8 @@ void SGEnvironment::SpawnFitting(UWorld& World, const TSharedPtr<FJsonObject>& E
 
 	// The glowing tube. Lumen lights the room from it too, so the fitting and its light agree.
 	const FVector TubeSize(Num(Cfg, TEXT("lengthM"), 1.2f) * 100.f, 14.f, 5.f);
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, CubePath);
-	UMaterialInterface* Emissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, EnvCubePath);
+	UMaterialInterface* Emissive = LoadObject<UMaterialInterface>(nullptr, EnvEmissiveMaterialPath);
 	if (Cube && Emissive)
 	{
 		AStaticMeshActor* Tube = World.SpawnActor<AStaticMeshActor>(Location, FRotator::ZeroRotator, Params);

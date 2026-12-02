@@ -12,10 +12,10 @@
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+	const TCHAR* FigureCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* FigureSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+	const TCHAR* FigureCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* FigureShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 
 	const FLinearColor Fatigues(0.045f, 0.05f, 0.045f);
 	const FLinearColor Boots(0.012f, 0.012f, 0.012f);
@@ -62,7 +62,7 @@ namespace
 		UMaterialInstanceDynamic* Material = Entry.Get();
 		if (!Material)
 		{
-			if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+			if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, FigureShapeMaterialPath))
 			{
 				Material = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
 				Material->SetVectorParameterValue(TEXT("Color"), Color);
@@ -80,7 +80,7 @@ namespace
 	/** A box part: centre, size in cm and rotation, in the parent's space. */
 	UStaticMeshComponent* Box(AActor* Owner, USceneComponent* Parent, const FVector& Center, const FVector& SizeCm, const FLinearColor& Color, const FRotator& Rotation = FRotator::ZeroRotator)
 	{
-		UStaticMeshComponent* Part = MakePart(Owner, Parent, CubePath, Color);
+		UStaticMeshComponent* Part = MakePart(Owner, Parent, FigureCubePath, Color);
 		Part->SetRelativeLocationAndRotation(Center, Rotation);
 		Part->SetRelativeScale3D(SizeCm / 100.f);
 		return Part;
@@ -89,7 +89,7 @@ namespace
 	/** A cylinder part from A to B, in the parent's space. */
 	UStaticMeshComponent* Rod(AActor* Owner, USceneComponent* Parent, const FVector& A, const FVector& B, float Radius, const FLinearColor& Color)
 	{
-		UStaticMeshComponent* Part = MakePart(Owner, Parent, CylinderPath, Color);
+		UStaticMeshComponent* Part = MakePart(Owner, Parent, FigureCylinderPath, Color);
 		Part->SetRelativeLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromZ(B - A).ToQuat());
 		Part->SetRelativeScale3D(FVector(Radius * 2.f / 100.f, Radius * 2.f / 100.f, FVector::Dist(A, B) / 100.f));
 		return Part;
@@ -146,27 +146,27 @@ void USGFigureComponent::BeginPlay()
 	{
 		Parts[Part] = AddPart(MeshPath, Color);
 	};
-	Add(Pelvis, SpherePath, Fatigues);
-	Add(Torso, CylinderPath, Fatigues);
-	Add(Vest, CubePath, AccentColor);
-	Add(Neck, CylinderPath, Skin);
-	Add(Head, SpherePath, Skin);
-	Add(Helmet, SpherePath, AccentColor);
+	Add(Pelvis, FigureSpherePath, Fatigues);
+	Add(Torso, FigureCylinderPath, Fatigues);
+	Add(Vest, FigureCubePath, AccentColor);
+	Add(Neck, FigureCylinderPath, Skin);
+	Add(Head, FigureSpherePath, Skin);
+	Add(Helmet, FigureSpherePath, AccentColor);
 	for (EPart Part : { ThighL, ShinL, ThighR, ShinR, UpperArmL, ForearmL, UpperArmR, ForearmR })
 	{
-		Add(Part, CylinderPath, Fatigues);
+		Add(Part, FigureCylinderPath, Fatigues);
 	}
-	Add(FootL, CubePath, Boots);
-	Add(FootR, CubePath, Boots);
-	Add(HandL, SpherePath, Gloves);
-	Add(HandR, SpherePath, Gloves);
+	Add(FootL, FigureCubePath, Boots);
+	Add(FootR, FigureCubePath, Boots);
+	Add(HandL, FigureSpherePath, Gloves);
+	Add(HandR, FigureSpherePath, Gloves);
 	// Balls at the joints, so limbs meet without gaps at any angle.
 	for (EPart Part : { ShoulderL, ShoulderR, ElbowL, ElbowR, KneeL, KneeR })
 	{
-		Add(Part, SpherePath, Fatigues);
+		Add(Part, FigureSpherePath, Fatigues);
 	}
 	// The accent (team) colour changes per figure, so it gets an instance of its own.
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, FigureShapeMaterialPath))
 	{
 		UMaterialInstanceDynamic* Accent = UMaterialInstanceDynamic::Create(Base, this);
 		for (EPart Part : { Vest, Helmet })

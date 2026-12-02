@@ -18,9 +18,9 @@
 
 namespace
 {
-	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* EmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
+	const TCHAR* ViewSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+	const TCHAR* ViewCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* ViewEmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
 	const TCHAR* MarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMark.M_SG_BulletMark");
 	const TCHAR* SteelMarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMarkSteel.M_SG_BulletMarkSteel");
 	// USGBlockoutSubsystem tags each piece with its surface's mark.
@@ -117,7 +117,7 @@ void USGWeaponViewComponent::BeginPlay()
 	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale() || SharedSteelMark.IsStale())
 	{
 		bLookedUp = true;
-		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, ViewEmissiveMaterialPath);
 		SharedMark = LoadObject<UMaterialInterface>(nullptr, MarkMaterialPath);
 		SharedSteelMark = LoadObject<UMaterialInterface>(nullptr, SteelMarkMaterialPath);
 	}
@@ -129,7 +129,7 @@ void USGWeaponViewComponent::BeginPlay()
 	Tracers.SetNum(TracerPool);
 	for (FTracer& Tracer : Tracers)
 	{
-		UStaticMeshComponent* Mesh = MakeFxMesh(CylinderPath, TracerColor, 80.f);
+		UStaticMeshComponent* Mesh = MakeFxMesh(ViewCylinderPath, TracerColor, 80.f);
 		TracerMeshes.Add(Mesh);
 		Tracer.Mesh = Mesh;
 	}
@@ -149,7 +149,7 @@ void USGWeaponViewComponent::BeginPlay()
 		FlashLight->SetVisibility(false);
 		FlashLight->RegisterComponent();
 
-		FlashMesh = MakeFxMesh(SpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
+		FlashMesh = MakeFxMesh(ViewSpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
 	}
 }
 

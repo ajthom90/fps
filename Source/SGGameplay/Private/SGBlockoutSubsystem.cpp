@@ -38,9 +38,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGBlockout, Log, All);
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+	const TCHAR* BlockoutCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* BlockoutCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* BlockoutShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	constexpr float CmPerM = 100.f;
 
 	// Route timing models (docs/maps/TIDEWALL.md 6.3, 6.4).
@@ -276,10 +276,10 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		Rotation = FRotator((*Rot)[0]->AsNumber(), (*Rot)[1]->AsNumber(), (*Rot)[2]->AsNumber());
 	}
 
-	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Shape == TEXT("cylinder") ? CylinderPath : CubePath);
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Shape == TEXT("cylinder") ? BlockoutCylinderPath : BlockoutCubePath);
 	if (!Mesh)
 	{
-		UE_LOG(LogSGBlockout, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), CubePath);
+		UE_LOG(LogSGBlockout, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), BlockoutCubePath);
 		return;
 	}
 
@@ -489,7 +489,7 @@ UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJso
 		return *Found;
 	}
 	UMaterialInstanceDynamic* Material = nullptr;
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, BlockoutShapeMaterialPath))
 	{
 		Material = UMaterialInstanceDynamic::Create(Base, this);
 		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
