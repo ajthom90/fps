@@ -35,6 +35,10 @@ private:
 	void BuildInput();
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
+	void OnLookMouse(const FInputActionValue& Value);
+	void OnSensitivityDown();
+	void OnSensitivityUp();
+	void StepMouseSensitivity(float Factor);
 	void OnJump();
 	void OnSprintStart();
 	void OnSprintStop();
@@ -46,6 +50,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SensitivityDownAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SensitivityUpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JumpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> FireAction;
