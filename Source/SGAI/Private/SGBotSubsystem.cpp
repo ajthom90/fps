@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
@@ -123,12 +124,48 @@ void USGBotSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		GameMode->OnPawnKilled.AddUObject(this, &USGBotSubsystem::HandlePawnKilled);
 	}
+	if (InWorld.GetNetMode() != NM_DedicatedServer && InWorld.GetNetMode() != NM_Client)
+	{
+		HudHandle = AHUD::OnHUDPostRender.AddUObject(this, &USGBotSubsystem::DrawLabels);
+	}
 	if (InWorld.GetNetMode() != NM_Client && SGBotsCVars::Count > 0)
 	{
 		// A moment later, so the map's own begin-play work (the blockout and its starts) is done
 		// whichever subsystem the engine happened to start first.
 		InWorld.GetTimerManager().SetTimer(StartupTimer, FTimerDelegate::CreateUObject(this, &USGBotSubsystem::AddStartupBots), 0.5f, false);
 	}
+}
+
+void USGBotSubsystem::Deinitialize()
+{
+	AHUD::OnHUDPostRender.Remove(HudHandle);
+	Super::Deinitialize();
+}
+
+void USGBotSubsystem::DrawLabels(AHUD* HUD, UCanvas* DebugCanvas)
+{
+#if !UE_BUILD_SHIPPING
+	// On the HUD's main canvas (its own DrawText and Project), not the debug canvas this delegate
+	// hands over: debug text is composited with the UI, so it is missing from frames captured without it.
+	if (!IsDebugEnabled() || !HUD || HUD->GetWorld() != GetWorld())
+	{
+		return;
+	}
+	for (const TObjectPtr<ASGBotController>& Bot : Bots)
+	{
+		const APawn* Pawn = IsValid(Bot) ? Bot->GetPawn() : nullptr;
+		if (!Pawn)
+		{
+			continue;
+		}
+		const FVector Screen = HUD->Project(Pawn->GetActorLocation() + FVector(0, 0, 120.f), false);
+		if (Screen.Z > 0.f)
+		{
+			const FString Label = Bot->Describe();
+			HUD->DrawText(Label, FLinearColor(Bot->GetDebugColor()), float(Screen.X) - 3.2f * Label.Len(), float(Screen.Y), nullptr, 1.2f);
+		}
+	}
+#endif
 }
 
 void USGBotSubsystem::AddStartupBots()
@@ -153,6 +190,11 @@ void USGBotSubsystem::HandlePawnKilled(AActor* Victim, AController* Killer)
 	// A kill scores when the victim was an enemy: not the bot itself, and not a stray round into its own side.
 	ASGBotController* Bot = Cast<ASGBotController>(Killer);
 	const APawn* VictimPawn = Cast<APawn>(Victim);
+	if (Bot)
+	{
+		// Whoever did it knows this one is dead; nobody else is told.
+		Bot->NoteKilled(Cast<ASGCharacter>(Victim));
+	}
 	if (Bot && VictimPawn && VictimPawn->GetController() != Killer
 		&& SGBotMath::AreHostile(Bot->GetTeam(), ASGBotController::GetTeamOf(VictimPawn->GetController())))
 	{
@@ -208,11 +250,18 @@ int32 USGBotSubsystem::AddBots(int32 Count, const FString& Profile, uint8 Team)
 
 void USGBotSubsystem::RemoveBots(int32 Count)
 {
+	const ASGBotController* Watched = Bots.IsValidIndex(WatchIndex) ? Bots[WatchIndex].Get() : nullptr;
 	Bots.RemoveAll([](const TObjectPtr<ASGBotController>& Bot) { return !IsValid(Bot); });
 	int32 Left = Count < 0 ? Bots.Num() : FMath::Min(Count, Bots.Num());
 	while (Left-- > 0)
 	{
 		ASGBotController* Bot = Bots.Pop();
+		if (Bot == Watched)
+		{
+			// The bot the chase camera was following is going: give the player their view back.
+			Watch(-1);
+			Watched = nullptr;
+		}
 		UE_LOG(LogSGBots, Log, TEXT("BOT removed %s"), *GetNameSafe(Bot->GetPawn()));
 		if (APawn* Pawn = Bot->GetPawn())
 		{
@@ -220,6 +269,10 @@ void USGBotSubsystem::RemoveBots(int32 Count)
 			Pawn->Destroy();
 		}
 		Bot->Destroy();
+	}
+	if (Watched)
+	{
+		WatchIndex = Bots.IndexOfByKey(Watched);
 	}
 }
 
@@ -253,10 +306,14 @@ void USGBotSubsystem::GetRoamPoints(TArray<FVector>& OutPoints) const
 	{
 		return;
 	}
-	if (const USGBlockoutSubsystem* Blockout = World->GetSubsystem<USGBlockoutSubsystem>())
+	if (NamedPoints.IsEmpty())
 	{
-		Blockout->GetNamedPoints(OutPoints);
+		if (const USGBlockoutSubsystem* Blockout = World->GetSubsystem<USGBlockoutSubsystem>())
+		{
+			Blockout->GetNamedPoints(NamedPoints);
+		}
 	}
+	OutPoints.Append(NamedPoints);
 	if (OutPoints.IsEmpty())
 	{
 		// A map without named places: somewhere on the navmesh, wherever that is.
@@ -403,7 +460,9 @@ void USGBotSubsystem::Watch(int32 Index)
 		UE_LOG(LogSGBots, Warning, TEXT("sg.Bots.Watch needs a local player (listen host or standalone)."));
 		return;
 	}
-	if (Index < 0 || !Bots.IsValidIndex(Index))
+	// Any index from 0 is kept, even one no bot has yet: the starting bots arrive half a second after
+	// a command line's -ExecCmds run, and TickWatch waits for the bot to exist.
+	if (Index < 0)
 	{
 		WatchIndex = INDEX_NONE;
 		Player->SetViewTarget(Player->GetPawn() ? static_cast<AActor*>(Player->GetPawn()) : Player);
@@ -458,9 +517,20 @@ void USGBotSubsystem::Tick(float DeltaTime)
 	// chase camera on the bot it was following.
 	if (Bots.ContainsByPredicate([](const TObjectPtr<ASGBotController>& Bot) { return !IsValid(Bot); }))
 	{
-		const ASGBotController* Watched = Bots.IsValidIndex(WatchIndex) ? Bots[WatchIndex].Get() : nullptr;
+		const bool bWatching = Bots.IsValidIndex(WatchIndex);
+		const ASGBotController* Watched = bWatching ? Bots[WatchIndex].Get() : nullptr;
 		Bots.RemoveAll([](const TObjectPtr<ASGBotController>& Bot) { return !IsValid(Bot); });
-		WatchIndex = IsValid(Watched) ? Bots.IndexOfByKey(Watched) : INDEX_NONE;
+		if (bWatching)
+		{
+			if (IsValid(Watched))
+			{
+				WatchIndex = Bots.IndexOfByKey(Watched);
+			}
+			else
+			{
+				Watch(-1);
+			}
+		}
 	}
 	if (WatchIndex != INDEX_NONE)
 	{

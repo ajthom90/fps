@@ -98,7 +98,7 @@ void ASGBotController::OnPossess(APawn* InPawn)
 
 	// A new life starts knowing nothing.
 	Known.Reset();
-	Target = nullptr;
+	TargetId = 0;
 	Friends.Reset();
 	Others.Reset();
 	bHasSound = false;
@@ -196,7 +196,7 @@ FSGBotScore ASGBotController::GetScore() const
 
 FString ASGBotController::Describe() const
 {
-	const FKnown* Enemy = Target.IsValid() ? Known.FindByPredicate([this](const FKnown& K) { return K.Who == Target; }) : nullptr;
+	const FKnown* Enemy = FindTarget();
 	const TCHAR* Phase = TEXT("");
 	if (State == ESGBotState::Cover)
 	{
@@ -212,7 +212,7 @@ FString ASGBotController::Describe() const
 	return FString::Printf(TEXT("%s [%s t%d] %s%s hp %.0f ammo %d target %s%s"),
 		*GetNameSafe(Bot), *Profile, int32(GetTeam()), BotStateName(State), Phase,
 		Bot ? Bot->GetHealth()->GetHealth() : 0.f, Bot ? Bot->GetWeapon()->GetDisplayedAmmo() : 0,
-		Enemy ? *GetNameSafe(Target.Get()) : TEXT("none"), Enemy ? (Enemy->bVisible ? TEXT(" (in sight)") : TEXT(" (out of sight)")) : TEXT(""));
+		Enemy ? *Enemy->Name : TEXT("none"), Enemy ? (Enemy->bVisible ? TEXT(" (in sight)") : TEXT(" (out of sight)")) : TEXT(""));
 }
 
 void ASGBotController::Tick(float DeltaSeconds)
@@ -304,9 +304,29 @@ ASGBotController::FKnown& ASGBotController::Know(ASGCharacter* Who)
 	}
 	FKnown& Added = Known.AddDefaulted_GetRef();
 	Added.Who = Who;
+	Added.Id = NextKnownId++;
+	Added.Name = Who->GetName();
 	// Not where they are: the bot does not know that yet. Sight, a sound or a hit fills it in.
 	Added.Location = Bot ? Bot->GetActorLocation() : FVector::ZeroVector;
 	return Added;
+}
+
+ASGBotController::FKnown* ASGBotController::FindTarget()
+{
+	return TargetId != 0 ? Known.FindByPredicate([this](const FKnown& K) { return K.Id == TargetId; }) : nullptr;
+}
+
+const ASGBotController::FKnown* ASGBotController::FindTarget() const
+{
+	return TargetId != 0 ? Known.FindByPredicate([this](const FKnown& K) { return K.Id == TargetId; }) : nullptr;
+}
+
+void ASGBotController::NoteKilled(const ASGCharacter* Victim)
+{
+	if (FKnown* K = FindKnown(Victim))
+	{
+		K->bKnownDead = true;
+	}
 }
 
 void ASGBotController::RefreshVisible()
@@ -344,18 +364,14 @@ void ASGBotController::TickSenses()
 	const float DeltaTime = float(FMath::Clamp(Now - LastSenseTime, 0.0, 0.5));
 	LastSenseTime = Now;
 
-	// Forget the dead, the gone, and anyone not seen or heard for too long.
+	// Forget anyone not seen or heard for too long, and the dead and gone the bot knows about: those
+	// it saw fall or killed itself. An enemy killed out of its sight by someone else is still
+	// believed to be where it was, until the memory runs out or the bot goes there and finds nobody.
 	Known.RemoveAll([this, Now](const FKnown& K)
 	{
-		if (!K.Who.IsValid() || K.Who->IsDead())
-		{
-			return true;
-		}
-		if (K.bNoticed)
-		{
-			return !K.bVisible && Now - K.LastInfoTime > Tuning.MemorySeconds;
-		}
-		return K.Awareness <= 0.f && Now - K.LastFiredTime > 3.0 && Now - K.LastStepHeardTime > 3.0;
+		const ASGCharacter* Who = K.Who.Get();
+		return SGBotMath::ShouldForget(!Who || Who->IsDead(), K.bVisible || K.bKnownDead, K.bNoticed, K.bVisible, Now - K.LastInfoTime, Tuning.MemorySeconds,
+			K.Awareness, Now - FMath::Max(K.LastFiredTime, K.LastStepHeardTime));
 	});
 
 	const FVector Eye = Bot->GetPawnViewLocation();
@@ -376,6 +392,14 @@ void ASGBotController::TickSenses()
 		if (!IsHostile(Other))
 		{
 			Friends.Add(Other);
+			if (FKnown* Was = FindKnown(Other))
+			{
+				// No longer an enemy (sg.Bots.IgnoreHumans switched on mid-fight): stop watching and
+				// let the entry lapse, or it would stay "in sight" and be followed for ever.
+				Was->bVisible = false;
+				Was->bNoticed = false;
+				Was->Awareness = 0.f;
+			}
 			continue;
 		}
 
@@ -431,7 +455,7 @@ void ASGBotController::TickSenses()
 		// Hearing: footsteps of anyone the bot is not already watching. A step is noticed about once
 		// a second per walker, so the bot gets an idea of where someone is, not a track of them.
 		const FKnown* After = FindKnown(Other);
-		if (!(After && After->bVisible) && Now - (After ? After->LastStepHeardTime : -1e9) >= 1.0
+		if (!(After && After->bVisible) && SGBotMath::MayFixPosition(Now - (After ? After->LastStepHeardTime : -1e9), SGBotMath::FootstepFixSeconds)
 			&& Other->GetCharacterMovement() && Other->GetCharacterMovement()->IsMovingOnGround()
 			&& Distance < SGBotMath::FootstepRadius(Tuning, Speed, WalkSpeed))
 		{
@@ -439,9 +463,20 @@ void ASGBotController::TickSenses()
 			const bool bOccluded = !bInView && !HasLineOfSight(Eye, Centre);
 			if (Distance < SGBotMath::FootstepRadius(Tuning, Speed, WalkSpeed, bOccluded))
 			{
-				Know(Other).LastStepHeardTime = Now;
+				FKnown& Heard = Know(Other);
+				Heard.LastStepHeardTime = Now;
 				// Footsteps give a direction and a rough distance, not a position.
-				NoteSound(EstimateOnNav(Centre, Distance * 0.3));
+				const FVector Where = EstimateOnNav(Centre, Distance * 0.3);
+				if (Heard.bNoticed)
+				{
+					// Someone the bot is already after: the steps say roughly where they have got to.
+					Heard.Location = Where;
+					Heard.LastInfoTime = Now;
+				}
+				else
+				{
+					NoteSound(Where);
+				}
 			}
 		}
 	}
@@ -462,17 +497,17 @@ ASGBotController::FKnown* ASGBotController::SelectTarget()
 		}
 		// Nearest first; someone in sight beats someone remembered; stick with the current target
 		// unless another is clearly the better choice; whoever is hurting the bot right now comes first.
-		const double KnownScore = SGBotMath::TargetScore(FVector::Dist(Here, K.Location), K.bVisible, Now - K.LastInfoTime, K.Who == Target, Now - K.LastHurtMeTime < 1.5);
+		const double KnownScore = SGBotMath::TargetScore(FVector::Dist(Here, K.Location), K.bVisible, Now - K.LastInfoTime, K.Id == TargetId, Now - K.LastHurtMeTime < 1.5);
 		if (KnownScore < BestScore)
 		{
 			BestScore = KnownScore;
 			Best = &K;
 		}
 	}
-	ASGCharacter* NewTarget = Best ? Best->Who.Get() : nullptr;
-	if (NewTarget != Target.Get())
+	const int32 NewTargetId = Best ? Best->Id : 0;
+	if (NewTargetId != TargetId)
 	{
-		Target = NewTarget;
+		TargetId = NewTargetId;
 		// A new target: the aim has to find it before it settles.
 		AimErrorScale = FMath::Max(1.f, Tuning.AimErrorFirstScale);
 	}
@@ -516,7 +551,7 @@ void ASGBotController::HandleShotNoise(const FSGShotNoise& Noise)
 		// Someone the bot is already after: each report says they are still about, but it only
 		// re-places them now and then, or a firing enemy would be tracked through walls.
 		K->LastInfoTime = Now;
-		if (Now - K->LastShotFixTime >= 0.5)
+		if (SGBotMath::MayFixPosition(Now - K->LastShotFixTime, SGBotMath::ShotFixSeconds))
 		{
 			K->LastShotFixTime = Now;
 			K->Location = EstimateOnNav(ShooterCentre, Distance * 0.12);
@@ -524,7 +559,14 @@ void ASGBotController::HandleShotNoise(const FSGShotNoise& Noise)
 	}
 	else
 	{
-		NoteSound(EstimateOnNav(ShooterCentre, Distance * 0.12));
+		// Someone not yet noticed: a sound to look into, placed afresh at most as often (every shot
+		// of a burst would otherwise cost a navmesh query in every bot that hears it).
+		FKnown& Heard = Know(Shooter);
+		if (SGBotMath::MayFixPosition(Now - Heard.LastShotFixTime, SGBotMath::ShotFixSeconds))
+		{
+			Heard.LastShotFixTime = Now;
+			NoteSound(EstimateOnNav(ShooterCentre, Distance * 0.12));
+		}
 	}
 }
 
@@ -565,9 +607,15 @@ void ASGBotController::NoteUnderFire(ASGCharacter* Shooter, const FVector& From)
 	FKnown& K = Know(Shooter);
 	if (!K.bVisible)
 	{
-		// Being shot at gives the direction well and the distance roughly.
-		K.Location = EstimateOnNav(From, FVector::Dist(Bot->GetActorLocation(), From) * 0.08);
+		// Being shot at gives the direction well and the distance roughly. Each round says the
+		// shooter is still there; like any other sound it re-places them only now and then, or a
+		// burst would track an unseen shooter round by round.
 		K.LastInfoTime = Now;
+		if (SGBotMath::MayFixPosition(Now - K.LastShotFixTime, SGBotMath::ShotFixSeconds))
+		{
+			K.LastShotFixTime = Now;
+			K.Location = EstimateOnNav(From, FVector::Dist(Bot->GetActorLocation(), From) * 0.08);
+		}
 	}
 	if (!K.bNoticed)
 	{
@@ -798,7 +846,7 @@ void ASGBotController::TickInvestigate()
 void ASGBotController::TickEngage(float DeltaSeconds)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	FKnown* Enemy = FindKnown(Target.Get());
+	FKnown* Enemy = FindTarget();
 	if (!Enemy)
 	{
 		SetState(ESGBotState::Patrol, TEXT("no enemy left"));
@@ -818,15 +866,22 @@ void ASGBotController::TickEngage(float DeltaSeconds)
 	const float Distance = float(FVector::Dist(Here, Enemy->Location));
 	if (Enemy->bVisible && Distance > Tuning.PushRangeCm)
 	{
-		// Too far to trade shots: close in, firing on the move.
-		if (!IsMoving() || Now >= NextRepathTime)
+		// Too far to trade shots: close in, firing on the move. A new route once a second, and only
+		// then: where the route ends at once (the enemy is across a gap, and the nearest the bot can
+		// get is where it stands) it used to ask for a route every frame and stand still.
+		if (Now >= NextRepathTime)
 		{
 			NextRepathTime = Now + 1.0;
 			MoveToPoint(Enemy->Location, false, /*bAllowPartial*/ true);
 		}
-		return;
+		if (IsMoving())
+		{
+			return;
+		}
+		// Nowhere nearer to go: fight from here like any other fight.
+		bMoveArrived = false;
 	}
-	if (IsMoving())
+	else if (IsMoving())
 	{
 		StopMove();
 	}
@@ -880,7 +935,7 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why, float MaxRadiusCm)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	NextCoverSearchTime = Now + 1.5;
-	const FKnown* Enemy = FindKnown(Target.Get());
+	const FKnown* Enemy = FindTarget();
 	if (!Enemy)
 	{
 		return false;
@@ -1022,7 +1077,7 @@ bool ASGBotController::FindCover(const FVector& ThreatEye, float MaxRadiusCm, FV
 void ASGBotController::TickCover()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	FKnown* Enemy = FindKnown(Target.Get());
+	FKnown* Enemy = FindTarget();
 	if (!Enemy)
 	{
 		SetState(ESGBotState::Patrol, TEXT("no enemy left"));
@@ -1118,7 +1173,7 @@ void ASGBotController::TickCover()
 void ASGBotController::TickHunt()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	FKnown* Enemy = FindKnown(Target.Get());
+	FKnown* Enemy = FindTarget();
 	if (!Enemy)
 	{
 		BeginSearch(GoalLocation);
@@ -1148,7 +1203,7 @@ void ASGBotController::TickHunt()
 			// Nowhere it can walk to. Stop treating the memory as a target and look around instead.
 			Enemy->bNoticed = false;
 			Enemy->Awareness = 0.5f;
-			Target = nullptr;
+			TargetId = 0;
 			GiveUpRoute(GoalLocation);
 			return;
 		}
@@ -1163,7 +1218,7 @@ void ASGBotController::TickHunt()
 		// Nobody here. Stop treating the memory as a target; seeing them again re-notices quickly.
 		Enemy->bNoticed = false;
 		Enemy->Awareness = 0.5f;
-		Target = nullptr;
+		TargetId = 0;
 		BeginSearch(GoalLocation);
 	}
 }
@@ -1444,16 +1499,14 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	const FVector2D Moved = bHasLastSetView ? FVector2D(FRotator::NormalizeAxis(View.Pitch - LastSetView.Pitch), FRotator::NormalizeAxis(View.Yaw - LastSetView.Yaw)) : FVector2D::ZeroVector;
 	// Where the bot was steering is untouched by anything the weapon did.
 	FRotator Steered(View.Pitch - (RecoilDebt.X + Moved.X), FRotator::NormalizeAxis(View.Yaw - (RecoilDebt.Y + Moved.Y)), 0.f);
-	const float OwedPitch = SGBotMath::StepRecoilDebt(float(RecoilDebt.X), float(Moved.X), 0.f, Tuning.RecoilControl, bFromShot);
-	const float OwedYaw = SGBotMath::StepRecoilDebt(float(RecoilDebt.Y), float(Moved.Y), 0.f, Tuning.RecoilControl, bFromShot);
-	RecoilDebt.X = SGBotMath::StepRecoilDebt(OwedPitch, 0.f, DeltaSeconds, Tuning.RecoilControl);
-	RecoilDebt.Y = SGBotMath::StepRecoilDebt(OwedYaw, 0.f, DeltaSeconds, Tuning.RecoilControl);
+	RecoilDebt.X = SGBotMath::StepRecoilDebt(float(RecoilDebt.X), float(Moved.X), DeltaSeconds, Tuning.RecoilControl, bFromShot);
+	RecoilDebt.Y = SGBotMath::StepRecoilDebt(float(RecoilDebt.Y), float(Moved.Y), DeltaSeconds, Tuning.RecoilControl, bFromShot);
 	BurstPeakClimb = FMath::Max(BurstPeakClimb, float(RecoilDebt.X));
 
 	AimErrorScale = FMath::FInterpConstantTo(AimErrorScale, 1.f, DeltaSeconds, FMath::Max(0.f, Tuning.AimErrorFirstScale - 1.f) / FMath::Max(0.05f, Tuning.AimSettleSeconds));
 	Flinch = FMath::FInterpTo(Flinch, 0.f, DeltaSeconds, 4.f);
 
-	const FKnown* Enemy = FindKnown(Target.Get());
+	const FKnown* Enemy = FindTarget();
 	const bool bRunning = bMoveActive && bMoveSprint;
 	bAimingAtTarget = false;
 	bool bOnEnemy = false;
@@ -1609,7 +1662,7 @@ void ASGBotController::TickTrigger()
 {
 	USGHitscanWeaponComponent* Weapon = Bot->GetWeapon();
 	const double Now = GetWorld()->GetTimeSeconds();
-	const FKnown* Enemy = FindKnown(Target.Get());
+	const FKnown* Enemy = FindTarget();
 	const int32 Ammo = Weapon->GetDisplayedAmmo();
 	const bool bReloading = Weapon->IsReloading();
 
@@ -1683,6 +1736,12 @@ void ASGBotController::TickTrigger()
 // ---------------------------------------------------------------------------
 // Debug
 
+FColor ASGBotController::GetDebugColor() const
+{
+	return State == ESGBotState::Engage ? FColor::Red : State == ESGBotState::Cover ? FColor::Cyan
+		: State == ESGBotState::Hunt ? FColor::Orange : State == ESGBotState::Patrol ? FColor::Green : FColor::Yellow;
+}
+
 void ASGBotController::DrawDebug() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1692,10 +1751,8 @@ void ASGBotController::DrawDebug() const
 		return;
 	}
 	const FVector Here = Bot->GetActorLocation();
-	const FColor Color = State == ESGBotState::Engage ? FColor::Red : State == ESGBotState::Cover ? FColor::Cyan
-		: State == ESGBotState::Hunt ? FColor::Orange : State == ESGBotState::Patrol ? FColor::Green : FColor::Yellow;
-	// Attached to the pawn, so each frame's text replaces the last one for this bot.
-	DrawDebugString(World, FVector(0, 0, 120.f), Describe(), Bot.Get(), Color, 0.2f, true);
+	// The label over the bot's head (Describe) is drawn by USGBotSubsystem on the HUD's own canvas.
+	const FColor Color = GetDebugColor();
 	if (bMoveActive)
 	{
 		FVector Last = GetFeet();

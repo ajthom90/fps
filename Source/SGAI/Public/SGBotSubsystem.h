@@ -5,6 +5,8 @@
 #include "SGBotSubsystem.generated.h"
 
 class ACameraActor;
+class AHUD;
+class UCanvas;
 class APlayerStart;
 class ASGBotController;
 class ASGCharacter;
@@ -32,6 +34,7 @@ class SGAI_API USGBotSubsystem : public UTickableWorldSubsystem
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
@@ -44,7 +47,7 @@ public:
 	/** Follows bot Index with a chase camera on the local player's screen; negative returns the view. */
 	void Watch(int32 Index);
 
-	/** Places bots walk between when they have nothing better to do: the map's named places and its starts. */
+	/** Places bots walk between when they have nothing better to do: the map's named places, or random navmesh points on a map that names none. */
 	void GetRoamPoints(TArray<FVector>& OutPoints) const;
 
 	/** Picks the start spot for a bot's next life: on its team's side, as far from its enemies as that side allows. */
@@ -67,6 +70,12 @@ private:
 	void AddStartupBots();
 	void TickWatch();
 	void HandlePawnKilled(AActor* Victim, AController* Killer);
+	/** sg.Bots.Debug: each bot's one-line description over its head, on the HUD's own canvas. */
+	void DrawLabels(AHUD* HUD, UCanvas* DebugCanvas);
+
+	FDelegateHandle HudHandle;
+	/** The map's named places, read once: they do not change while the map is up. */
+	mutable TArray<FVector> NamedPoints;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASGBotController>> Bots;

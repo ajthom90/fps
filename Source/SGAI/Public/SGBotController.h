@@ -72,6 +72,10 @@ public:
 	/** The bot killed an enemy (USGBotSubsystem counts them; kills of its own side do not score). */
 	void AddKill() { ++Score.Kills; }
 	void AddFriendlyHit() { ++Score.FriendlyHits; }
+	/** The bot killed Victim: it knows that one is dead. */
+	void NoteKilled(const ASGCharacter* Victim);
+	/** The colour the debug overlay uses for the bot's current state. */
+	FColor GetDebugColor() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 	/** A bot outlives a pawn that is destroyed under it (out of the world, say) and asks for a new one. */
@@ -90,6 +94,14 @@ private:
 	struct FKnown
 	{
 		TWeakObjectPtr<ASGCharacter> Who;
+		/**
+		 * What the bot calls this entry. The entry can outlive the character (killed out of the bot's
+		 * sight, it is still believed to be where it was), so the target is kept by Id, not by pointer.
+		 */
+		int32 Id = 0;
+		FString Name;
+		/** The bot killed this one itself, so it knows without having seen it. */
+		bool bKnownDead = false;
 		/** 0 to 1; at 1 the bot has noticed the enemy. */
 		float Awareness = 0.f;
 		bool bNoticed = false;
@@ -127,6 +139,9 @@ private:
 	bool HasLineOfSight(const FVector& From, const FVector& To) const;
 	FKnown& Know(ASGCharacter* Who);
 	FKnown* FindKnown(const ASGCharacter* Who);
+	/** What the bot believes about its current target, or null. */
+	FKnown* FindTarget();
+	const FKnown* FindTarget() const;
 	FKnown* SelectTarget();
 	void HandleShotNoise(const FSGShotNoise& Noise);
 	void HandleDamaged(AActor* Victim, float Amount, AController* DamageInstigator);
@@ -187,7 +202,8 @@ private:
 
 	// Senses
 	TArray<FKnown> Known;
-	TWeakObjectPtr<ASGCharacter> Target;
+	int32 TargetId = 0;
+	int32 NextKnownId = 1;
 	double NextSenseTime = 0.0;
 	double LastSenseTime = 0.0;
 	TArray<TWeakObjectPtr<ASGCharacter>> Friends;
