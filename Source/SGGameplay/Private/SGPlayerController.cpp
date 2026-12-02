@@ -292,6 +292,8 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 				BotFireStartTime = GetWorld()->GetTimeSeconds();
 			}
 			// Every tick: the weapon drops the trigger when its owner dies, and this pawn may be new.
+			// No spread: the bot's hit counts measure hit registration, not the weapon's cone.
+			Self->GetWeapon()->SetSpreadEnabled(false);
 			Self->GetWeapon()->StartFire();
 		}
 		else if (bBotFiring)

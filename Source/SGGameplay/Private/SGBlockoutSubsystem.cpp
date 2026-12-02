@@ -20,6 +20,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
@@ -252,6 +253,19 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		return;
 	}
 
+	// Drawn-only detail (stair treads, handrails, posts): nothing stands on it or collides with it,
+	// so the dedicated server skips it, and a client draws each surface's pieces as one instanced
+	// component instead of hundreds of actors. Details take no piece name, so the names of the
+	// colliding pieces match on server and client wherever details sit in the file.
+	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")))
+	{
+		if (World.GetNetMode() != NM_DedicatedServer)
+		{
+			AddDetailInstance(World, Mesh, GetPieceMaterial(Box), FTransform(Rotation, Center, SizeCm / 100.f));
+		}
+		return;
+	}
+
 	// Built locally on every machine and never replicated. Players stand on these pieces (and on the
 	// moving bridge), so Character Movement sends them as movement bases: the same name on every
 	// machine plus SetNetAddressable lets server and clients resolve each other's references.
@@ -326,30 +340,65 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	}
 }
 
+void USGBlockoutSubsystem::AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform)
+{
+	if (!DetailActor)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		DetailActor = World.SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+		USceneComponent* Root = NewObject<USceneComponent>(DetailActor, TEXT("Root"));
+		DetailActor->SetRootComponent(Root);
+		Root->RegisterComponent();
+	}
+	const FString Key = Mesh->GetName() + TEXT("|") + GetNameSafe(Material);
+	TObjectPtr<UInstancedStaticMeshComponent>& Instances = DetailInstances.FindOrAdd(Key);
+	if (!Instances)
+	{
+		Instances = NewObject<UInstancedStaticMeshComponent>(DetailActor);
+		Instances->SetMobility(EComponentMobility::Movable);
+		Instances->SetStaticMesh(Mesh);
+		if (Material)
+		{
+			Instances->SetMaterial(0, Material);
+		}
+		Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Instances->SetCanEverAffectNavigation(false);
+		Instances->SetupAttachment(DetailActor->GetRootComponent());
+		Instances->RegisterComponent();
+	}
+	Instances->AddInstance(Transform, /*bWorldSpace*/ true);
+}
+
 UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJsonObject>& Box)
 {
 	// A piece names a surface from the JSON's "surfaces" table (a material plus its parameters).
 	// Pieces with the same surface and tint share one material instance, so they batch together.
-	// Without a surface, or when its material is missing, the piece keeps its flat graybox colour.
+	// Without a surface, or when its material is missing, the piece keeps its own flat graybox
+	// colour, shared with every other piece of that colour.
 	FString SurfaceName, Tint;
 	Box->TryGetStringField(TEXT("surface"), SurfaceName);
 	Box->TryGetStringField(TEXT("tint"), Tint);
 	const FString ColorHex = Box->GetStringField(TEXT("color"));
-	const FString Key = SurfaceName.IsEmpty() ? ColorHex : SurfaceName + TEXT("|") + Tint;
-	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(Key))
+	if (!SurfaceName.IsEmpty() && !MissingSurfaces.Contains(SurfaceName))
 	{
-		return *Found;
-	}
-
-	UMaterialInstanceDynamic* Material = nullptr;
-	const TSharedPtr<FJsonObject>* Surfaces = nullptr;
-	const TSharedPtr<FJsonObject>* Surface = nullptr;
-	if (!SurfaceName.IsEmpty() && Data->TryGetObjectField(TEXT("surfaces"), Surfaces) && (*Surfaces)->TryGetObjectField(SurfaceName, Surface))
-	{
-		const FString Path = (*Surface)->GetStringField(TEXT("material"));
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, *Path))
+		const FString Key = SurfaceName + TEXT("|") + Tint;
+		if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(Key))
 		{
-			Material = UMaterialInstanceDynamic::Create(Base, this);
+			return *Found;
+		}
+		const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+		const TSharedPtr<FJsonObject>* Surface = nullptr;
+		UMaterialInterface* Base = nullptr;
+		FString Path;
+		if (Data->TryGetObjectField(TEXT("surfaces"), Surfaces) && (*Surfaces)->TryGetObjectField(SurfaceName, Surface))
+		{
+			Path = (*Surface)->GetStringField(TEXT("material"));
+			Base = LoadObject<UMaterialInterface>(nullptr, *Path);
+		}
+		if (Base)
+		{
+			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, this);
 			const TSharedPtr<FJsonObject>* Scalars = nullptr;
 			if ((*Surface)->TryGetObjectField(TEXT("scalars"), Scalars))
 			{
@@ -371,21 +420,25 @@ UMaterialInterface* USGBlockoutSubsystem::GetPieceMaterial(const TSharedPtr<FJso
 			{
 				Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(FColor::FromHex(Tint)));
 			}
+			PieceMaterials.Add(Key, Material);
+			return Material;
 		}
-		else
-		{
-			UE_LOG(LogSGBlockout, Warning, TEXT("Surface %s: material %s not found (is /Game/Materials cooked?); using the graybox colour."), *SurfaceName, *Path);
-		}
+		// Warn once per surface, then give each of its pieces its own graybox colour.
+		MissingSurfaces.Add(SurfaceName);
+		UE_LOG(LogSGBlockout, Warning, TEXT("Surface %s: material %s not found (is /Game/Materials cooked?); using the graybox colours."), *SurfaceName, *Path);
 	}
-	if (!Material)
+
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = PieceMaterials.Find(ColorHex))
 	{
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
-		{
-			Material = UMaterialInstanceDynamic::Create(Base, this);
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
-		}
+		return *Found;
 	}
-	PieceMaterials.Add(Key, Material);
+	UMaterialInstanceDynamic* Material = nullptr;
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+	{
+		Material = UMaterialInstanceDynamic::Create(Base, this);
+		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColorHex)));
+	}
+	PieceMaterials.Add(ColorHex, Material);
 	return Material;
 }
 

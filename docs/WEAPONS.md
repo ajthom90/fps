@@ -30,7 +30,7 @@ Hold right mouse button or left trigger. Raising the weapon takes `AdsSeconds`; 
 
 ## What the server checks
 
-The server still validates fire rate, ammo, shot origin and view time for every shot, and decides every hit. It does **not** check recoil or spread: the shot's direction comes from the client, as before. A cheat that removes recoil would not be caught by this code; that is anti-cheat's job (DESIGN.md §3.3) and a known gap until then.
+The server still validates fire rate, ammo, shot origin and view time for every shot, and decides every hit. It does **not** check recoil or spread: the shot's direction comes from the client, as before. The sprint-out delay and the rule that aiming or firing ends a sprint are also applied only by the owning client (the server sees the result as ordinary sprint and aim moves). A cheat that removes recoil would not be caught by this code; that is anti-cheat's job (DESIGN.md §3.3) and a known gap until then.
 
 ## Not done yet
 

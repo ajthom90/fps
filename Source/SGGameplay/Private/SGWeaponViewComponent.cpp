@@ -14,6 +14,7 @@
 #include "SGCharacterMovementComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGTuning.h"
+#include "UObject/Package.h"
 
 namespace
 {
@@ -70,9 +71,18 @@ void USGWeaponViewComponent::BeginPlay()
 	{
 		GunScale = Gun->GetRelativeScale3D();
 	}
-	// Looked up once: a missing asset (a build without /Game/Materials) then costs one log line, not one per shot.
-	EmissiveMaterial = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
-	MarkMaterial = LoadObject<UMaterialInterface>(nullptr, MarkMaterialPath);
+	// Looked up once per run, not per character: a missing asset (a build without /Game/Materials)
+	// then costs one log line, not one for every spawn.
+	static TWeakObjectPtr<UMaterialInterface> SharedEmissive, SharedMark;
+	static bool bLookedUp = false;
+	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale())
+	{
+		bLookedUp = true;
+		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+		SharedMark = LoadObject<UMaterialInterface>(nullptr, MarkMaterialPath);
+	}
+	EmissiveMaterial = SharedEmissive.Get();
+	MarkMaterial = SharedMark.Get();
 
 	Tracers.SetNum(TracerPool);
 	for (FTracer& Tracer : Tracers)
@@ -115,9 +125,18 @@ UStaticMeshComponent* USGWeaponViewComponent::MakeFxMesh(const TCHAR* MeshPath, 
 	Mesh->SetVisibility(false);
 	if (EmissiveMaterial)
 	{
-		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(EmissiveMaterial, Mesh);
-		Material->SetVectorParameterValue(TEXT("Color"), Color);
-		Material->SetScalarParameterValue(TEXT("Intensity"), Intensity);
+		// One instance per look, shared by every character's tracers and flashes so they batch.
+		// The meshes using it keep it alive; the cache itself holds nothing.
+		static TMap<FString, TWeakObjectPtr<UMaterialInstanceDynamic>> Shared;
+		TWeakObjectPtr<UMaterialInstanceDynamic>& Entry = Shared.FindOrAdd(FString::Printf(TEXT("%s|%.0f"), *Color.ToString(), Intensity));
+		UMaterialInstanceDynamic* Material = Entry.Get();
+		if (!Material)
+		{
+			Material = UMaterialInstanceDynamic::Create(EmissiveMaterial, GetTransientPackage());
+			Material->SetVectorParameterValue(TEXT("Color"), Color);
+			Material->SetScalarParameterValue(TEXT("Intensity"), Intensity);
+			Entry = Material;
+		}
 		Mesh->SetMaterial(0, Material);
 	}
 	Mesh->RegisterComponent();
@@ -137,12 +156,17 @@ FVector USGWeaponViewComponent::GetMuzzleLocation() const
 
 float USGWeaponViewComponent::GetLookScale() const
 {
-	if (!Camera)
+	// From the aim blend alone. The camera's live field of view also widens in a sprint and
+	// punches on every shot, and sensitivity must not wobble with those.
+	const USGHitscanWeaponComponent* Weapon = GetOwner()->FindComponentByClass<USGHitscanWeaponComponent>();
+	if (!Camera || !Weapon)
 	{
 		return 1.f;
 	}
+	const float Aim = FMath::SmoothStep(0.f, 1.f, Weapon->GetAdsAlpha());
+	const float Fov = FMath::Lerp(Tuning.BaseFov, Weapon->GetStats().AdsFov, Aim);
 	const float Base = FMath::Tan(FMath::DegreesToRadians(Tuning.BaseFov * 0.5f));
-	return FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5f)) / FMath::Max(Base, KINDA_SMALL_NUMBER);
+	return FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f)) / FMath::Max(Base, KINDA_SMALL_NUMBER);
 }
 
 void USGWeaponViewComponent::OnLocalShot()

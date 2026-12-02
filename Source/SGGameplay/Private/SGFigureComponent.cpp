@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "UObject/Package.h"
 
 namespace
 {
@@ -37,8 +38,11 @@ namespace
 	constexpr float UpperArmLength = 28.f;
 	constexpr float ForearmLength = 27.f;
 	constexpr float StrideCm = 150.f;
+	// With these two, the head's centre stays within 2 cm of the capsule's axis (see Pose).
+	constexpr float MaxSpineLeanDeg = 13.f;
+	constexpr float MaxHipShiftCm = 14.f;
 
-	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const TCHAR* MeshPath, const FLinearColor& Color, UMaterialInstanceDynamic** OutMaterial = nullptr)
+	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const TCHAR* MeshPath, const FLinearColor& Color)
 	{
 		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Owner);
 		Part->SetupAttachment(Parent);
@@ -47,15 +51,23 @@ namespace
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetGenerateOverlapEvents(false);
 		Part->SetCanEverAffectNavigation(false);
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
+		// One instance per colour for every figure and rifle in the game, so their parts batch.
+		// The parts using it keep it alive; the cache itself holds nothing.
+		static TMap<FColor, TWeakObjectPtr<UMaterialInstanceDynamic>> Shared;
+		TWeakObjectPtr<UMaterialInstanceDynamic>& Entry = Shared.FindOrAdd(Color.ToFColor(false));
+		UMaterialInstanceDynamic* Material = Entry.Get();
+		if (!Material)
 		{
-			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, Part);
-			Material->SetVectorParameterValue(TEXT("Color"), Color);
-			Part->SetMaterial(0, Material);
-			if (OutMaterial)
+			if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
 			{
-				*OutMaterial = Material;
+				Material = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
+				Material->SetVectorParameterValue(TEXT("Color"), Color);
+				Entry = Material;
 			}
+		}
+		if (Material)
+		{
+			Part->SetMaterial(0, Material);
 		}
 		Part->RegisterComponent();
 		return Part;
@@ -144,9 +156,15 @@ void USGFigureComponent::BeginPlay()
 	Add(FootR, CubePath, Boots);
 	Add(HandL, SpherePath, Gloves);
 	Add(HandR, SpherePath, Gloves);
-	for (EPart Part : { Vest, Helmet })
+	// The accent (team) colour changes per figure, so it gets an instance of its own.
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath))
 	{
-		AccentMaterials.Add(Cast<UMaterialInstanceDynamic>(Parts[Part]->GetMaterial(0)));
+		UMaterialInstanceDynamic* Accent = UMaterialInstanceDynamic::Create(Base, this);
+		for (EPart Part : { Vest, Helmet })
+		{
+			Parts[Part]->SetMaterial(0, Accent);
+		}
+		AccentMaterials.Add(Accent);
 	}
 	SetAccentColor(AccentColor);
 
@@ -208,24 +226,31 @@ void USGFigureComponent::Limb(EPart Part, const FVector& A, const FVector& B, fl
 {
 	UStaticMeshComponent* Mesh = Parts[Part];
 	const FVector Delta = B - A;
-	Mesh->SetRelativeLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromZ(Delta).ToQuat());
-	Mesh->SetRelativeScale3D(FVector(Radius * 2.f / 100.f, Radius * 2.f / 100.f, FMath::Max(1.f, Delta.Size()) / 100.f));
+	Mesh->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Delta).ToQuat(), (A + B) * 0.5f,
+		FVector(Radius * 2.f / 100.f, Radius * 2.f / 100.f, FMath::Max(1.f, Delta.Size()) / 100.f)));
 }
 
 void USGFigureComponent::Ball(EPart Part, const FVector& Center, const FVector& Radii, const FRotator& Rotation)
 {
 	UStaticMeshComponent* Mesh = Parts[Part];
-	Mesh->SetRelativeLocationAndRotation(Center, Rotation);
-	Mesh->SetRelativeScale3D(Radii * 2.f / 100.f);
+	Mesh->SetRelativeTransform(FTransform(Rotation, Center, Radii * 2.f / 100.f));
 }
 
 void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (Parts.Num() == PartCount)
+	if (Parts.Num() != PartCount)
 	{
-		Pose(DeltaTime);
+		return;
 	}
+	// Nobody is looking: skip the pose, and forget the last position so the speed estimate does
+	// not see one long step when the figure comes back into view.
+	if (!GetOwner()->WasRecentlyRendered(0.25f))
+	{
+		bHasLastLocation = false;
+		return;
+	}
+	Pose(DeltaTime);
 }
 
 void USGFigureComponent::Pose(float DeltaTime)
@@ -276,6 +301,14 @@ void USGFigureComponent::Pose(float DeltaTime)
 	const float KneeLift = FMath::DegreesToRadians(FMath::Lerp(48.f, 78.f, SprintAmount)) * MoveAmount;
 	const float Lean = FMath::Lerp(4.f, 14.f, SprintAmount) * MoveAmount;
 
+	// Spine: leans into the run and bends a little with the aim. The head hitbox is a fixed sphere
+	// over the capsule's axis, so the lean is limited and the hips move back under it (as a runner's
+	// do): the drawn head stays inside the sphere that scores headshots, whatever the pose.
+	const FRotator SpineRotation(FMath::Clamp(-(Lean + AimPitch * -0.25f), -MaxSpineLeanDeg, MaxSpineLeanDeg), 0.f, 0.f);
+	const FVector Up = SpineRotation.RotateVector(FVector::UpVector);
+	const float HeadForward = float(Up.X) * (HeadZ - HipZ - 4.f) + float(SpineRotation.RotateVector(FVector(2.f, 0.f, 0.f)).X);
+	const float HipShift = FMath::Clamp(-HeadForward, -MaxHipShiftCm, MaxHipShiftCm);
+
 	FVector Hip[2], Knee[2], Ankle[2];
 	float Lowest = 0.f;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -285,7 +318,7 @@ void USGFigureComponent::Pose(float DeltaTime)
 		// The thigh swings; the knee bends while the leg comes forward and straightens to land.
 		const float Thigh = FMath::Sin(Phase) * Swing + AirAmount * 0.35f;
 		const float Bend = FMath::Max(0.f, FMath::Cos(Phase)) * KneeLift + 0.12f + AirAmount * 0.7f;
-		Hip[Side] = FVector(0.f, Sign * HipHalfWidth, HipZ);
+		Hip[Side] = FVector(HipShift, Sign * HipHalfWidth, HipZ);
 		Knee[Side] = Hip[Side] + (Forward * FMath::Sin(Thigh) - FVector::UpVector * FMath::Cos(Thigh)) * ThighLength;
 		Ankle[Side] = Knee[Side] + (Forward * FMath::Sin(Thigh - Bend) - FVector::UpVector * FMath::Cos(Thigh - Bend)) * ShinLength;
 		Lowest = Side == 0 ? float(Ankle[Side].Z) : FMath::Min(Lowest, float(Ankle[Side].Z));
@@ -304,10 +337,7 @@ void USGFigureComponent::Pose(float DeltaTime)
 		Foot->SetRelativeScale3D(FVector(26.f, 10.f, 8.f) / 100.f);
 	}
 
-	// Spine: leans into the run and bends a little with the aim.
-	const FRotator SpineRotation(-(Lean + AimPitch * -0.25f), 0.f, 0.f);
-	const FVector HipCentre = FVector(0.f, 0.f, HipZ + 4.f) + Rise;
-	const FVector Up = SpineRotation.RotateVector(FVector::UpVector);
+	const FVector HipCentre = FVector(HipShift, 0.f, HipZ + 4.f) + Rise;
 	const FVector Chest = HipCentre + Up * (ShoulderZ - HipZ - 4.f);
 	const FVector NeckBase = HipCentre + Up * (NeckZ - HipZ - 4.f);
 	Ball(Pelvis, HipCentre, FVector(13.f, 16.f, 11.f));

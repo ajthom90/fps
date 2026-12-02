@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "Math/RandomStream.h"
@@ -97,7 +98,7 @@ float USGHitscanWeaponComponent::GetCurrentSpreadDeg() const
 {
 	const ASGCharacter* Character = Cast<ASGCharacter>(GetOwner());
 	const USGCharacterMovementComponent* Movement = Character ? Character->GetSGMovement() : nullptr;
-	if (!Movement)
+	if (!Movement || !bSpreadEnabled)
 	{
 		return 0.f;
 	}
@@ -178,7 +179,8 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 	}
 
 	FVector2D Step = FVector2D::ZeroVector;
-	if (!RecoilPending.IsNearlyZero(1e-4))
+	const bool bKicking = !RecoilPending.IsNearlyZero(1e-4);
+	if (bKicking)
 	{
 		Step = RecoilPending * double(FMath::Min(1.f, DeltaTime * 3.f / FMath::Max(0.005f, Stats.RecoilKickSeconds)));
 		if ((RecoilPending - Step).IsNearlyZero(1e-3))
@@ -198,7 +200,23 @@ void USGHitscanWeaponComponent::UpdateHandling(float DeltaTime)
 	}
 	if (!Step.IsZero())
 	{
-		Rotation.Pitch = FMath::ClampAngle(Rotation.Pitch + Step.X, -89.0, 89.0);
+		// The view stops at the camera's pitch limits. Kick the limit threw away was never applied,
+		// so it must not be recovered later (the view would dive after firing straight up).
+		double MinPitch = -89.9, MaxPitch = 89.9;
+		if (const APlayerController* Player = Cast<APlayerController>(Controller); Player && Player->PlayerCameraManager)
+		{
+			MinPitch = Player->PlayerCameraManager->ViewPitchMin;
+			MaxPitch = Player->PlayerCameraManager->ViewPitchMax;
+		}
+		const double OldPitch = FRotator::NormalizeAxis(Rotation.Pitch);
+		const double NewPitch = FMath::Clamp(OldPitch + Step.X, FMath::Min(MinPitch, OldPitch), FMath::Max(MaxPitch, OldPitch));
+		const double Lost = Step.X - (NewPitch - OldPitch);
+		if (!FMath::IsNearlyZero(Lost, 1e-6))
+		{
+			// Kicking: forget the part that did not happen. Recovering: there is nothing left to give back.
+			RecoilApplied.X = bKicking ? RecoilApplied.X - Lost : 0.0;
+		}
+		Rotation.Pitch = NewPitch;
 		Rotation.Yaw += Step.Y;
 		Controller->SetControlRotation(Rotation);
 	}
@@ -293,7 +311,8 @@ void USGHitscanWeaponComponent::FireLocalShot()
 	FSGShotRequest Shot;
 	Shot.ShotId = NextShotId++;
 
-	// Spread: a point in the current cone, picked from the shot's id so a replay gives the same shot.
+	// Spread: a point in the current cone, picked from the shot's id. The sequence of offsets is
+	// the same every life; the cone's size is what the player controls.
 	FVector Direction = Rotation.Vector();
 	if (const float SpreadDeg = GetCurrentSpreadDeg(); SpreadDeg > KINDA_SMALL_NUMBER)
 	{

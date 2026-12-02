@@ -105,6 +105,8 @@ public:
 	void StopFire();
 	void RequestReload();
 	void SetAimHeld(bool bHeld) { bAimHeld = bHeld; }
+	/** Test bots switch spread off so hit counts measure the netcode, not the cone. */
+	void SetSpreadEnabled(bool bEnabled) { bSpreadEnabled = bEnabled; }
 
 	/** 0 at the hip, 1 fully aimed down sights. */
 	float GetAdsAlpha() const { return AdsAlpha; }
@@ -184,6 +186,7 @@ private:
 
 	// Owning-client handling state. X = pitch (up), Y = yaw (right), degrees.
 	bool bAimHeld = false;
+	bool bSpreadEnabled = true;
 	float AdsAlpha = 0.f;
 	float Bloom = 0.f;
 	int32 BurstShotIndex = 0;
