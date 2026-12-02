@@ -5,6 +5,9 @@
 ```bash
 Tools/demo/run.sh weapon     # recoil, spread, aiming, the first-person rifle, flash, tracers, marks
 Tools/demo/run.sh figure     # the player figure from outside: stand, aim, strafe, walk, sprint, jump, die
+Tools/demo/run.sh gait -benchmark -fps=45     # the stride as strips of frames 2/45 s apart, then the pose at a crew station's chain
+~/.venvs/sgart/bin/python Tools/demo/gait_check.py Saved/Demo out-dir   # the strips as pictures (Pillow); cadence, foot slip and head offset from the trace
+~/.venvs/sgart/bin/python Tools/demo/gait_model.py                      # the same numbers worked out without the game (numpy)
 Tools/demo/run.sh stairs     # walks the West Gatehouse, North and Winch stairs
 python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
 Tools/demo/run.sh rain -benchmark -fps=45     # the figure at 30 m and 55 m with rain on and off, then first-person rain
@@ -46,7 +49,7 @@ So in the worst frame of fifteen the figure keeps 93% of its dry contrast. These
 | `hud 0/1` | Hide or show the HUD |
 | `shot name` | Save a screenshot now |
 | `shotonfire name n` | Save the frame in which the nth shot from now is fired |
-| `trace 0/1` | Log position, feet height, speed, view, field of view, aim, spread and the drawn head's offset from the capsule centre every frame |
+| `trace 0/1` | Log position, feet height, speed, view, field of view, aim, spread, the drawn head's offset from the capsule centre, whether a crew station is being worked, and for each foot whether it is planted and where its toe is in the world, every frame |
 | `cmd ...` | Run a console command |
 | `quit` | Exit |
 
