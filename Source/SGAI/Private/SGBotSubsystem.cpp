@@ -153,8 +153,9 @@ void USGBotSubsystem::DrawLabels(AHUD* HUD, UCanvas* DebugCanvas)
 	}
 	for (const TObjectPtr<ASGBotController>& Bot : Bots)
 	{
-		const APawn* Pawn = IsValid(Bot) ? Bot->GetPawn() : nullptr;
-		if (!Pawn)
+		const ASGCharacter* Pawn = IsValid(Bot) ? Cast<ASGCharacter>(Bot->GetPawn()) : nullptr;
+		// Not the dead: a bot stops thinking when it dies, so its label would show its last thought.
+		if (!Pawn || Pawn->IsDead())
 		{
 			continue;
 		}
