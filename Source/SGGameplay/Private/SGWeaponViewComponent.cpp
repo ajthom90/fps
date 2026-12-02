@@ -30,20 +30,28 @@ namespace
 	constexpr int32 MaxMarks = 256;
 	struct FMarkRing
 	{
-		TWeakObjectPtr<UWorld> World;
 		TArray<TWeakObjectPtr<UDecalComponent>> Marks;
 		int32 Next = 0;
 	};
-	FMarkRing MarkRing;
+	// One ring per world: several worlds share a process when the editor plays more than one client.
+	TMap<TWeakObjectPtr<UWorld>, FMarkRing> MarkRings;
 
 	void RememberMark(UWorld* World, UDecalComponent* Decal)
 	{
-		if (MarkRing.World != World)
+		FMarkRing* Found = MarkRings.Find(World);
+		if (!Found)
 		{
-			MarkRing = FMarkRing();
-			MarkRing.World = World;
-			MarkRing.Marks.SetNum(MaxMarks);
+			for (auto It = MarkRings.CreateIterator(); It; ++It)
+			{
+				if (!It.Key().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+			Found = &MarkRings.Add(World);
+			Found->Marks.SetNum(MaxMarks);
 		}
+		FMarkRing& MarkRing = *Found;
 		TWeakObjectPtr<UDecalComponent>& Slot = MarkRing.Marks[MarkRing.Next];
 		if (UDecalComponent* Old = Slot.Get())
 		{

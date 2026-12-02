@@ -59,8 +59,8 @@ client claim.
 6. Hits apply damage (head ×2), the shooter gets `ClientConfirmHit` and the HUD hit marker only
    shows confirmed hits.
 
-Hitboxes (`USGHitboxComponent`) are analytic spheres and capsules. Graybox players have a body capsule
-and a head sphere that match their visible meshes exactly.
+Hitboxes (`USGHitboxComponent`) are analytic spheres and capsules. Players have a body capsule
+and a head sphere; the stand-in figure is posed to keep its head and torso inside them ([ART.md](ART.md)).
 
 ## Known limitations
 

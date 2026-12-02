@@ -41,6 +41,8 @@ namespace
 	// With these two, the head's centre stays within 2 cm of the capsule's axis (see Pose).
 	constexpr float MaxSpineLeanDeg = 13.f;
 	constexpr float MaxHipShiftCm = 14.f;
+	// How far the hips (and so the head) may bob with the stride.
+	constexpr float MaxHipBobCm = 3.f;
 
 	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const TCHAR* MeshPath, const FLinearColor& Color)
 	{
@@ -259,6 +261,8 @@ void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	if (!GetOwner()->WasRecentlyRendered(0.25f))
 	{
 		bHasLastLocation = false;
+		// A death or respawn nobody watched has already happened by the time someone looks.
+		DeadAmount = bIsDead ? 1.f : 0.f;
 		return;
 	}
 	Pose(DeltaTime);
@@ -349,12 +353,15 @@ void USGFigureComponent::Pose(float DeltaTime)
 		Ankle[Side] = Knee[Side] + (Forward * FMath::Sin(Thigh - Bend) - FVector::UpVector * FMath::Cos(Thigh - Bend)) * ShinLength + Splay * 0.5f;
 		Lowest = Side == 0 ? float(Ankle[Side].Z) : FMath::Min(Lowest, float(Ankle[Side].Z));
 	}
-	// Whichever foot is lower stands on the ground; the hips ride up and down on it. In the air the legs hang.
-	const float Drop = FMath::Lerp((GroundZ + 7.f) - Lowest, 0.f, AirAmount);
+	// Whichever foot is lower stands on the ground; the hips ride up and down on it, but only by
+	// MaxHipBobCm, because the head rides with them and its hitbox does not. In the air the legs hang.
+	const float Drop = FMath::Clamp(FMath::Lerp((GroundZ + 7.f) - Lowest, 0.f, AirAmount), -MaxHipBobCm, MaxHipBobCm);
 	const FVector Rise(0.f, 0.f, Drop);
-	// The hips, torso and head keep their place in the capsule, so the head stays in its hitbox on
-	// any ground. The legs alone make up the distance to the floor, by a few per cent of their length.
-	const float Stretch = 1.f + (GroundZ - FloorZ) * (1.f - AirAmount) / FMath::Max(40.f, HipZ - Lowest);
+	// The hips, torso and head keep their place in the capsule, so the head stays in its hitbox at
+	// any stride and on any ground. The legs alone make up the rest of the distance to the floor,
+	// by stretching: the lower ankle lands 7 cm above FloorZ.
+	const float LegDrop = FMath::Max(40.f, HipZ - Lowest);
+	const float Stretch = 1.f + ((HipZ + Drop - (FloorZ + 7.f)) - LegDrop) * (1.f - AirAmount) / LegDrop;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		Knee[Side].Z = Hip[Side].Z + (Knee[Side].Z - Hip[Side].Z) * Stretch;

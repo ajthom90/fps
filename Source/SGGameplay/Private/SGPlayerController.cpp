@@ -307,6 +307,7 @@ void ASGPlayerController::TickTestBots(float DeltaTime)
 		}
 		else if (bBotFiring)
 		{
+			Self->GetWeapon()->SetSpreadEnabled(true);
 			Self->GetWeapon()->StopFire();
 			bBotFiring = false;
 		}
