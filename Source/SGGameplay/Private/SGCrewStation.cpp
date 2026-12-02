@@ -1,9 +1,11 @@
 #include "SGCrewStation.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacter.h"
@@ -32,6 +34,19 @@ namespace SGStationCVars
 	static const float FacingCos = 0.5f;
 	/** Chains hang at hand height; a player a floor above or below is not in reach. */
 	static const float ReachHeightCm = 150.f;
+	/**
+	 * A holder whose client has sent nothing for this long has let go: a crashed or cut-off client
+	 * stays connected until the network timeout (about a minute), with its use input still down.
+	 * Well above a client's ordinary hitches.
+	 */
+	static const double SilentHolderSeconds = 2.0;
+
+	static bool IsSilent(const ASGCharacter* Character)
+	{
+		const APlayerController* Controller = Cast<APlayerController>(Character->GetController());
+		const UNetConnection* Connection = Controller ? Controller->GetNetConnection() : nullptr;
+		return Connection && FPlatformTime::Seconds() - Connection->LastReceiveRealtime > SilentHolderSeconds;
+	}
 }
 
 ASGCrewStation::ASGCrewStation()
@@ -276,10 +291,15 @@ void ASGCrewStation::Tick(float DeltaSeconds)
 	if (Holder)
 	{
 		// They may look around (TIDEWALL.md 11.2), so facing is not checked here.
-		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && IsInReach(Holder, false)
+		const bool bSilent = IsValid(Holder) && SGStationCVars::IsSilent(Holder);
+		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && !bSilent && IsInReach(Holder, false)
 			&& FVector::DistSquared2D(Holder->GetActorLocation(), HoldStartLocation) <= FMath::Square(SGStationCVars::StepAwayCm);
 		if (!bStillHolding)
 		{
+			if (bSilent)
+			{
+				UE_LOG(LogSGStation, Log, TEXT("STATION %s holder %s has sent nothing for %.0f s."), *Config.Id.ToString(), *GetNameSafe(Holder), SGStationCVars::SilentHolderSeconds);
+			}
 			EndHold(false);
 		}
 		else if (GetServerTime() - HoldStartTime >= Config.HoldSeconds)
