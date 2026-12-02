@@ -88,6 +88,11 @@ public:
 	/** Look input multiplier, so the same hand movement covers the same distance on screen when zoomed. */
 	float GetLookScale() const;
 
+	/** Field of view at the hip: the player's setting. */
+	float GetHipFov() const;
+	/** Field of view when aimed, keeping the zoom the weapon was tuned for at any hip field of view. */
+	float GetAimFov(float TunedAimFov) const;
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:

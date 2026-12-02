@@ -9,9 +9,10 @@ class UInputAction;
 class UInputMappingContext;
 
 /**
- * Player controller. Builds its Enhanced Input actions in code (no input assets yet), picks the
- * client HUD class from config so gameplay never depends on SGUI, and hosts the scripted test
- * bots used for netcode verification (sg.Bot.*, non-shipping builds only).
+ * Player controller. Builds its Enhanced Input actions in code (no input assets yet) from the
+ * player's key bindings, picks the client HUD class from config so gameplay never depends on
+ * SGUI, and hosts the scripted test bots used for netcode verification (sg.Bot.*, non-shipping
+ * builds only).
  */
 UCLASS(Config = Game)
 class SGGAMEPLAY_API ASGPlayerController : public APlayerController
@@ -22,9 +23,16 @@ public:
 	ASGPlayerController();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
 	virtual void ClientSetHUD_Implementation(TSubclassOf<AHUD> NewHUDClass) override;
+
+	/** The player pressed the menu key (Escape, or Start on a gamepad). The menu lives in SGUI, which listens here. */
+	FSimpleMulticastDelegate OnMenuRequested;
+
+	/** Lets go of everything held (fire, sprint, aim, move keys): input stops reaching the game while a menu is open. */
+	void ReleaseHeldInput();
 
 protected:
 	/** HUD class to spawn on clients, e.g. /Script/SGUI.SGHUD. Resolved locally; the server never loads it. */
@@ -33,6 +41,10 @@ protected:
 
 private:
 	void BuildInput();
+	/** Fills the mapping context from the player's key bindings (SGKeyBindings). */
+	void MapKeys();
+	void OnKeyBindingsChanged();
+	void OnMenu();
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void OnLookMouse(const FInputActionValue& Value);
@@ -63,6 +75,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AimAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ReloadAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> MenuAction;
+
+	FDelegateHandle KeyBindingsChangedHandle;
 
 	double BotStrafeTimer = 0.0;
 	float BotStrafeDirection = 1.f;
