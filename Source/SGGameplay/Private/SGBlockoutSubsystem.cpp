@@ -79,8 +79,11 @@ namespace SGBlockoutCVars
 		TEXT("Seconds each screenshot view waits for exposure and Lumen to settle before it is saved."));
 
 	static int32 StairDetails = 1;
+#if !UE_BUILD_SHIPPING
+	// Not in Shipping: without the rails and treads a player would see through the stairs.
 	static FAutoConsoleVariableRef CVarStairDetails(TEXT("sg.Blockout.StairDetails"), StairDetails,
 		TEXT("For measuring what the stair detail costs. 0: leave out the drawn steps and handrails and show the collision ramps. 2: spawn each detail piece as its own actor instead of as an instance. Read when the map is built."));
+#endif
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdRoutes(TEXT("sg.Blockout.Routes"),
 		TEXT("Server/standalone: measure the blockout's routes on the navmesh in Calm and Surge (ROUTE log lines). Arg 'quit' exits afterwards."),
@@ -267,7 +270,8 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	// Drawn-only detail (stair treads, handrails, posts): nothing stands on it or collides with it,
 	// so the dedicated server skips it, and a client draws each surface's pieces as one instanced
 	// component instead of hundreds of actors. Details take no piece name, so the names of the
-	// colliding pieces match on server and client wherever details sit in the file.
+	// colliding pieces match on server and client wherever details sit in the file. (The measuring
+	// mode sg.Blockout.StairDetails 2 does name them, which is only safe while details come last.)
 	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && SGBlockoutCVars::StairDetails != 2)
 	{
 		if (World.GetNetMode() != NM_DedicatedServer)

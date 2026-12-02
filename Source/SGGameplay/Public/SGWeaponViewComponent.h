@@ -42,8 +42,8 @@ struct FSGWeaponViewTuning
 	UPROPERTY() float ViewFovPunch = 0.5f;
 
 	/** Muzzle flash: peak lumens and how long it lasts. */
-	UPROPERTY() float FlashLumens = 9000.f;
-	UPROPERTY() float FlashSeconds = 0.045f;
+	UPROPERTY() float FlashLumens = 400.f;
+	UPROPERTY() float FlashSeconds = 0.03f;
 	/** Tracers: every Nth shot (1 = all, 0 = none), drawn as a streak this long moving this fast. */
 	UPROPERTY() int32 TracerEvery = 1;
 	UPROPERTY() float TracerLengthCm = 350.f;

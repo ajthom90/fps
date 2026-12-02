@@ -8,7 +8,7 @@ Short answer from measured routes (not yet a playtest): without help the defende
 
 The level is generated, not hand-placed, the same way as the test range:
 
-1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 boxes that collide (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
+1. `Tools/tidewall/blockout.py` turns the layout doc's tables (it imports them from `make_diagrams.py`, the script that draws the diagrams) into `Content/Data/Blockout/Tidewall.json`: 474 named boxes (floors, walls, roofs, stairs as ramps, cover, water, two landmarks) plus 792 drawn-only detail pieces (stair treads, handrails and posts; the game draws them as instances and the dedicated server skips them), 12 player starts, named points, routes, the Shift's moving parts, lights, the navigation bounds and screenshot views.
 2. `Content/Maps/Tidewall.umap` is an empty level (made once by `Tools/tidewall/create_map.py`).
 3. `USGBlockoutSubsystem` builds the JSON at begin play on the server and on every client, in the same order, so each piece has the same name everywhere and works as a movement base over the network. Maps opt in through `[/Script/SGGameplay.SGBlockoutSubsystem] BlockoutMaps` in `DefaultGame.ini`.
 
