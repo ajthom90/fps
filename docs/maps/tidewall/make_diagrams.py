@@ -103,6 +103,8 @@ STAIRS_WEST = [  # (x, y, w, h, label)  3 m flights
 DOORS_WEST = [(39.5, 35, 1, 6, "main"), (39.5, 24, 1, 3, "shutter"), (61, 23.5, 2, 1, "shutter"),
               (20.5, 19.5, 4, 1, "door")]               # Annex dock door: dock steps -> Annex ground floor
 DOORS_CENTRE = [(68, 23.5, 4, 1, "door"), (68, 51.5, 4, 1, "door")]
+# crew stations (TIDEWALL.md section 11): hand chains on both jambs and both faces of the South Door
+STATION_CHAINS = [(67.6, 51.0), (72.4, 51.0), (67.6, 53.0), (72.4, 53.0)]
 
 RELAYS = {
     "calm": [("A", 39, 15), ("B", 70, 38), ("C", 101, 15)],
@@ -399,6 +401,11 @@ def build(state):
         o.append(rect(x, y, w, h, col))
         if closed:
             o.append(f'<path d="M{px(x)-3} {py(y)-3} L{px(x+w)+3} {py(y+h)+3} M{px(x+w)+3} {py(y)-3} L{px(x)-3} {py(y+h)+3}" stroke="#d32f2f" stroke-width="2"/>')
+    # crew station: the South Door hand chains (open by default; players can shut it)
+    for (cx, cy) in STATION_CHAINS:
+        o.append(f'<circle cx="{px(cx):.1f}" cy="{py(cy):.1f}" r="4" fill="#f2a900" stroke="#222" stroke-width="1.2"/>')
+    o.append(f'<rect x="{px(74.2):.1f}" y="{py(49.6)-7:.1f}" width="66" height="13" fill="#fff" opacity="0.85"/>')
+    o.append(text(px(74.2) + 33, py(49.6), "crew station", 8, "bold"))
     # labels
     for (x, y, w, h, l, lab) in areas:
         if not lab: continue
@@ -478,6 +485,8 @@ def build(state):
     o.append(text(lx + 324, ly3 + 7, "Groundstrike site (defenders East)", 11, anchor="start"))
     o.append(f'<line x1="{lx+600}" y1="{ly3+7}" x2="{lx+630}" y2="{ly3+7}" stroke="#e8590c" stroke-width="2" stroke-dasharray="7 4"/>')
     o.append(text(lx + 636, ly3 + 7, "key sightline", 11, anchor="start"))
+    o.append(f'<circle cx="{lx+789}" cy="{ly3+7}" r="5" fill="#f2a900" stroke="#222" stroke-width="1.2"/>')
+    o.append(text(lx + 804, ly3 + 7, "crew station (hand chain)", 11, anchor="start"))
     o.append(f'<line x1="{px(120)}" y1="{ly3+7}" x2="{px(140)}" y2="{ly3+7}" stroke="#222" stroke-width="3"/>')
     o.append(text(px(130), ly3 - 4, "20 m", 11, "bold"))
     o.append("</svg>")

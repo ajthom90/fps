@@ -16,9 +16,87 @@
 #include "SGHitscanWeaponComponent.h"
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
+#include "Engine/Engine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGBot, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogSGInput, Log, All);
+
+namespace SGInputSettings
+{
+	// Mouse look multiplier, on top of the engine's Mouse2D sensitivity (0.07) and yaw/pitch scale (2.5):
+	// 1.0 turns 0.175 degrees per mouse count. Windows (raw input) and macOS (GCMouse) both pass the
+	// device's counts through without OS acceleration (a Windows precision touchpad sends OS-made deltas),
+	// so the feel depends on the device: a high-resolution mouse turns much faster than a laptop touchpad
+	// at the same value. That is why it is a per-machine setting, saved in GameUserSettings.ini.
+	static constexpr float DefaultMouseSensitivity = 1.0f;
+	static constexpr float MinMouseSensitivity = 0.05f;
+	static constexpr float MaxMouseSensitivity = 5.0f;
+	static constexpr float DegreesPerCountAtOne = 0.07f * 2.5f;
+	static const TCHAR* ConfigSection = TEXT("/Script/SGGameplay.SGInputSettings");
+	static const TCHAR* ConfigKey = TEXT("MouseSensitivity");
+
+	// Written only through the cvar (FConsoleVariableRef keeps its own copy); clamped where it is read.
+	static float RawMouseSensitivity = DefaultMouseSensitivity;
+	static bool bLoadedSaved = false;
+
+	static float GetMouseSensitivity()
+	{
+		return FMath::Clamp(RawMouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
+	}
+
+	static void LogValue()
+	{
+		UE_LOG(LogSGInput, Log, TEXT("Mouse sensitivity %.2f (%.4f degrees per count)"), GetMouseSensitivity(), GetMouseSensitivity() * DegreesPerCountAtOne);
+	}
+
+	static void Save()
+	{
+		if (GConfig && !GGameUserSettingsIni.IsEmpty())
+		{
+			GConfig->SetFloat(ConfigSection, ConfigKey, GetMouseSensitivity(), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	static FAutoConsoleVariableRef CVarMouseSensitivity(
+		TEXT("sg.Input.MouseSensitivity"),
+		RawMouseSensitivity,
+		TEXT("Mouse look multiplier, 0.05 to 5 (1.0 = 0.175 degrees per mouse count). Saved per machine in GameUserSettings.ini. Keys - and = step it in game."),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			// Changes after the saved value is loaded (console, keys, -ExecCmds) are the player's choice: keep them.
+			if (bLoadedSaved)
+			{
+				Save();
+				LogValue();
+			}
+		}));
+
+	/** Applies the saved value once per process, after the user settings ini is loaded. */
+	static void LoadSaved()
+	{
+		if (bLoadedSaved)
+		{
+			return;
+		}
+		// The saved value goes in at game-setting priority, so a value set earlier at a higher priority
+		// (-dpcvars, an ini override) wins; that value is then saved as the player's choice.
+		float Saved = 0.f;
+		if (GConfig && !GGameUserSettingsIni.IsEmpty() && GConfig->GetFloat(ConfigSection, ConfigKey, Saved, GGameUserSettingsIni))
+		{
+			CVarMouseSensitivity->Set(Saved, ECVF_SetByGameSetting);
+		}
+		bLoadedSaved = true;
+		const uint32 SetBy = static_cast<uint32>(CVarMouseSensitivity->GetFlags()) & static_cast<uint32>(ECVF_SetByMask);
+		if (SetBy > static_cast<uint32>(ECVF_SetByGameSetting))
+		{
+			Save();
+		}
+		LogValue();
+	}
+}
 
 #if !UE_BUILD_SHIPPING
 namespace SGBotCVars
@@ -47,6 +125,7 @@ void ASGPlayerController::BeginPlay()
 	Super::BeginPlay();
 	if (IsLocalPlayerController())
 	{
+		SGInputSettings::LoadSaved();
 		BuildInput();
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{
@@ -70,6 +149,9 @@ void ASGPlayerController::BuildInput()
 	};
 	MoveAction = MakeAction(TEXT("IA_Move"), EInputActionValueType::Axis2D);
 	LookAction = MakeAction(TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	LookMouseAction = MakeAction(TEXT("IA_LookMouse"), EInputActionValueType::Axis2D);
+	SensitivityDownAction = MakeAction(TEXT("IA_SensitivityDown"), EInputActionValueType::Boolean);
+	SensitivityUpAction = MakeAction(TEXT("IA_SensitivityUp"), EInputActionValueType::Boolean);
 	JumpAction = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	SprintAction = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	FireAction = MakeAction(TEXT("IA_Fire"), EInputActionValueType::Boolean);
@@ -97,9 +179,9 @@ void ASGPlayerController::BuildInput()
 	MapMoveKey(EKeys::A, false, true);
 	MappingContext->MapKey(MoveAction, EKeys::Gamepad_Left2D);
 
-	// Mouse up looks up.
+	// Mouse up looks up. The mouse has its own action so only it takes sg.Input.MouseSensitivity.
 	{
-		FEnhancedActionKeyMapping& Mapping = MappingContext->MapKey(LookAction, EKeys::Mouse2D);
+		FEnhancedActionKeyMapping& Mapping = MappingContext->MapKey(LookMouseAction, EKeys::Mouse2D);
 		UInputModifierNegate* Negate = NewObject<UInputModifierNegate>(this);
 		Negate->bX = false;
 		Negate->bZ = false;
@@ -122,6 +204,8 @@ void ASGPlayerController::BuildInput()
 	MappingContext->MapKey(AimAction, EKeys::Gamepad_LeftTrigger);
 	MappingContext->MapKey(ReloadAction, EKeys::R);
 	MappingContext->MapKey(ReloadAction, EKeys::Gamepad_FaceButton_Left);
+	MappingContext->MapKey(SensitivityDownAction, EKeys::Hyphen);
+	MappingContext->MapKey(SensitivityUpAction, EKeys::Equals);
 }
 
 void ASGPlayerController::SetupInputComponent()
@@ -136,6 +220,9 @@ void ASGPlayerController::SetupInputComponent()
 	}
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASGPlayerController::OnMove);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASGPlayerController::OnLook);
+	Input->BindAction(LookMouseAction, ETriggerEvent::Triggered, this, &ASGPlayerController::OnLookMouse);
+	Input->BindAction(SensitivityDownAction, ETriggerEvent::Started, this, &ASGPlayerController::OnSensitivityDown);
+	Input->BindAction(SensitivityUpAction, ETriggerEvent::Started, this, &ASGPlayerController::OnSensitivityUp);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ASGPlayerController::OnJump);
 	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &ASGPlayerController::OnSprintStart);
 	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ASGPlayerController::OnSprintStop);
@@ -159,6 +246,37 @@ void ASGPlayerController::OnLook(const FInputActionValue& Value)
 	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
 	{
 		SGCharacter->Look(Value.Get<FVector2D>());
+	}
+}
+
+void ASGPlayerController::OnLookMouse(const FInputActionValue& Value)
+{
+	if (ASGCharacter* SGCharacter = GetPawn<ASGCharacter>())
+	{
+		SGCharacter->Look(Value.Get<FVector2D>() * SGInputSettings::GetMouseSensitivity());
+	}
+}
+
+void ASGPlayerController::OnSensitivityDown()
+{
+	StepMouseSensitivity(1.f / 1.25f);
+}
+
+void ASGPlayerController::OnSensitivityUp()
+{
+	StepMouseSensitivity(1.25f);
+}
+
+void ASGPlayerController::StepMouseSensitivity(float Factor)
+{
+	using namespace SGInputSettings;
+	const float NewValue = FMath::Clamp(GetMouseSensitivity() * Factor, MinMouseSensitivity, MaxMouseSensitivity);
+	// Set through the cvar so its value, the save and the log stay in one place.
+	CVarMouseSensitivity->Set(NewValue, ECVF_SetByConsole);
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(reinterpret_cast<UPTRINT>(this)), 2.f, FColor::White,
+			FString::Printf(TEXT("Mouse sensitivity %.2f"), GetMouseSensitivity()));
 	}
 }
 

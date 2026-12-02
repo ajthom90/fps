@@ -28,6 +28,8 @@ namespace SGWeaponCVars
 		TEXT("Server: log every shot with its view-time verdict, rewind and hit result."));
 }
 
+USGHitscanWeaponComponent::FOnShotFx USGHitscanWeaponComponent::OnShotFx;
+
 USGHitscanWeaponComponent::USGHitscanWeaponComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -361,6 +363,7 @@ void USGHitscanWeaponComponent::FireLocalShot()
 		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true, WorldHit.GetActor() && WorldHit.GetActor()->IsHidden());
 	}
 	AddRecoilForShot();
+	OnShotFx.Broadcast(this, Origin, Origin + Direction * EndDistance, bPredictedHit);
 
 	ServerFire(Shot);
 }
@@ -447,10 +450,9 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const double ClaimedRender = Shot.ClaimedAckFrame + double(Shot.RenderFrameOffset);
 	const FSGViewTimeResult View = LagComp->ResolveShotViewTime(Connection, Shot.ClaimedAckFrame, ClaimedRender, MaxRewind);
 
-	MulticastShotFx(Origin, Origin + Direction * TraceWorld(Origin, Direction, Stats.RangeCm));
-
 	if (!View.IsAccepted())
 	{
+		MulticastShotFx(Origin, Origin + Direction * TraceWorld(Origin, Direction, Stats.RangeCm), false);
 		UE_LOG(LogSGWeapon, Warning, TEXT("Shot %d from %s view time %s: claimed ack %d render %.2f, expected render %.2f, last frame %d"),
 			Shot.ShotId, *GetNameSafe(Pawn), LexToString(View.Verdict), Shot.ClaimedAckFrame, ClaimedRender, View.ExpectedRenderFrame, Timeline->GetLastCompletedFrame());
 		LogRejectedShot(Shot, LexToString(View.Verdict));
@@ -461,6 +463,8 @@ void USGHitscanWeaponComponent::ServerFire_Implementation(const FSGShotRequest& 
 	const double EvalFrame = USGLagCompensationSubsystem::IsRewindEnabled() ? View.RewindFrame : LatestFrame;
 	const double WorldDistance = TraceWorld(Origin, Direction, Stats.RangeCm);
 	const TOptional<FSGRewindHit> Hit = LagComp->TraceHitboxes(EvalFrame, Origin, Direction, WorldDistance, Pawn);
+	// Everyone else draws (and hears) the shot stopping where it really stopped.
+	MulticastShotFx(Origin, Origin + Direction * (Hit.IsSet() ? Hit->Distance : WorldDistance), Hit.IsSet());
 	// For the log: the same shot against the latest frame, taken before damage can kill the target.
 	const bool bWouldHitUnrewound = SGWeaponCVars::LogShots && LagComp->TraceHitboxes(LatestFrame, Origin, Direction, WorldDistance, Pawn).IsSet();
 
@@ -544,7 +548,7 @@ void USGHitscanWeaponComponent::ClientConfirmHit_Implementation(int32 ShotId, fl
 	ClientStats.bLastConfirmedHeadshot = bHeadshot;
 }
 
-void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuantize Origin, FVector_NetQuantize End)
+void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuantize Origin, FVector_NetQuantize End, bool bHitPlayer)
 {
 	if (GetNetMode() == NM_DedicatedServer || IsLocallyControlled())
 	{
@@ -556,6 +560,7 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 		const FVector Direction = (FVector(End) - FVector(Origin)).GetSafeNormal();
 		FHitResult Hit;
 		TraceWorld(FVector(End) - Direction * 30.f, Direction, 60.0, &Hit);
-		View->PlayShotFx(Origin, End, Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetActor() && Hit.GetActor()->IsHidden());
+		View->PlayShotFx(Origin, End, !bHitPlayer && Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetActor() && Hit.GetActor()->IsHidden());
 	}
+	OnShotFx.Broadcast(this, Origin, End, bHitPlayer);
 }

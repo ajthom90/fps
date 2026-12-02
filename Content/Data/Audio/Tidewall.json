@@ -1,0 +1,15 @@
+{
+	"comment": "Audio layout for Tidewall, read by SGAudio (USGAudioSubsystem). Positions are metres in the blockout's frame (docs/maps/TIDEWALL.md). Surfaces are concrete unless a rule here says steel; water comes from the blockout's water areas.",
+	"blockout": "Tidewall.json",
+	"steelNames": ["Catwalk", "CraneDeck", "Apron", "WinchHouse", "BridgeDeck", "BridgeRamp", "Gallery", "Mezz", "Booth"],
+	"steelKinds": ["ramp"],
+	"steelKindsAboveZ": 0.2,
+	"steelUnnamedFloorsAboveZ": 0.5,
+	"steelImpactNames": ["MainDoor", "ShutterRun", "ShutterBooth", "ShutterBoothSide", "ShutterMezzDoor", "ShutterLandingDoor", "GalleryStairGate"],
+	"storm": { "wind": 0.8, "rain": 0.7, "thunderMinSeconds": 25, "thunderMaxSeconds": 70 },
+	"sea": { "from": [-10, -6, -5], "to": [150, -6, -5] },
+	"sirens": [[70, -66, 40], [70, 70, 7], [70, 16, 11]],
+	"turbines": [[50, 38, 2.5], [60, 38, 2.5], [80, 38, 2.5], [90, 38, 2.5]],
+	"turbineSpinUpSeconds": 8,
+	"demo": { "steel": [30, 10.5, 7], "water": [60, 62, -4] }
+}
