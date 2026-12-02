@@ -148,10 +148,25 @@ bool FSGBotMathTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("debt is paid"), Debt, 0.f, 1e-2f);
 		TestEqual(TEXT("one time constant"), SGBotMath::StepRecoilDebt(1.f, 0.f, 0.24f, 0.5f), FMath::Exp(-1.f), 1e-4f);
 		// The weapon's own recovery cancels debt but cannot turn it into a dive.
-		TestEqual(TEXT("recovery cancels debt"), SGBotMath::StepRecoilDebt(1.f, -0.4f, 0.f, 0.5f), 0.6f, 1e-6f);
-		TestEqual(TEXT("recovery cannot flip the sign"), SGBotMath::StepRecoilDebt(0.3f, -0.5f, 0.f, 0.5f), 0.f, 1e-6f);
-		TestEqual(TEXT("sideways debt, the other sign"), SGBotMath::StepRecoilDebt(-0.3f, 0.5f, 0.f, 0.5f), 0.f, 1e-6f);
-		TestEqual(TEXT("a kick the other way is still a kick"), SGBotMath::StepRecoilDebt(0.f, -0.5f, 0.f, 0.5f), -0.5f, 1e-6f);
+		TestEqual(TEXT("recovery cancels debt"), SGBotMath::StepRecoilDebt(1.f, -0.4f, 0.f, 0.5f, false), 0.6f, 1e-6f);
+		TestEqual(TEXT("recovery cannot flip the sign"), SGBotMath::StepRecoilDebt(0.3f, -0.5f, 0.f, 0.5f, false), 0.f, 1e-6f);
+		TestEqual(TEXT("sideways debt, the other sign"), SGBotMath::StepRecoilDebt(-0.3f, 0.5f, 0.f, 0.5f, false), 0.f, 1e-6f);
+		// Found in the soaks: with the debt already paid, the weapon's recovery became debt the other
+		// way and the view sagged up to 1.4 degrees under the target after a burst.
+		TestEqual(TEXT("recovery with nothing owed is not debt"), SGBotMath::StepRecoilDebt(0.f, -0.5f, 0.f, 0.5f, false), 0.f, 1e-6f);
+		TestEqual(TEXT("settling the same way as the debt adds nothing"), SGBotMath::StepRecoilDebt(0.4f, 0.2f, 0.f, 0.5f, false), 0.4f, 1e-6f);
+		{
+			// A whole recovery, frame by frame, never takes the debt below zero.
+			float Owed = 0.2f;
+			for (int32 Frame = 0; Frame < 60; ++Frame)
+			{
+				Owed = SGBotMath::StepRecoilDebt(Owed, -0.05f, 1.f / 60.f, 0.5f, false);
+				TestTrue(TEXT("never below zero through a recovery"), Owed >= 0.f);
+			}
+		}
+		// A shot's kick is debt whichever way it goes (the yaw pattern goes both ways).
+		TestEqual(TEXT("a kick the other way is still a kick"), SGBotMath::StepRecoilDebt(0.f, -0.5f, 0.f, 0.5f, true), -0.5f, 1e-6f);
+		TestEqual(TEXT("a kick across zero"), SGBotMath::StepRecoilDebt(-0.3f, 0.5f, 0.f, 0.5f, true), 0.2f, 1e-6f);
 	}
 
 	// Choosing a target.

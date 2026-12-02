@@ -49,14 +49,24 @@ float SGBotMath::RecoilDebtSeconds(float RecoilControl)
 	return 0.12f / FMath::Clamp(RecoilControl, 0.05f, 1.f);
 }
 
-float SGBotMath::StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl)
+float SGBotMath::StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl, bool bFromShot)
 {
-	float Next = Debt + Kick;
-	// The weapon handing kick back cancels debt; it is not a kick the other way.
-	if (Debt * Kick < 0.f && Debt * Next < 0.f)
+	float Next = Debt;
+	if (bFromShot)
 	{
-		Next = 0.f;
+		Next = Debt + Kick;
 	}
+	else if (Debt * Kick < 0.f)
+	{
+		// The weapon handing kick back cancels debt, down to nothing and no further.
+		Next = Debt + Kick;
+		if (Debt * Next < 0.f)
+		{
+			Next = 0.f;
+		}
+	}
+	// Otherwise the weapon is settling by more than the bot still owes: that is not a kick, and not
+	// the bot's to pay back.
 	return DeltaTime > 0.f ? Next * FMath::Exp(-DeltaTime / RecoilDebtSeconds(RecoilControl)) : Next;
 }
 

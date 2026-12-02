@@ -112,6 +112,9 @@ void ASGBotController::OnPossess(APawn* InPawn)
 	WaitUntil = NextRepathTime = NextGoalChangeTime = NextCoverSearchTime = FaceUntil = 0.0;
 	RecoilDebt = FVector2D::ZeroVector;
 	bHasLastSetView = false;
+	AimSeenShots = 0;
+	LastShotSeenTime = -1e9;
+	LookSoundUntil = AfterBurstUntil = 0.0;
 	GetWorldTimerManager().ClearTimer(LostPawnTimer);
 	bFiring = false;
 	NextBurstTime = 0.0;
@@ -533,6 +536,11 @@ void ASGBotController::HandleDamaged(AActor* Victim, float Amount, AController* 
 	}
 	LastDamageTime = GetWorld()->GetTimeSeconds();
 	Flinch = Tuning.FlinchDeg;
+	if (ASGBotController* Other = Cast<ASGBotController>(DamageInstigator); Other && Other != this && !SGBotMath::AreHostile(GetTeam(), Other->GetTeam()))
+	{
+		// A teammate's stray round: it counts among their hits, but not as shooting well.
+		Other->AddFriendlyHit();
+	}
 	ASGCharacter* Shooter = DamageInstigator ? Cast<ASGCharacter>(DamageInstigator->GetPawn()) : nullptr;
 	if (Shooter && IsHostile(Shooter))
 	{
@@ -544,7 +552,8 @@ void ASGBotController::HandleDamaged(AActor* Victim, float Amount, AController* 
 void ASGBotController::HandleDeath(AActor* Victim, AController* Killer)
 {
 	++Score.Deaths;
-	UE_LOG(LogSGBots, Log, TEXT("BOT %s died in %s, killed by %s"), *GetNameSafe(Victim), BotStateName(State), Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("nobody"));
+	UE_LOG(LogSGBots, Log, TEXT("BOT %s died in %s, killed by %s team=%d killerTeam=%d"), *GetNameSafe(Victim), BotStateName(State),
+		Killer ? *GetNameSafe(Killer->GetPawn()) : TEXT("nobody"), int32(GetTeam()), Killer ? int32(GetTeamOf(Killer)) : -1);
 	// The start for the next life is chosen when the game mode respawns the bot (ISGBotProvider::PrepareRespawn),
 	// from where everyone is then, not from where they are now.
 }
@@ -605,7 +614,7 @@ void ASGBotController::EnterCombat(FKnown& Enemy)
 	// Where the fight is, for whichever state comes next (Hunt goes there, a failed hunt searches there).
 	GoalLocation = Enemy.Location;
 	// Shot at by someone it cannot see: get out of the line of fire first.
-	if (!Enemy.bVisible && Now - LastUnderFireTime < 1.0 && TryEnterCover(TEXT("shot at from out of sight")))
+	if (!Enemy.bVisible && Now - LastUnderFireTime < 1.0 && TryEnterCover(TEXT("shot at from out of sight"), Tuning.CoverSearchRadiusCm))
 	{
 		return;
 	}
@@ -614,7 +623,8 @@ void ASGBotController::EnterCombat(FKnown& Enemy)
 		SetState(ESGBotState::Hunt, TEXT("enemy known, out of sight"));
 		return;
 	}
-	if (bFreshFight && Random.FRand() < Tuning.CoverSeeking && TryEnterCover(TEXT("fight started")))
+	// Only cover that is a step away: running for it with the enemy already looking gets a bot shot in the back.
+	if (bFreshFight && Random.FRand() < Tuning.CoverSeeking && TryEnterCover(TEXT("fight started"), Tuning.FightCoverRadiusCm))
 	{
 		return;
 	}
@@ -677,12 +687,20 @@ void ASGBotController::TickState(float DeltaSeconds)
 		{
 			EnterCombat(*Enemy);
 		}
-		else if (bHasSound && Now - SoundTime >= Tuning.ReactionSeconds)
+		else if (bHasSound && Now - SoundTime >= Tuning.ReactionSeconds && FVector::Dist(SoundLocation, SearchAround) > 800.f)
 		{
 			SetState(ESGBotState::Investigate, TEXT("heard something"));
 		}
 		else
 		{
+			if (bHasSound && Now - SoundTime >= Tuning.ReactionSeconds)
+			{
+				// More noise from the place it is already searching: look that way and carry on,
+				// not walk to it all over again.
+				LookSound = SoundLocation;
+				LookSoundUntil = Now + 1.0;
+				bHasSound = false;
+			}
 			TickSearch();
 		}
 		break;
@@ -791,7 +809,7 @@ void ASGBotController::TickEngage(float DeltaSeconds)
 		SetState(ESGBotState::Hunt, TEXT("lost sight"));
 		return;
 	}
-	if (WantsCover() && TryEnterCover(TEXT("reloading or hurt")))
+	if (WantsCover() && TryEnterCover(TEXT("reloading or hurt"), Tuning.CoverSearchRadiusCm))
 	{
 		return;
 	}
@@ -858,7 +876,7 @@ bool ASGBotController::WantsCover() const
 	return Health->GetHealth() < Health->GetMaxHealth() * Tuning.CoverHealthFraction && Now - LastDamageTime < 1.5 && Now - LastCoverTime > 6.0;
 }
 
-bool ASGBotController::TryEnterCover(const TCHAR* Why)
+bool ASGBotController::TryEnterCover(const TCHAR* Why, float MaxRadiusCm)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	NextCoverSearchTime = Now + 1.5;
@@ -870,7 +888,7 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why)
 	const bool bEnemyVisible = Enemy->bVisible;
 	FVector Cover, Peek;
 	bool bPeek = false;
-	if (!FindCover(Enemy->Location + FVector(0, 0, EyeAboveCentre), Cover, Peek, bPeek))
+	if (!FindCover(Enemy->Location + FVector(0, 0, EyeAboveCentre), MaxRadiusCm, Cover, Peek, bPeek))
 	{
 		return false;
 	}
@@ -878,7 +896,7 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why)
 	CoverPoint = Cover;
 	PeekPoint = Peek;
 	bHasPeek = bPeek;
-	CoverPhase = ECoverPhase::Moving;
+	SetCoverPhase(ECoverPhase::Moving);
 	BlindPeeks = 0;
 	// Run for it when it is far; close by, back into it facing the enemy.
 	if (!MoveToPoint(Cover, FVector::Dist2D(GetFeet(), Cover) > 500.f))
@@ -890,7 +908,17 @@ bool ASGBotController::TryEnterCover(const TCHAR* Why)
 	return true;
 }
 
-bool ASGBotController::FindCover(const FVector& ThreatEye, FVector& OutCover, FVector& OutPeek, bool& bOutHasPeek) const
+void ASGBotController::SetCoverPhase(ECoverPhase NewPhase)
+{
+	CoverPhase = NewPhase;
+	if (USGBotSubsystem::IsLogEnabled())
+	{
+		UE_LOG(LogSGBots, Log, TEXT("BOT %s cover%s"), *GetNameSafe(Bot), NewPhase == ECoverPhase::Moving ? TEXT(":moving") : NewPhase == ECoverPhase::Holding ? TEXT(":holding")
+			: NewPhase == ECoverPhase::PeekOut ? TEXT(":peek-out") : NewPhase == ECoverPhase::Peeking ? TEXT(":peeking") : TEXT(":peek-back"));
+	}
+}
+
+bool ASGBotController::FindCover(const FVector& ThreatEye, float MaxRadiusCm, FVector& OutCover, FVector& OutPeek, bool& bOutHasPeek) const
 {
 	// Sample the floor around the bot for places the enemy cannot see a standing person, and prefer
 	// near ones with a step to the side from which the enemy can be seen: somewhere to fight from,
@@ -911,7 +939,7 @@ bool ASGBotController::FindCover(const FVector& ThreatEye, FVector& OutCover, FV
 	constexpr int32 Spokes = 12;
 	for (const float Radius : Radii)
 	{
-		if (Radius > Tuning.CoverSearchRadiusCm)
+		if (Radius > FMath::Min(MaxRadiusCm, Tuning.CoverSearchRadiusCm))
 		{
 			break;
 		}
@@ -1009,7 +1037,7 @@ void ASGBotController::TickCover()
 	case ECoverPhase::Moving:
 		if (bMoveArrived)
 		{
-			CoverPhase = ECoverPhase::Holding;
+			SetCoverPhase(ECoverPhase::Holding);
 			CoverPhaseUntil = Now + Random.FRandRange(Tuning.HoldSecondsMin, Tuning.HoldSecondsMax);
 		}
 		else if (!IsMoving())
@@ -1033,7 +1061,7 @@ void ASGBotController::TickCover()
 		{
 			if (bHasPeek && BlindPeeks < 2 && MoveToPoint(PeekPoint, false))
 			{
-				CoverPhase = ECoverPhase::PeekOut;
+				SetCoverPhase(ECoverPhase::PeekOut);
 				bSawTargetThisPeek = false;
 			}
 			else
@@ -1048,13 +1076,13 @@ void ASGBotController::TickCover()
 		if (bMoveArrived || Enemy->bVisible)
 		{
 			StopMove();
-			CoverPhase = ECoverPhase::Peeking;
+			SetCoverPhase(ECoverPhase::Peeking);
 			CoverPhaseUntil = Now + Random.FRandRange(Tuning.PeekSecondsMin, Tuning.PeekSecondsMax);
 		}
 		else if (!IsMoving())
 		{
 			bHasPeek = false;
-			CoverPhase = ECoverPhase::Holding;
+			SetCoverPhase(ECoverPhase::Holding);
 			CoverPhaseUntil = Now + 0.5;
 		}
 		break;
@@ -1066,10 +1094,10 @@ void ASGBotController::TickCover()
 		if (Now >= CoverPhaseUntil || bHit || bReloading || Ammo <= 0)
 		{
 			BlindPeeks = bSawTargetThisPeek ? 0 : BlindPeeks + 1;
-			CoverPhase = ECoverPhase::PeekBack;
+			SetCoverPhase(ECoverPhase::PeekBack);
 			if (!MoveToPoint(CoverPoint, false))
 			{
-				CoverPhase = ECoverPhase::Holding;
+				SetCoverPhase(ECoverPhase::Holding);
 				CoverPhaseUntil = Now + Random.FRandRange(Tuning.HoldSecondsMin, Tuning.HoldSecondsMax);
 			}
 		}
@@ -1080,7 +1108,7 @@ void ASGBotController::TickCover()
 		if (bMoveArrived || !IsMoving())
 		{
 			StopMove();
-			CoverPhase = ECoverPhase::Holding;
+			SetCoverPhase(ECoverPhase::Holding);
 			CoverPhaseUntil = Now + Random.FRandRange(Tuning.HoldSecondsMin, Tuning.HoldSecondsMax);
 		}
 		break;
@@ -1101,7 +1129,7 @@ void ASGBotController::TickHunt()
 		SetState(ESGBotState::Engage, TEXT("found them"));
 		return;
 	}
-	if (WantsCover() && TryEnterCover(TEXT("reloading or hurt")))
+	if (WantsCover() && TryEnterCover(TEXT("reloading or hurt"), Tuning.CoverSearchRadiusCm))
 	{
 		return;
 	}
@@ -1143,6 +1171,7 @@ void ASGBotController::TickHunt()
 void ASGBotController::BeginSearch(const FVector& Around)
 {
 	SetState(ESGBotState::Search, TEXT("nothing here"));
+	SearchAround = Around;
 	SearchPoints.Reset();
 	if (UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
 	{
@@ -1164,6 +1193,10 @@ void ASGBotController::GiveUpRoute(const FVector& Goal)
 	{
 		Around = Bot->GetActorLocation();
 	}
+	if (USGBotSubsystem::IsLogEnabled())
+	{
+		UE_LOG(LogSGBots, Log, TEXT("BOT %s no route to %s from %s in %s: searching near %s"), *GetNameSafe(Bot), *Goal.ToCompactString(), *Bot->GetActorLocation().ToCompactString(), BotStateName(State), *Around.ToCompactString());
+	}
 	BeginSearch(Around);
 	FacePoint = Goal;
 	FaceUntil = GetWorld()->GetTimeSeconds() + 1.2;
@@ -1177,6 +1210,10 @@ void ASGBotController::TickSearch()
 		// Could not get to where it wanted to look: look from here first.
 		LookAt(FacePoint);
 		return;
+	}
+	if (Now < LookSoundUntil)
+	{
+		LookAt(LookSound + FVector(0, 0, 40.f));
 	}
 	if (IsMoving())
 	{
@@ -1224,10 +1261,15 @@ bool ASGBotController::FindPath(const FVector& From, const FVector& To, TArray<F
 	{
 		return false;
 	}
-	// Both ends may be given at floor or capsule-centre height.
-	const FVector Extent(120.f, 120.f, 250.f);
+	// Both ends may be given at floor or capsule-centre height. The floor the point stands on is
+	// looked for first, within reach of a capsule's height; only then further up and down, or a
+	// point under a low roof could be taken for a point on top of it.
+	const auto Project = [NavSys](const FVector& Point, FNavLocation& Out)
+	{
+		return NavSys->ProjectPointToNavigation(Point, Out, FVector(120.f, 120.f, 110.f)) || NavSys->ProjectPointToNavigation(Point, Out, FVector(120.f, 120.f, 250.f));
+	};
 	FNavLocation Start, End;
-	if (!NavSys->ProjectPointToNavigation(From, Start, Extent) || !NavSys->ProjectPointToNavigation(To, End, Extent))
+	if (!Project(From, Start) || !Project(To, End))
 	{
 		return false;
 	}
@@ -1340,6 +1382,12 @@ void ASGBotController::TickMove(float DeltaSeconds)
 		if (FVector::Dist2D(Here, StuckCheckLocation) < 30.f)
 		{
 			++StuckCount;
+			if (USGBotSubsystem::IsLogEnabled() && StuckCount >= 2)
+			{
+				UE_LOG(LogSGBots, Log, TEXT("BOT %s stuck %d in %s at %s going to %s, next point %d of %d %s: %s"), *GetNameSafe(Bot), StuckCount, BotStateName(State), *Here.ToCompactString(), *MoveGoal.ToCompactString(),
+					PathIndex, PathPoints.Num(), PathPoints.IsValidIndex(PathIndex) ? *PathPoints[PathIndex].ToCompactString() : TEXT("none"),
+					StuckCount == 2 ? TEXT("hop") : StuckCount >= 6 ? TEXT("giving up the move") : TEXT("routing again"));
+			}
 			if (StuckCount == 2)
 			{
 				Bot->Jump();
@@ -1381,15 +1429,25 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	// recovery after a burst handing some of that back. The bot does not cancel a kick the instant it
 	// happens. It owes it ("debt") and pulls it back over a time its RecoilControl sets, so sustained
 	// fire climbs, and climbs more for a worse shot. Without the debt is where the bot means to point.
-	FVector2D Kicked = RecoilDebt;
-	if (bHasLastSetView)
+	//
+	// Only movement soon after a shot is a kick. Later the weapon is settling: that cancels what is
+	// still owed and is otherwise undone at once, as it would never have happened to a player whose
+	// pull the weapon had seen (it only sees net movement, so a bot steering up while paying down is
+	// not credited, and without this its view sagged under the target after every burst).
+	const USGHitscanWeaponComponent* AimWeapon = Bot->GetWeapon();
+	if (const int32 ShotsNow = AimWeapon->GetClientStats().ShotsFired; ShotsNow != AimSeenShots)
 	{
-		Kicked.X = SGBotMath::StepRecoilDebt(float(RecoilDebt.X), FRotator::NormalizeAxis(View.Pitch - LastSetView.Pitch), 0.f, Tuning.RecoilControl);
-		Kicked.Y = SGBotMath::StepRecoilDebt(float(RecoilDebt.Y), FRotator::NormalizeAxis(View.Yaw - LastSetView.Yaw), 0.f, Tuning.RecoilControl);
+		AimSeenShots = ShotsNow;
+		LastShotSeenTime = Now;
 	}
-	FRotator Steered(View.Pitch - Kicked.X, FRotator::NormalizeAxis(View.Yaw - Kicked.Y), 0.f);
-	RecoilDebt.X = SGBotMath::StepRecoilDebt(float(Kicked.X), 0.f, DeltaSeconds, Tuning.RecoilControl);
-	RecoilDebt.Y = SGBotMath::StepRecoilDebt(float(Kicked.Y), 0.f, DeltaSeconds, Tuning.RecoilControl);
+	const bool bFromShot = Now - LastShotSeenTime < AimWeapon->GetStats().RecoilRecoveryDelay;
+	const FVector2D Moved = bHasLastSetView ? FVector2D(FRotator::NormalizeAxis(View.Pitch - LastSetView.Pitch), FRotator::NormalizeAxis(View.Yaw - LastSetView.Yaw)) : FVector2D::ZeroVector;
+	// Where the bot was steering is untouched by anything the weapon did.
+	FRotator Steered(View.Pitch - (RecoilDebt.X + Moved.X), FRotator::NormalizeAxis(View.Yaw - (RecoilDebt.Y + Moved.Y)), 0.f);
+	const float OwedPitch = SGBotMath::StepRecoilDebt(float(RecoilDebt.X), float(Moved.X), 0.f, Tuning.RecoilControl, bFromShot);
+	const float OwedYaw = SGBotMath::StepRecoilDebt(float(RecoilDebt.Y), float(Moved.Y), 0.f, Tuning.RecoilControl, bFromShot);
+	RecoilDebt.X = SGBotMath::StepRecoilDebt(OwedPitch, 0.f, DeltaSeconds, Tuning.RecoilControl);
+	RecoilDebt.Y = SGBotMath::StepRecoilDebt(OwedYaw, 0.f, DeltaSeconds, Tuning.RecoilControl);
 	BurstPeakClimb = FMath::Max(BurstPeakClimb, float(RecoilDebt.X));
 
 	AimErrorScale = FMath::FInterpConstantTo(AimErrorScale, 1.f, DeltaSeconds, FMath::Max(0.f, Tuning.AimErrorFirstScale - 1.f) / FMath::Max(0.05f, Tuning.AimSettleSeconds));
@@ -1505,7 +1563,28 @@ void ASGBotController::TickAim(float DeltaSeconds)
 	LastSetView = GetControlRotation();
 	bHasLastSetView = true;
 
+	if (AfterBurstUntil > 0.0)
+	{
+		AfterBurstMinDebt = FMath::Min(AfterBurstMinDebt, float(RecoilDebt.X));
+		AfterBurstMinPitchOff = FMath::Min(AfterBurstMinPitchOff, FRotator::NormalizeAxis(float(View.Pitch) - float(Desired.Pitch)));
+		if (Now >= AfterBurstUntil)
+		{
+			LogAfterBurst();
+		}
+	}
+
 	Bot->SetAiming(bWantsAds);
+}
+
+void ASGBotController::LogAfterBurst()
+{
+	// minPitchOff is the lowest the view got relative to where the bot meant to point, in the second
+	// after a burst (or until the next one): well below zero would mean the weapon's recovery dragged it under.
+	if (AfterBurstUntil > 0.0 && USGBotSubsystem::IsBurstLogEnabled())
+	{
+		UE_LOG(LogSGBots, Log, TEXT("BOTAIM %s %s after burst shots=%d minClimb=%.2f minPitchOff=%.2f"), *GetNameSafe(Bot), *Profile, AfterBurstShots, AfterBurstMinDebt, AfterBurstMinPitchOff);
+	}
+	AfterBurstUntil = 0.0;
 }
 
 bool ASGBotController::IsFriendInLineOfFire(const FVector& From, const FVector& To) const
@@ -1563,8 +1642,16 @@ void ASGBotController::TickTrigger()
 			if (USGBotSubsystem::IsBurstLogEnabled())
 			{
 				const float Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(GetControlRotation().Vector(), DesiredAim.Vector())), -1.f, 1.f)));
-				UE_LOG(LogSGBots, Log, TEXT("BOTAIM %s burst shots=%d of %d range=%.0f climb=%.2f peakClimb=%.2f yawDebt=%.2f offAim=%.2f why=%s"), *GetNameSafe(Bot), Fired, BurstShotsLeft, AimDistance,
+				UE_LOG(LogSGBots, Log, TEXT("BOTAIM %s %s burst shots=%d of %d hits=%d range=%.0f climb=%.2f peakClimb=%.2f yawDebt=%.2f offAim=%.2f why=%s"), *GetNameSafe(Bot), *Profile, Fired, BurstShotsLeft, Weapon->GetClientStats().ConfirmedHits - BurstStartHits, AimDistance,
 					RecoilDebt.X, BurstPeakClimb, RecoilDebt.Y, Off, Fired >= BurstShotsLeft ? TEXT("done") : bReloading || Ammo <= 0 ? TEXT("empty") : TEXT("off target"));
+			}
+			if (Enemy && Enemy->bVisible)
+			{
+				// Watch the view through the weapon's recovery, while there is still a target to measure against.
+				AfterBurstUntil = Now + 1.0;
+				AfterBurstShots = Fired;
+				AfterBurstMinDebt = float(RecoilDebt.X);
+				AfterBurstMinPitchOff = 0.f;
 			}
 			const float Range = FMath::Clamp(AimDistance / 4000.f, 0.f, 1.f);
 			NextBurstTime = Now + FMath::Lerp(Tuning.BurstPauseNear, Tuning.BurstPauseFar, Range) * Random.FRandRange(0.7f, 1.4f);
@@ -1576,7 +1663,9 @@ void ASGBotController::TickTrigger()
 		SGBotMath::BurstShots(AimDistance, Min, Max);
 		BurstShotsLeft = Random.RandRange(Min, Max);
 		BurstStartShots = Weapon->GetClientStats().ShotsFired;
+		BurstStartHits = Weapon->GetClientStats().ConfirmedHits;
 		BurstPeakClimb = float(RecoilDebt.X);
+		LogAfterBurst();
 		Weapon->StartFire();
 		bFiring = true;
 	}

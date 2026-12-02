@@ -31,7 +31,10 @@ struct FSGBotScore
 	int32 Kills = 0;
 	int32 Deaths = 0;
 	int32 Shots = 0;
+	/** Rounds that hit anyone. */
 	int32 Hits = 0;
+	/** Of those, rounds that hit a bot on its own team (there is no friendly-fire rule yet). */
+	int32 FriendlyHits = 0;
 };
 
 /**
@@ -68,6 +71,7 @@ public:
 	FString Describe() const;
 	/** The bot killed an enemy (USGBotSubsystem counts them; kills of its own side do not score). */
 	void AddKill() { ++Score.Kills; }
+	void AddFriendlyHit() { ++Score.FriendlyHits; }
 
 	virtual void Tick(float DeltaSeconds) override;
 	/** A bot outlives a pawn that is destroyed under it (out of the world, say) and asks for a new one. */
@@ -142,10 +146,11 @@ private:
 	void TickCover();
 	void TickHunt();
 	void TickSearch();
+	void SetCoverPhase(ECoverPhase NewPhase);
 	bool WantsCover() const;
-	/** Finds cover from the current target and starts moving to it. */
-	bool TryEnterCover(const TCHAR* Why);
-	bool FindCover(const FVector& ThreatEye, FVector& OutCover, FVector& OutPeek, bool& bOutHasPeek) const;
+	/** Finds cover from the current target, no further away than MaxRadiusCm, and starts moving to it. */
+	bool TryEnterCover(const TCHAR* Why, float MaxRadiusCm);
+	bool FindCover(const FVector& ThreatEye, float MaxRadiusCm, FVector& OutCover, FVector& OutPeek, bool& bOutHasPeek) const;
 	void BeginSearch(const FVector& Around);
 	/** No route to Goal: look at it, then search around the nearest place the bot can get to. */
 	void GiveUpRoute(const FVector& Goal);
@@ -220,6 +225,10 @@ private:
 	/** Somewhere the bot could not get to: it looks that way before searching. */
 	FVector FacePoint = FVector::ZeroVector;
 	double FaceUntil = 0.0;
+	/** Where the search is centred. A sound from about there is looked at, not walked to again. */
+	FVector SearchAround = FVector::ZeroVector;
+	FVector LookSound = FVector::ZeroVector;
+	double LookSoundUntil = 0.0;
 
 	// Engage movement
 	float StrafeDirection = 0.f;
@@ -260,15 +269,25 @@ private:
 	/** The view as this controller last set it; what it has moved by since is the weapon's doing. */
 	FRotator LastSetView = FRotator::ZeroRotator;
 	bool bHasLastSetView = false;
+	/** The weapon's shot count when the aim last looked, and when it last went up: view movement soon after a shot is its kick. */
+	int32 AimSeenShots = 0;
+	double LastShotSeenTime = -1e9;
 
 	// Trigger
 	bool bFiring = false;
 	int32 BurstShotsLeft = 0;
 	int32 BurstStartShots = 0;
+	int32 BurstStartHits = 0;
 	double NextBurstTime = 0.0;
 	double OffTargetSince = -1.0;
 	/** Highest climb during the current burst, for the burst log. */
 	float BurstPeakClimb = 0.f;
+	/** For the burst log: the second after a burst, in which the weapon's recovery must not pull the view under the target. */
+	double AfterBurstUntil = 0.0;
+	int32 AfterBurstShots = 0;
+	float AfterBurstMinDebt = 0.f;
+	float AfterBurstMinPitchOff = 0.f;
+	void LogAfterBurst();
 	FTimerHandle LostPawnTimer;
 
 	// Shots and hits from finished lives (the current life's are read from the weapon), kills and deaths in all.

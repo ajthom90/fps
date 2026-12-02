@@ -27,7 +27,15 @@ namespace SGBotsCVars
 		TEXT("Server: split the starting bots over this many teams (1: all against the players; 2: bots also fight each other; 0: free-for-all)."));
 	static FString Profile = TEXT("Regular");
 	static FAutoConsoleVariableRef CVarProfile(TEXT("sg.Bots.Profile"), Profile,
-		TEXT("Server: skill profile for new bots, a file under Content/Data/Tuning/Bots (Recruit, Regular, Veteran)."));
+		TEXT("Server: skill profile for new bots, a file under Content/Data/Tuning/Bots (Recruit, Regular, Veteran). For the starting bots, a list split with / gives each team its own: Recruit/Veteran is team 1 Recruits against team 2 Veterans."));
+
+	/** The profile for the Index-th team of starting bots (0-based): sg.Bots.Profile, or its Index-th entry when it is a list. */
+	static FString ProfileForTeam(int32 Index)
+	{
+		TArray<FString> Names;
+		Profile.ParseIntoArray(Names, TEXT("/"));
+		return Names.Num() > 0 ? Names[Index % Names.Num()].TrimStartAndEnd() : Profile;
+	}
 	static int32 Debug = 0;
 	static FAutoConsoleVariableRef CVarDebug(TEXT("sg.Bots.Debug"), Debug,
 		TEXT("Listen host or standalone: draw each bot's state, route, cover and where it believes its enemies are."));
@@ -53,7 +61,7 @@ namespace SGBotsCVars
 			if (USGBotSubsystem* Bots = Get(World))
 			{
 				const int32 Number = Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 1;
-				const FString Name = Args.Num() > 1 ? Args[1] : Profile;
+				const FString Name = Args.Num() > 1 ? Args[1] : ProfileForTeam(0);
 				const int32 Team = Args.Num() > 2 ? FCString::Atoi(*Args[2]) : 1;
 				Bots->AddBots(Number, Name, uint8(FMath::Clamp(Team, 0, 255)));
 			}
@@ -129,14 +137,14 @@ void USGBotSubsystem::AddStartupBots()
 	const int32 Teams = SGBotsCVars::Teams;
 	if (Teams <= 0)
 	{
-		AddBots(Total, SGBotsCVars::Profile, SGBotMath::NoTeam);
+		AddBots(Total, SGBotsCVars::ProfileForTeam(0), SGBotMath::NoTeam);
 		return;
 	}
 	// Team 1 first, so with one team they all oppose the players (team 0).
 	for (int32 Team = 1; Team <= Teams; ++Team)
 	{
 		const int32 Share = Total / Teams + (Team <= Total % Teams ? 1 : 0);
-		AddBots(Share, SGBotsCVars::Profile, uint8(FMath::Min(Team, 254)));
+		AddBots(Share, SGBotsCVars::ProfileForTeam(Team - 1), uint8(FMath::Min(Team, 254)));
 	}
 }
 
@@ -232,7 +240,7 @@ void USGBotSubsystem::LogStats() const
 		if (IsValid(Bot))
 		{
 			const FSGBotScore Score = Bot->GetScore();
-			UE_LOG(LogSGBots, Log, TEXT("BOTSTATS kills=%d deaths=%d shots=%d hits=%d at=%s %s"), Score.Kills, Score.Deaths, Score.Shots, Score.Hits,
+			UE_LOG(LogSGBots, Log, TEXT("BOTSTATS bot=%s kills=%d deaths=%d shots=%d hits=%d friendlyHits=%d at=%s %s"), *Bot->GetName(), Score.Kills, Score.Deaths, Score.Shots, Score.Hits, Score.FriendlyHits,
 				Bot->GetPawn() ? *Bot->GetPawn()->GetActorLocation().ToCompactString() : TEXT("none"), *Bot->Describe());
 		}
 	}

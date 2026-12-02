@@ -85,6 +85,8 @@ struct FSGBotTuning
 	/** Below this share of health, being hit sends the bot to cover. */
 	UPROPERTY() float CoverHealthFraction = 0.5f;
 	UPROPERTY() float CoverSearchRadiusCm = 1500.f;
+	/** At the start of a fight the bot only takes cover this close: a step aside, not a run with its back turned. */
+	UPROPERTY() float FightCoverRadiusCm = 600.f;
 	/** Time behind cover between peeks, and time out of cover per peek (min, max). */
 	UPROPERTY() float HoldSecondsMin = 0.8f;
 	UPROPERTY() float HoldSecondsMax = 2.2f;
@@ -135,11 +137,12 @@ namespace SGBotMath
 
 	/**
 	 * The recoil a bot has not yet countered ("debt", degrees on one view axis) after one frame:
-	 * Kick is how far the weapon moved the view since the last frame (negative when the weapon's own
-	 * recovery gives some back), and the rest decays over RecoilDebtSeconds. Recovery can cancel
-	 * debt but never turns it into a pull the other way.
+	 * Kick is how far the weapon moved the view since the last frame, and the rest decays over
+	 * RecoilDebtSeconds. bFromShot says the movement is a shot's kick; when it is not (the weapon
+	 * settling back after a burst), it can cancel debt but never becomes debt the other way, or the
+	 * view would sag under the target after every burst.
 	 */
-	SGAI_API float StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl);
+	SGAI_API float StepRecoilDebt(float Debt, float Kick, float DeltaTime, float RecoilControl, bool bFromShot = true);
 
 	/**
 	 * Lower is the better target. Nearest first; someone in sight beats someone remembered, more so
