@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -53,8 +54,11 @@ void USGWeaponViewComponent::Setup(UCameraComponent* InCamera, UStaticMeshCompon
 bool USGWeaponViewComponent::IsLocallyControlled() const
 {
 	// The local human only: a bot is locally controlled on its server, but has no first-person view.
+	// Asked of the controller, not IsPlayerControlled(): that needs the PlayerState, which can reach a
+	// client after its controller does.
 	const APawn* Pawn = Cast<APawn>(GetOwner());
-	return Pawn && Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled();
+	const APlayerController* Player = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	return Player && Player->IsLocalController();
 }
 
 void USGWeaponViewComponent::BeginPlay()
