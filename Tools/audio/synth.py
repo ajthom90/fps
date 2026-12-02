@@ -11,7 +11,7 @@ same audio.
 Naming is the contract with SGAudio (SGAudioSubsystem.cpp): variations of one sound share a name
 and end in _01, _02, ...; loops have no number and are flagged in the manifest.
 
---reel also writes preview_reel.wav, a scripted mix of the sounds as the game layers them, for
+--reel also writes preview_reel.wav, a scripted mix of the sounds at the game's own levels, for
 listening without the engine.
 
 How the sounds are built
@@ -408,10 +408,11 @@ def impact_water(rng):
 def boot_strike(rng, weight):
     """Rubber-soled boot on something hard: low thud and a small click."""
     k = n_of(0.14)
-    thud = filt(rng.standard_normal(k) * decay(k, 0.018), lp(rng.uniform(190, 250)))
-    thud = thud / np.max(np.abs(thud)) + 0.6 * sweep(k, rng.uniform(95, 120), rng.uniform(62, 80), 0.02) * decay(k, 0.025)
+    # Kept out of the sub-bass: a step has to read on phone and TV speakers, and say what it landed on.
+    thud = filt(rng.standard_normal(k) * decay(k, 0.018), bp(70, rng.uniform(380, 520)))
+    thud = thud / np.max(np.abs(thud)) + 0.25 * sweep(k, rng.uniform(130, 160), rng.uniform(85, 100), 0.02) * decay(k, 0.022)
     click = filt(rng.standard_normal(k) * decay(k, 0.004), bp(1500, 5000), 0.01)
-    return weight * (thud + 0.3 * click / np.max(np.abs(click)))
+    return weight * (thud + 0.6 * click / np.max(np.abs(click)))
 
 
 def step_concrete(rng):
@@ -424,29 +425,29 @@ def step_concrete(rng):
     k = n_of(0.16)
     crackle = np.abs(filt(rng.standard_normal(k), lp(900), 0.01)) ** 2
     scuff = fade(filt(rng.standard_normal(k), bp(2000, 8000), 0.01) * hump(k, 0.02, 0.05) * crackle / crackle.max(), 0, 0.04)
-    add(x, scuff, n_of(0.01), rng.uniform(0.25, 0.45) / np.max(np.abs(scuff)))
+    add(x, scuff, n_of(0.01), rng.uniform(0.5, 0.8) / np.max(np.abs(scuff)))
     return norm(fade(x), 0.8)
 
 
 def step_steel(rng):
     n = n_of(0.5)
     x = np.zeros(n)
-    add(x, boot_strike(rng, 0.8), 0)
+    add(x, boot_strike(rng, 0.45), 0)
     toe = n_of(rng.uniform(0.07, 0.11))
-    add(x, boot_strike(rng, 0.35), toe)
+    add(x, boot_strike(rng, 0.2), toe)
     # The plate itself: inharmonic partials that ring on.
     f0 = rng.uniform(140, 195)
     ratios = np.array([1, 2.3, 3.9, 5.6, 8.1, 10.9, 14.2]) * rng.uniform(0.96, 1.04, 7)
     taus = np.array([0.11, 0.095, 0.08, 0.065, 0.05, 0.04, 0.03]) * rng.uniform(0.8, 1.2)
     amps = rng.uniform(0.5, 1.0, 7) / np.arange(1, 8) ** 0.7
     ring = modes(n, f0 * ratios, taus, amps, rng)
-    add(x, ring, 0, 0.35 / np.max(np.abs(ring)))
-    add(x, ring, toe, 0.15 / np.max(np.abs(ring)))
+    add(x, ring, 0, 0.6 / np.max(np.abs(ring)))
+    add(x, ring, toe, 0.25 / np.max(np.abs(ring)))
     k = n_of(0.2)
     clank = filt(rng.standard_normal(k) * decay(k, 0.03), bp(300, 3000))
-    add(x, clank, 0, 0.35 / np.max(np.abs(clank)))
+    add(x, clank, 0, 0.5 / np.max(np.abs(clank)))
     # Grating rattling in its frame.
-    for at, gain in ((0.018, 0.25), (toe / SR + 0.015, 0.15)):
+    for at, gain in ((0.018, 0.45), (toe / SR + 0.015, 0.3)):
         k = n_of(0.1)
         rattle = modes(k, rng.uniform(2000, 5200, 4), rng.uniform(0.012, 0.03, 4), rng.uniform(0.4, 1, 4), rng)
         add(x, rattle, n_of(at), gain / np.max(np.abs(rattle)))
@@ -485,13 +486,13 @@ def land(rng, surface):
     gap = n_of(rng.uniform(0.018, 0.035))
     k = n_of(0.25)
     for at in (0, gap):
-        thud = filt(rng.standard_normal(k) * decay(k, 0.035), lp(170))
-        add(x, 1.3 * thud / np.max(np.abs(thud)) + 0.8 * sweep(k, 100, 55, 0.03) * decay(k, 0.045), at)
+        thud = filt(rng.standard_normal(k) * decay(k, 0.035), bp(60, 320))
+        add(x, 0.7 * thud / np.max(np.abs(thud)) + 0.3 * sweep(k, 120, 70, 0.03) * decay(k, 0.04), at)
     gear = filt(rng.standard_normal(n), bp(300, 2500)) * hump(n, 0.04, 0.09)
     add(x, gear, n_of(0.01), 0.18 / np.max(np.abs(gear)))
     extra = {"concrete": step_concrete, "steel": step_steel, "water": step_water}[surface](rng)
-    add(x, extra, 0, 0.8)
-    add(x, extra, gap, 0.6)
+    add(x, extra, 0, 1.0)
+    add(x, extra, gap, 0.8)
     return norm(fade(x, 0, 0.1), 0.92)
 
 
@@ -592,14 +593,14 @@ def amb_turbine(rng):
     t = secs(n)
     x = np.zeros(n)
     for k in range(1, 15):
-        a = 1.0 / k ** 1.2
+        a = 1.0 / k ** 0.7
         x += a * np.sin(2 * np.pi * (50.0 * k * t + rng.random()))
         # A second rotor a hair off speed makes the hum beat slowly (whole cycles per loop).
         x += 0.5 * a * np.sin(2 * np.pi * ((50.0 * k + rng.integers(1, 4) / 6.0) * t + rng.random()))
     whine = np.sin(2 * np.pi * 650 * t) + 0.5 * np.sin(2 * np.pi * 1300 * t + 1.0)
-    x += 0.12 * whine * (1 + 0.4 * np.sin(2 * np.pi * 6.5 * t))
+    x += 0.25 * whine * (1 + 0.4 * np.sin(2 * np.pi * 6.5 * t))
     x = x / np.sqrt(np.mean(x * x))
-    x += 0.35 * pnoise(n, rng, chain(bp(80, 1200), tilt(-3)))
+    x += 0.5 * pnoise(n, rng, chain(bp(80, 1200), tilt(-3)))
     return norm_rms(x, 0.16)
 
 
@@ -658,12 +659,12 @@ def thunder(rng):
     for _ in range(int(rng.integers(5, 10))):
         k = n_of(rng.uniform(1.5, 4.0))
         clap = filt(rng.standard_normal(k) * hump(k, rng.uniform(0.02, 0.15), rng.uniform(0.2, 0.9)),
-                    chain(lp(rng.uniform(180, 520)), tilt(-3)))
+                    chain(lp(rng.uniform(250, 700)), tilt(-1.5)))
         add(x, clap / np.max(np.abs(clap)), n_of(rng.uniform(0, 2.6)), rng.uniform(0.3, 1.0))
     sub = filt(rng.standard_normal(n), bp(25, 90)) * hump(n, 0.6, n / SR / 3.5)
     x += 0.6 * sub / np.max(np.abs(sub))
     x *= 1 + 0.4 * (plfo(n, rng, 20, 0.7, 2) - 0.5)
-    return norm(fade(filt(x, lp(500)), 0.15, 2.0), 0.85)
+    return norm(fade(filt(x, lp(900)), 0.15, 2.0), 0.85)
 
 
 # --------------------------------------------------------------------------- catalogue
@@ -715,6 +716,9 @@ def generate(only=None):
                 x = impact_steel(rng, ricochet=(i % 2 == 1))
             else:
                 x = fn(rng)
+            if count and abs(np.mean(x)) > 0.001:
+                # One-shots must not carry DC: it clicks when the sound starts and stops.
+                x = fade(x - np.mean(x), 0, 0.005)
             yield file_name, folder, count == 0, x
 
 
@@ -735,14 +739,15 @@ def write_wav(path, x):
 def resample(x, rate):
     """Plays x at a (possibly time-varying) speed, like the engine's pitch multiplier."""
     pos = np.cumsum(np.broadcast_to(rate, (len(rate),)) if np.ndim(rate) else np.full(int(len(x) / rate), rate))
-    pos = pos % (len(x) - 1)
+    pos = pos % len(x)
     i = pos.astype(int)
     frac = pos - i
-    return x[i] * (1 - frac) + x[i + 1] * frac
+    return x[i] * (1 - frac) + x[(i + 1) % len(x)] * frac
 
 
 def reel(sounds):
-    """About 50 s of the sounds layered the way SGAudio layers them."""
+    """About 50 s of the sounds layered with the game's own levels (SGAudioSubsystem.cpp), as the
+    local player hears them. No limiter: if this clips, so would the game."""
     s = sounds
     rng = np.random.default_rng(7)
     out = np.zeros(n_of(52))
@@ -754,67 +759,73 @@ def reel(sounds):
 
     def pick(name):
         keys = sorted(k for k in s if k.startswith(name + "_"))
-        return s[keys[rng.integers(0, len(keys))]] * rng.uniform(0.85, 1.0)
+        return s[keys[rng.integers(0, len(keys))]] * rng.uniform(0.9, 1.0)
+
+    def natural(dist, inner, falloff, db_at_max):
+        """The engine's NaturalSound falloff: linear in dB from the inner radius."""
+        return 10 ** (db_at_max * np.clip((dist - inner) / falloff, 0, 1) / 20.0)
 
     def shot(at, indoor, dist=0.0):
-        delay = dist / 343.0
-        near = max(0.0, 1 - dist / 120.0) ** 2
-        far = min(1.0, dist / 90.0) * (60.0 / max(dist, 60.0))
-        add(out, pick("Carbine_Close"), n_of(at + delay), 0.9 * near if dist else 0.9)
-        if not dist:
-            add(out, pick("Carbine_Mech"), n_of(at), 0.3)
-        tail = "Carbine_TailIndoor" if indoor else "Carbine_TailOutdoor"
-        add(out, pick(tail), n_of(at + delay), 0.5 * (near if dist else 1.0))
-        if dist:
-            add(out, pick("Carbine_Distant"), n_of(at + delay), 0.7 * far)
+        if not dist:                         # the player's own gun
+            add(out, pick("Carbine_Close"), n_of(at), 0.45)
+            add(out, pick("Carbine_Mech"), n_of(at), 0.18)
+            add(out, pick("Carbine_TailIndoor" if indoor else "Carbine_TailOutdoor"), n_of(at), 0.32 if indoor else 0.26)
+            return
+        late = at + dist / 343.0             # someone else's, heard late
+        near = natural(dist, 3, 140, -46)
+        add(out, pick("Carbine_Close"), n_of(late), 0.55 * near)
+        add(out, pick("Carbine_TailIndoor" if indoor else "Carbine_TailOutdoor"), n_of(late), (0.38 if indoor else 0.32) * near)
+        t = np.clip((dist - 40) / 70.0, 0, 1)
+        add(out, pick("Carbine_Distant"), n_of(late), 0.13 * t * t * (3 - 2 * t) * natural(dist, 40, 300, -30))
 
     # Outdoors: wind, rain, sea under everything.
-    loop("Amb_Wind", 0, 30, 0.55)
-    loop("Amb_Rain", 0, 30, 0.45)
-    loop("Amb_Sea", 0, 30, 0.5)
-    t = 1.5
+    loop("Amb_Wind", 0, 30, 0.4)
+    loop("Amb_Rain", 0, 30, 0.31)
+    loop("Amb_Sea", 0, 30, 0.45)
     for i in range(7):                       # run on concrete
-        add(out, pick("Step_Concrete"), n_of(t + i * 0.31), 0.35)
-    t = 4.0
+        add(out, pick("Step_Concrete"), n_of(1.5 + i * 0.31), 0.33)
     for i in range(7):                       # run on a steel catwalk
-        add(out, pick("Step_Steel"), n_of(t + i * 0.31), 0.35)
-    add(out, pick("Land_Steel"), n_of(6.5), 0.5)
+        add(out, pick("Step_Steel"), n_of(4.0 + i * 0.31), 0.33)
+    add(out, pick("Land_Steel"), n_of(6.5), 0.4)
     shot(7.5, False)                         # single shot, open air
     for i in range(8):                       # burst, open air
         shot(9.5 + i / 12.0, False)
-    add(out, s["Reload_MagOut_01"], n_of(11.4), 0.5)
-    add(out, s["Reload_MagIn_01"], n_of(12.3), 0.5)
-    add(out, s["Reload_Bolt_01"], n_of(12.9), 0.5)
-    for i in range(5):                       # incoming fire from 150 m: crack first, report after
+    add(out, s["Reload_MagOut_01"], n_of(11.4), 0.55)
+    add(out, s["Reload_MagIn_01"], n_of(12.3), 0.55)
+    add(out, s["Reload_Bolt_01"], n_of(12.9), 0.55)
+    for i in range(5):                       # incoming fire from 95 m: crack first, report after
         at = 14.5 + i / 12.0
-        add(out, pick("Bullet_Crack"), n_of(at), 0.8)
-        add(out, pick("Impact_Concrete" if i % 2 else "Impact_Steel"), n_of(at + 0.02), 0.4)
-        shot(at, False, 150.0)
-    for i in range(4):                       # a far-off exchange, 350 m
-        shot(17.5 + i * 0.22, False, 350.0)
-    add(out, s["Thunder_01"], n_of(19.5), 0.6)
-    # Shift warning: siren spins up, holds, spins down; then the Surge.
-    rate = np.concatenate([np.linspace(0.2, 1.0, n_of(3)) ** 0.7, np.ones(n_of(5)), np.linspace(1.0, 0.25, n_of(5))])
-    siren = resample(s["Siren_Loop"], rate) * np.concatenate([np.linspace(0, 1, n_of(1.5)), np.ones(n_of(8.5)), np.linspace(1, 0, n_of(3))])
-    add(out, siren, n_of(22), 0.45)
-    add(out, np.roll(siren, n_of(0.35)) * 0.4, n_of(22), 0.45)   # a second horn, 120 m further off
-    loop("Mover_Loop", 29, 5, 0.5, 0.3)
-    add(out, s["Mover_Stop_01"], n_of(34), 0.8)
+        add(out, pick("Bullet_Crack"), n_of(at), 0.6)
+        add(out, pick("Impact_Concrete" if i % 2 else "Impact_Steel"), n_of(at + 0.02), 0.3)
+        shot(at, False, 95.0)
+    for i in range(4):                       # someone firing 40 m away
+        shot(17.5 + i * 0.22, False, 40.0)
+    add(out, s["Thunder_01"], n_of(19.5), 0.5)
+    # Shift warning: siren spins up, drops back after a few seconds, runs down after T 0.
+    rate = np.concatenate([np.linspace(0.3, 1.0, n_of(3)) ** 0.7, np.ones(n_of(5)), np.linspace(1.0, 0.25, n_of(5))])
+    level = np.concatenate([np.linspace(0, 1, n_of(1)), np.ones(n_of(3)), np.linspace(1, 0.5, n_of(3)), np.full(n_of(1), 0.5),
+                            0.5 * (1 - np.linspace(0, 1, n_of(5)) ** 2)])
+    siren = resample(s["Siren_Loop"], rate) * level
+    add(out, siren, n_of(22), 0.6 * natural(60, 25, 150, -30))
+    add(out, siren, n_of(22.3), 0.6 * natural(110, 25, 150, -30))  # a second horn, further off
+    loop("Mover_Loop", 29, 5, 0.35, 0.3)
+    add(out, s["Mover_Stop_01"], n_of(34), 0.5)
     # Indoors: rain on the roof, the hall, the flood.
-    loop("Amb_RainRoof", 30, 21, 0.5)
-    loop("Amb_WaterSurge", 34, 17, 0.5, 3.0)
-    spin = resample(s["Amb_Turbine"], np.concatenate([np.linspace(0.3, 1.0, n_of(6)), np.ones(n_of(11))]))
+    loop("Amb_RainRoof", 30, 21, 0.35)
+    loop("Amb_WaterSurge", 34, 17, 0.4, 3.0)
+    spin = resample(s["Amb_Turbine"], np.concatenate([np.linspace(0.7, 1.0, n_of(8)), np.ones(n_of(9))]))
     add(out, fade(spin, 3.0, 2.0), n_of(34), 0.3)
     for i in range(8):                       # burst in the hall
         shot(37.5 + i / 12.0, True)
     for i in range(5):                       # ankle-deep
-        add(out, pick("Step_Water"), n_of(40.5 + i * 0.36), 0.4)
+        add(out, pick("Step_Water"), n_of(40.5 + i * 0.36), 0.3)
     for i in range(5):                       # waist-deep
-        add(out, pick("Step_Wade"), n_of(42.8 + i * 0.55), 0.45)
-    add(out, pick("Impact_Water"), n_of(46.0), 0.4)
-    add(out, pick("Impact_Water"), n_of(46.3), 0.4)
+        add(out, pick("Step_Wade"), n_of(42.8 + i * 0.55), 0.36)
+    add(out, pick("Impact_Water"), n_of(46.0), 0.35)
+    add(out, pick("Impact_Water"), n_of(46.3), 0.35)
     shot(47.5, True)
-    return fade(np.tanh(out * 1.1), 0.5, 2.0) * 0.95
+    print(f"reel peak before the end fades: {np.max(np.abs(out)):.2f}")
+    return fade(np.clip(out, -1, 1), 0.5, 2.0)
 
 
 def main():

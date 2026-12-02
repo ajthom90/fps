@@ -21,9 +21,18 @@ struct SGAUDIO_API FSGAudioMapData
 	{
 		/** The solid itself. */
 		FBox Bounds = FBox(ForceInit);
-		/** Height range of the surface players walk on (equal for a flat floor, a span for a ramp). */
+		/** Height of the walk surface at the low and high end (equal for a flat floor). */
 		float WalkMinZ = 0.f;
 		float WalkMaxZ = 0.f;
+		/** Ramps: the axis the surface rises along (0 = X, 1 = Y) and whether it rises toward +axis. */
+		bool bRamp = false;
+		int32 RiseAxis = 0;
+		bool bRisesPositive = true;
+		/** Steel that nobody walks on (doors, shutters): bullet impacts only. */
+		bool bImpactOnly = false;
+
+		/** Height of the walk surface above or below a point. */
+		float GetSurfaceZ(const FVector& Point) const;
 	};
 
 	/** Moving parts that share a drive (same group, close together) make one sound. */

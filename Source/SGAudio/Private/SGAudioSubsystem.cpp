@@ -5,7 +5,6 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
-#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -43,12 +42,12 @@ namespace SGAudioCVars
 	}
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdTestShot(TEXT("sg.Audio.TestShot"),
-		TEXT("Fake incoming fire from straight ahead, passing beside you. Args: distance in metres (default 150), shots (default 4)."),
+		TEXT("Fake incoming fire from ahead, aimed just beside you. Args: distance in metres (default 60), shots (default 4)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (USGAudioSubsystem* Audio = Get(World))
 			{
-				Audio->FireTestShots(Args.Num() > 0 ? FCString::Atof(*Args[0]) : 150.f, Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 4);
+				Audio->FireTestShots(Args.Num() > 0 ? FCString::Atof(*Args[0]) : 60.f, Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 4);
 			}
 		}));
 
@@ -137,7 +136,8 @@ namespace
 		S.bEnableOcclusion = bOcclusion;
 		S.OcclusionTraceChannel = ECC_Visibility;
 		S.OcclusionLowPassFilterFrequency = 1400.f;
-		S.OcclusionVolumeAttenuation = -9.f;
+		// A linear multiplier, not dB: about -9 dB.
+		S.OcclusionVolumeAttenuation = 0.35f;
 		S.OcclusionInterpolationTime = 0.12f;
 		// The listener's room (IndoorReverb) answers more to nearer sounds.
 		S.bEnableReverbSend = true;
@@ -187,6 +187,7 @@ void USGAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		MapData.Load(Entry->File);
 	}
 	MoverWasMoving.Init(false, MapData.Movers.Num());
+	MoverSeated.Init(false, MapData.Movers.Num());
 	MoverLoops.SetNum(MapData.Movers.Num());
 	SirenLoops.SetNum(MapData.Sirens.Num());
 	TurbineLoops.SetNum(MapData.Turbines.Num());
@@ -264,15 +265,18 @@ void USGAudioSubsystem::MakeSettings()
 {
 	// Inner radius, falloff distance, level at the far end, low-pass at the far end, occlusion.
 	GunCloseAttenuation = MakeAttenuation(this, 300.f, 14000.f, -46.f, 2200.f, true);
-	GunFarAttenuation = MakeAttenuation(this, 4000.f, 90000.f, -40.f, 900.f, false);
+	// Sized to the maps (Tidewall is 140 m long, the carbine reaches 100 m): the distant layer must
+	// never make a far shot louder than a nearer one.
+	GunFarAttenuation = MakeAttenuation(this, 4000.f, 30000.f, -30.f, 900.f, false);
 	CrackAttenuation = MakeAttenuation(this, 150.f, 3000.f, -40.f, 8000.f, false);
 	ImpactAttenuation = MakeAttenuation(this, 200.f, 5000.f, -50.f, 3000.f, true);
-	StepAttenuation = MakeAttenuation(this, 150.f, 2600.f, -55.f, 3500.f, true);
-	// Deep-water steps carry to 30 m (docs/maps/TIDEWALL.md 6.3).
-	SplashAttenuation = MakeAttenuation(this, 200.f, 3000.f, -50.f, 4000.f, true);
+	// Steps must read over the weather out to a useful range, so their falloff is gentle.
+	StepAttenuation = MakeAttenuation(this, 150.f, 3200.f, -32.f, 3500.f, true);
+	// Water steps carry to 30 m (docs/maps/TIDEWALL.md 6.3).
+	SplashAttenuation = MakeAttenuation(this, 200.f, 3500.f, -26.f, 4000.f, true);
 	WaterAttenuation = MakeAttenuation(this, 500.f, 5500.f, -50.f, 2500.f, false);
 	SeaAttenuation = MakeAttenuation(this, 1500.f, 14000.f, -40.f, 1500.f, false);
-	SirenAttenuation = MakeAttenuation(this, 2500.f, 60000.f, -36.f, 1800.f, false);
+	SirenAttenuation = MakeAttenuation(this, 2500.f, 15000.f, -30.f, 1800.f, false);
 	MachineAttenuation = MakeAttenuation(this, 300.f, 4500.f, -50.f, 2000.f, false);
 
 	// Direction only, no distance: for far-off events with a made-up position (thunder).
@@ -280,8 +284,12 @@ void USGAudioSubsystem::MakeSettings()
 	PanOnlyAttenuation->Attenuation.bAttenuate = false;
 	PanOnlyAttenuation->Attenuation.bSpatialize = true;
 
-	ShotConcurrency = MakeConcurrency(this, 10);
-	TailConcurrency = MakeConcurrency(this, 8);
+	// Separate budgets, so one kind of sound never steals another's voices: a burst must not cut
+	// off the tail of the burst before it, nor far-off fire the tail of your own.
+	ShotConcurrency = MakeConcurrency(this, 16);
+	TailConcurrency = MakeConcurrency(this, 16);
+	DistantConcurrency = MakeConcurrency(this, 8);
+	CrackConcurrency = MakeConcurrency(this, 6);
 	StepConcurrency = MakeConcurrency(this, 12);
 	ImpactConcurrency = MakeConcurrency(this, 8);
 
@@ -369,12 +377,18 @@ UAudioComponent* USGAudioSubsystem::StartLoop(FName Group, const FVector* Locati
 void USGAudioSubsystem::DriveLoop(TObjectPtr<UAudioComponent>& Loop, FName Group, float Volume, float Pitch, const FVector* Location, USoundAttenuation* Attenuation)
 {
 	Volume *= SGAudioCVars::Volume;
+	if (Volume <= SilentVolume)
+	{
+		// A silent loop still costs a voice; give it back until it is wanted again.
+		if (Loop)
+		{
+			Loop->Stop();
+			Loop = nullptr;
+		}
+		return;
+	}
 	if (!Loop)
 	{
-		if (Volume <= SilentVolume)
-		{
-			return;
-		}
 		Loop = StartLoop(Group, Location, Attenuation);
 		if (!Loop)
 		{
@@ -385,8 +399,13 @@ void USGAudioSubsystem::DriveLoop(TObjectPtr<UAudioComponent>& Loop, FName Group
 	{
 		Loop->SetWorldLocation(*Location);
 	}
-	Loop->SetVolumeMultiplier(FMath::Max(Volume, SilentVolume));
+	Loop->SetVolumeMultiplier(Volume);
 	Loop->SetPitchMultiplier(Pitch);
+	if (!Loop->IsPlaying())
+	{
+		// Stopped behind our back (voice culled, output device changed): pick it up again.
+		Loop->Play();
+	}
 }
 
 ASGShiftDirector* USGAudioSubsystem::GetDirector()
@@ -435,7 +454,8 @@ void USGAudioSubsystem::HandleShotFx(const USGHitscanWeaponComponent* Weapon, co
 		return;
 	}
 	const APawn* Shooter = Cast<APawn>(Weapon->GetOwner());
-	ProcessShot(Origin, End, Shooter && Shooter->IsLocallyControlled(), bHitPlayer, Weapon->GetStats().RangeCm);
+	// Player-controlled as well: a bot run by this machine is not "my gun".
+	ProcessShot(Origin, End, Shooter && Shooter->IsPlayerControlled() && Shooter->IsLocallyControlled(), bHitPlayer, Weapon->GetStats().RangeCm);
 }
 
 void USGAudioSubsystem::ProcessShot(const FVector& Origin, const FVector& End, bool bLocal, bool bHitPlayer, float RangeCm)
@@ -455,14 +475,16 @@ void USGAudioSubsystem::ProcessShot(const FVector& Origin, const FVector& End, b
 	}
 
 	// Near miss: the bullet outruns its own report, so the crack comes first, from where it passed.
-	if (!bLocal && bHasListener && Length > CrackMinRange)
+	// Not for the round that hit the listener: that one did not pass.
+	const bool bHitListener = bHitPlayer && bHasListener && FVector::Dist(End, ListenerLocation) < 150.0;
+	if (!bLocal && bHasListener && !bHitListener && Length > CrackMinRange)
 	{
 		const FVector Closest = FMath::ClosestPointOnSegment(ListenerLocation, Origin, End);
 		const double Miss = FVector::Dist(Closest, ListenerLocation);
 		if (Miss < CrackRadius && FVector::Dist(Closest, Origin) > CrackMinRange)
 		{
-			PlayAt(TEXT("Bullet_Crack"), Closest, FMath::GetMappedRangeValueClamped(FVector2D(50.0, CrackRadius), FVector2D(1.0, 0.45), Miss),
-				FMath::FRandRange(0.94f, 1.06f), CrackAttenuation, ImpactConcurrency);
+			PlayAt(TEXT("Bullet_Crack"), Closest, FMath::GetMappedRangeValueClamped(FVector2D(50.0, CrackRadius), FVector2D(0.8, 0.35), Miss),
+				FMath::FRandRange(0.94f, 1.06f), CrackAttenuation, CrackConcurrency);
 			++Counters.Cracks;
 		}
 	}
@@ -490,28 +512,31 @@ void USGAudioSubsystem::PlayReport(const FVector& Origin, bool bLocal, float Sou
 	// The tail belongs to the space the shot was fired in: a room rings, open air rolls.
 	const float Outdoor = 1.f - SourceEnclosure;
 
+	// Levels leave headroom: at 720 rpm the close layers and tails of a burst overlap, and the mix
+	// still has to carry weather, the siren and other people's fire without clipping.
 	if (bLocal)
 	{
-		Play2D(TEXT("Carbine_Close"), 0.85f * Level, Pitch, ShotConcurrency);
-		Play2D(TEXT("Carbine_Mech"), 0.3f, FMath::FRandRange(0.96f, 1.04f));
-		Play2D(TEXT("Carbine_TailOutdoor"), 0.5f * Level * Outdoor, Pitch, TailConcurrency);
-		Play2D(TEXT("Carbine_TailIndoor"), 0.65f * Level * SourceEnclosure, Pitch, TailConcurrency);
+		Play2D(TEXT("Carbine_Close"), 0.45f * Level, Pitch, ShotConcurrency);
+		Play2D(TEXT("Carbine_Mech"), 0.18f, FMath::FRandRange(0.96f, 1.04f));
+		Play2D(TEXT("Carbine_TailOutdoor"), 0.26f * Level * Outdoor, Pitch, TailConcurrency);
+		Play2D(TEXT("Carbine_TailIndoor"), 0.32f * Level * SourceEnclosure, Pitch, TailConcurrency);
 		return;
 	}
 
-	PlayAt(TEXT("Carbine_Close"), Origin, Level, Pitch, GunCloseAttenuation, ShotConcurrency);
+	PlayAt(TEXT("Carbine_Close"), Origin, 0.55f * Level, Pitch, GunCloseAttenuation, ShotConcurrency);
 	if (DistanceCm < 1500.0)
 	{
-		PlayAt(TEXT("Carbine_Mech"), Origin, 0.3f, Pitch, StepAttenuation);
+		PlayAt(TEXT("Carbine_Mech"), Origin, 0.18f, Pitch, StepAttenuation);
 	}
-	PlayAt(TEXT("Carbine_TailOutdoor"), Origin, 0.6f * Level * Outdoor, Pitch, GunCloseAttenuation, TailConcurrency);
-	PlayAt(TEXT("Carbine_TailIndoor"), Origin, 0.75f * Level * SourceEnclosure, Pitch, GunCloseAttenuation, TailConcurrency);
+	PlayAt(TEXT("Carbine_TailOutdoor"), Origin, 0.32f * Level * Outdoor, Pitch, GunCloseAttenuation, TailConcurrency);
+	PlayAt(TEXT("Carbine_TailIndoor"), Origin, 0.38f * Level * SourceEnclosure, Pitch, GunCloseAttenuation, TailConcurrency);
 
-	// With range the crack fades and the low, smeared report takes over.
+	// With range the crack fades and the low, smeared report takes over. Its level is set so the
+	// sum of the layers keeps falling with distance (ranging by ear must work).
 	const float Far = SmoothStep(4000.f, 11000.f, static_cast<float>(DistanceCm));
 	if (Far > 0.01f)
 	{
-		PlayAt(TEXT("Carbine_Distant"), Origin, 0.9f * Level * Far, Pitch, GunFarAttenuation, TailConcurrency);
+		PlayAt(TEXT("Carbine_Distant"), Origin, 0.13f * Level * Far, Pitch, GunFarAttenuation, DistantConcurrency);
 		++Counters.DistantLayers;
 	}
 }
@@ -530,7 +555,7 @@ void USGAudioSubsystem::PlayImpact(const FVector& Origin, const FVector& End)
 	Point -= (End - Origin).GetSafeNormal() * 15.f;
 
 	const FName Group = Surface == ESGAudioSurface::Steel ? TEXT("Impact_Steel") : Surface == ESGAudioSurface::Concrete ? TEXT("Impact_Concrete") : TEXT("Impact_Water");
-	PlayAt(Group, Point, FMath::FRandRange(0.5f, 0.65f), FMath::FRandRange(0.92f, 1.08f), ImpactAttenuation, ImpactConcurrency);
+	PlayAt(Group, Point, FMath::FRandRange(0.4f, 0.5f), FMath::FRandRange(0.92f, 1.08f), ImpactAttenuation, ImpactConcurrency);
 	++Counters.Impacts[static_cast<int32>(Surface)];
 }
 
@@ -546,10 +571,18 @@ void USGAudioSubsystem::FireTestShots(float DistanceM, int32 Count)
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, DistanceM]()
 		{
-			// From ahead, half-left; passes 1.5 m to the right of the head and lands 12 m behind.
+			// From ahead, half-left; aimed 1 to 2.5 m to the right of the head and on past it. Like a
+			// real shot it stops at the first thing it hits, which may be before it reaches you.
 			const FVector Origin = ListenerLocation + (ListenerFront - ListenerRight * 0.2f).GetSafeNormal() * FMath::Max(1.f, DistanceM) * 100.f;
-			const FVector End = ListenerLocation + ListenerRight * FMath::FRandRange(100.f, 250.f) - ListenerFront * 1200.f - FVector(0, 0, 150.f);
-			ProcessShot(Origin, End, false, false, 1.0e6f);
+			const FVector Aim = ListenerLocation + ListenerRight * FMath::FRandRange(100.f, 250.f) - ListenerFront * 1200.f - FVector(0, 0, 150.f);
+			const float Range = 10000.f;
+			const FVector Direction = (Aim - Origin).GetSafeNormal();
+			FCollisionObjectQueryParams Objects;
+			Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+			Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+			FHitResult Hit;
+			const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Direction * Range, Objects);
+			ProcessShot(Origin, bHit ? Hit.ImpactPoint : Origin + Direction * Range, false, false, Range);
 		}), 0.01f + Index / 12.f, false);
 	}
 }
@@ -593,13 +626,14 @@ void USGAudioSubsystem::UpdateListener(float DeltaTime)
 	}
 	ListenerEnclosure = FMath::FInterpTo(ListenerEnclosure, EnclosureTarget, DeltaTime, 3.f);
 
-	// Room reverb for everything heard indoors, with hysteresis so a doorway does not flutter.
-	if (!bReverbActive && ListenerEnclosure > 0.6f)
+	// Room reverb for everything heard indoors. The bar is high (four of five rays blocked) so that
+	// standing under an open-air catwalk does not count, with hysteresis so a doorway does not flutter.
+	if (!bReverbActive && ListenerEnclosure > 0.75f)
 	{
 		UGameplayStatics::ActivateReverbEffect(World, IndoorReverb, TEXT("SGIndoor"), 1.f, 1.f, 0.6f);
 		bReverbActive = true;
 	}
-	else if (bReverbActive && ListenerEnclosure < 0.4f)
+	else if (bReverbActive && ListenerEnclosure < 0.55f)
 	{
 		UGameplayStatics::DeactivateReverbEffect(World, TEXT("SGIndoor"));
 		bReverbActive = false;
@@ -637,13 +671,25 @@ void USGAudioSubsystem::TickCharacterSteps(ASGCharacter& Character, FStepState& 
 		// Spawn, respawn or teleport: nothing to hear.
 		State.Travelled = 0.f;
 		State.AirTime = 0.f;
+		State.Speed = 0.f;
 		State.bGrounded = true;
 		return;
 	}
 
-	const bool bGrounded = TraceBlocked(*GetWorld(), Location, Feet - FVector(0, 0, 14.f), &Character);
-	const float Speed = Delta.Size2D() / DeltaTime;
+	// Grounded: a sphere nearly as wide as the capsule, so standing on an edge counts as standing.
+	// (Remote players' movement components do not tick, so their movement mode cannot be asked.)
+	const float ProbeRadius = Character.GetSimpleCollisionRadius() * 0.85f;
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const bool bGrounded = GetWorld()->SweepTestByObjectType(Location, Feet + FVector(0, 0, ProbeRadius - 14.f), FQuat::Identity, Objects,
+		FCollisionShape::MakeSphere(ProbeRadius), FCollisionQueryParams(SCENE_QUERY_STAT(SGAudioGround), false, &Character));
+	// Averaged over about a tenth of a second: positions arrive unevenly (network updates, corrections).
+	const float RawSpeed = Delta.Size2D() / DeltaTime;
+	State.Speed = FMath::Lerp(State.Speed, RawSpeed, FMath::Clamp(DeltaTime / 0.1f, 0.f, 1.f));
+	const float Speed = State.Speed;
 	const bool bLocal = Character.IsLocallyControlled();
+	const double Now = GetWorld()->GetTimeSeconds();
 
 	float WaterDepth = 0.f;
 	if (const USGBlockoutSubsystem* Blockout = GetWorld()->GetSubsystem<USGBlockoutSubsystem>())
@@ -655,7 +701,19 @@ void USGAudioSubsystem::TickCharacterSteps(ASGCharacter& Character, FStepState& 
 	USoundAttenuation* Attenuation = bWet ? SplashAttenuation : StepAttenuation;
 	// A little above the floor, or the floor itself would occlude the sound.
 	const FVector SoundAt = Feet + FVector(0, 0, 12.f);
-	const float OwnScale = bLocal ? 0.7f : 1.f;
+	// Your own steps are quieter than other people's and stay with you (2D); theirs are in the world.
+	auto PlayStep = [this, bLocal, &SoundAt, Attenuation](FName Group, float Volume)
+	{
+		const float Pitch = FMath::FRandRange(0.93f, 1.07f);
+		if (bLocal)
+		{
+			Play2D(Group, Volume * 0.6f, Pitch, StepConcurrency);
+		}
+		else
+		{
+			PlayAt(Group, SoundAt, Volume, Pitch, Attenuation, StepConcurrency);
+		}
+	};
 
 	if (!bGrounded)
 	{
@@ -670,31 +728,40 @@ void USGAudioSubsystem::TickCharacterSteps(ASGCharacter& Character, FStepState& 
 		if (State.AirTime > 0.2f)
 		{
 			const FName Group = bWet ? TEXT("Land_Water") : Surface == ESGAudioSurface::Steel ? TEXT("Land_Steel") : TEXT("Land_Concrete");
-			const float Volume = FMath::GetMappedRangeValueClamped(FVector2D(250.f, 1100.f), FVector2D(0.35f, 0.9f), State.FallSpeed);
-			PlayAt(Group, SoundAt, Volume * OwnScale, FMath::FRandRange(0.94f, 1.06f), Attenuation, StepConcurrency);
+			PlayStep(Group, FMath::GetMappedRangeValueClamped(FVector2D(250.f, 1100.f), FVector2D(0.35f, 0.9f), State.FallSpeed));
 			++Counters.Landings;
 			State.Travelled = 0.f;
+			State.LastStepTime = Now;
 		}
 		State.AirTime = 0.f;
-	}
-
-	if (Speed < 100.f)
-	{
-		// Standing or creeping: the next step comes soon after setting off.
-		State.Travelled = FMath::Max(State.Travelled, 60.f);
-		return;
 	}
 
 	// Cadence rises with speed (about 1.9 steps/s at a walk to 3.5 at a sprint), so stride length
 	// does too. Wading is slow, heavy steps.
 	const float Cadence = Surface == ESGAudioSurface::DeepWater ? 1.7f : FMath::GetMappedRangeValueClamped(FVector2D(150.f, 680.f), FVector2D(1.9f, 3.5f), Speed);
-	const float Stride = FMath::Clamp(Speed / Cadence, 60.f, 220.f);
+	const float Stride = FMath::Clamp(Speed / Cadence, 70.f, 220.f);
+
+	if (Speed < 100.f)
+	{
+		// Only after really standing still does the next step come early (half a stride after
+		// setting off). A brief dip (a strafe reversal, a held-back stick, a stalled network
+		// update) changes nothing, or steps would stutter.
+		State.StillTime += DeltaTime;
+		if (State.StillTime > 0.3f)
+		{
+			State.Travelled = FMath::Max(State.Travelled, 0.5f * Stride);
+		}
+		return;
+	}
+	State.StillTime = 0.f;
 	State.Travelled += Delta.Size2D();
-	if (State.Travelled < Stride)
+	// Nobody takes more than about five steps a second.
+	if (State.Travelled < Stride || Now - State.LastStepTime < 0.19)
 	{
 		return;
 	}
 	State.Travelled = 0.f;
+	State.LastStepTime = Now;
 
 	static const FName StepGroups[] = { TEXT("Step_Concrete"), TEXT("Step_Steel"), TEXT("Step_Water"), TEXT("Step_Wade") };
 	float Volume = FMath::GetMappedRangeValueClamped(FVector2D(150.f, 680.f), FVector2D(0.28f, 0.6f), Speed);
@@ -706,7 +773,7 @@ void USGAudioSubsystem::TickCharacterSteps(ASGCharacter& Character, FStepState& 
 	{
 		Volume *= 0.4f;
 	}
-	PlayAt(StepGroups[static_cast<int32>(Surface)], SoundAt, Volume * OwnScale, FMath::FRandRange(0.93f, 1.07f), Attenuation, StepConcurrency);
+	PlayStep(StepGroups[static_cast<int32>(Surface)], Volume);
 	++Counters.Steps[static_cast<int32>(Surface)];
 }
 
@@ -801,7 +868,7 @@ void USGAudioSubsystem::TickAmbience(float DeltaTime)
 	{
 		// Each drum runs a touch off the others, so four of them beat instead of sounding like one.
 		const float Detune = 1.f + 0.012f * (Index - 1.5f);
-		DriveLoop(TurbineLoops[Index], TEXT("Amb_Turbine"), FMath::Lerp(0.16f, 0.55f, Spin), FMath::Lerp(0.55f, 1.f, Spin) * Detune, &MapData.Turbines[Index], MachineAttenuation);
+		DriveLoop(TurbineLoops[Index], TEXT("Amb_Turbine"), FMath::Lerp(0.2f, 0.5f, Spin), FMath::Lerp(0.7f, 1.f, Spin) * Detune, &MapData.Turbines[Index], MachineAttenuation);
 	}
 
 	// Channel and basin water: lapping in Calm; a trickle from T-10, the roar of the flood while it
@@ -837,29 +904,20 @@ void USGAudioSubsystem::TickShift()
 			if (Into >= 0.0 && Heard <= 0.0)
 			{
 				Pitch = FMath::Lerp(0.3f, 1.f, FMath::Pow(static_cast<float>(FMath::Clamp(Into / SirenSpinUp, 0.0, 1.0)), 0.7f));
-				Volume = static_cast<float>(FMath::Clamp(Into / 1.0, 0.0, 1.0));
+				// Full for the first seconds to get attention, then held lower so the fight stays audible.
+				Volume = static_cast<float>(FMath::Clamp(Into / 1.0, 0.0, 1.0)) * FMath::Lerp(1.f, 0.5f, SmoothStep(4.f, 7.f, static_cast<float>(Into)));
 			}
 			else if (Heard > 0.0 && Heard < SirenSpinDown)
 			{
 				const float Down = static_cast<float>(Heard / SirenSpinDown);
 				Pitch = FMath::Lerp(1.f, 0.25f, Down);
-				Volume = 1.f - Down * Down;
+				Volume = FMath::Lerp(1.f, 0.5f, SmoothStep(4.f, 7.f, Warning)) * (1.f - Down * Down);
 			}
 		}
 		TObjectPtr<UAudioComponent>& Loop = SirenLoops[Index];
-		if (Volume > 0.f)
-		{
-			if (!Loop)
-			{
-				++Counters.SirenStarts;
-			}
-			DriveLoop(Loop, TEXT("Siren_Loop"), 0.8f * Volume, Pitch, &MapData.Sirens[Index], SirenAttenuation);
-		}
-		else if (Loop)
-		{
-			Loop->Stop();
-			Loop = nullptr;
-		}
+		const bool bWasOn = Loop != nullptr;
+		DriveLoop(Loop, TEXT("Siren_Loop"), 0.6f * Volume, Pitch, &MapData.Sirens[Index], SirenAttenuation);
+		Counters.SirenStarts += !bWasOn && Loop ? 1 : 0;
 	}
 
 	// Doors, shutters and the bridge: a drive running while each moves, and a slam when it seats.
@@ -869,22 +927,20 @@ void USGAudioSubsystem::TickShift()
 		const double Into = Since.IsSet() ? Since.GetValue() - Mover.Start : -1.0;
 		const bool bMoving = Into >= 0.0 && Into < Mover.Duration;
 		const FVector Location = Mover.CalmLocation + Mover.Offset * static_cast<float>(FMath::Clamp(Into / Mover.Duration, 0.0, 1.0));
-		TObjectPtr<UAudioComponent>& Loop = MoverLoops[Index];
-		if (bMoving)
+		// Fade in and out over a quarter second so the drive does not click on.
+		const float Edge = static_cast<float>(FMath::Min(Into, Mover.Duration - Into));
+		DriveLoop(MoverLoops[Index], TEXT("Mover_Loop"), bMoving ? 0.6f * FMath::Clamp(Edge / 0.25f, 0.05f, 1.f) : 0.f, 1.f, &Location, MachineAttenuation);
+
+		// One slam per Shift, and only when it was heard moving: a map set straight to Surge has
+		// nothing to slam. The latch matters because the synced clock can step back a few ms.
+		if (Into < 0.0)
 		{
-			// Fade in and out over a quarter second so the drive does not click on.
-			const float Edge = static_cast<float>(FMath::Min(Into, Mover.Duration - Into));
-			DriveLoop(Loop, TEXT("Mover_Loop"), 0.7f * FMath::Clamp(Edge / 0.25f, 0.05f, 1.f), 1.f, &Location, MachineAttenuation);
+			MoverSeated[Index] = false;
 		}
-		else if (Loop)
+		else if (MoverWasMoving[Index] && !bMoving && Into >= Mover.Duration && !MoverSeated[Index])
 		{
-			Loop->Stop();
-			Loop = nullptr;
-		}
-		// Only when it was heard moving: a map set straight to Surge has nothing to slam.
-		if (MoverWasMoving[Index] && !bMoving && Into >= Mover.Duration)
-		{
-			PlayAt(TEXT("Mover_Stop"), Location, 0.9f, FMath::FRandRange(0.92f, 1.06f), MachineAttenuation);
+			MoverSeated[Index] = true;
+			PlayAt(TEXT("Mover_Stop"), Location, 0.8f, FMath::FRandRange(0.92f, 1.06f), MachineAttenuation);
 			++Counters.MoverStops;
 		}
 		MoverWasMoving[Index] = bMoving;
@@ -962,7 +1018,7 @@ void USGAudioSubsystem::RunDemo(bool bQuitWhenDone)
 	At(4.0f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 2")); });             // sprint
 	At(7.0f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 0")); });
 	At(7.5f, [Fire]() { Fire(true); });                                // single shot
-	At(7.55f, [Fire]() { Fire(false); });
+	At(7.57f, [Fire]() { Fire(false); });
 	At(8.8f, [Fire]() { Fire(true); });                                // burst
 	At(9.5f, [Fire]() { Fire(false); });
 	At(10.0f, [this]()
@@ -972,16 +1028,24 @@ void USGAudioSubsystem::RunDemo(bool bQuitWhenDone)
 			Character->GetWeapon()->RequestReload();
 		}
 	});
-	// Outdoors on steel.
-	At(12.5f, [this, Teleport]() { Teleport(MapData.DemoSteel); });
-	At(13.0f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 1")); });
-	At(15.0f, [this]() { FireTestShots(40.f, 5); });                   // incoming, close
-	At(17.0f, [this]() { FireTestShots(150.f, 5); });                  // incoming, far: crack, then report
-	At(19.5f, [this]() { FireTestShots(400.f, 3); });                  // a distant exchange
-	At(21.0f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 0")); });
-	At(21.2f, [Fire]() { Fire(true); });                               // burst in the open
-	At(21.8f, [Fire]() { Fire(false); });
-	// The Shift: siren for 10 s, T 0 at 32.5 s, flood complete at 40.5 s.
+	// Ankle-deep in the Calm basin, then outdoors on steel.
+	At(12.3f, [this, Teleport]() { Teleport(MapData.DemoWater); });
+	At(12.5f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 1")); });
+	At(14.5f, [this, Teleport]() { Teleport(MapData.DemoSteel); });
+	At(15.5f, [this]()
+	{
+		if (ASGCharacter* Character = GetLocalCharacter())
+		{
+			Character->Jump();
+		}
+	});
+	At(16.0f, [this]() { FireTestShots(40.f, 5); });                   // incoming, close
+	At(18.0f, [this]() { FireTestShots(70.f, 5); });                   // incoming, mid: crack, then report
+	At(20.0f, [this]() { FireTestShots(95.f, 4); });                   // incoming from the carbine's full range
+	At(21.4f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 0")); });
+	At(21.6f, [Fire]() { Fire(true); });                               // burst in the open
+	At(22.2f, [Fire]() { Fire(false); });
+	// The Shift, with a short 10 s warning (matches use 20 s): T 0 at 32.5 s, flood complete at 40.5 s.
 	At(22.5f, [Exec]() { Exec(TEXT("sg.Shift.Start 10")); });
 	At(41.0f, [this, Teleport]() { Teleport(MapData.DemoWater); });    // into the flooded basin
 	At(41.5f, [Exec]() { Exec(TEXT("sg.Bot.Strafe 1")); });

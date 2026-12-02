@@ -53,16 +53,20 @@ shot is layered from what a listener would really get:
 - The **close** layer, attenuated and low-passed with distance, and muffled behind walls.
 - A **tail** chosen by how enclosed the *shooter* is (five upward traces): a room rings, open air
   rolls away with slaps off far walls. Half in a doorway gives a mix.
-- From 40 m the **distant** layer fades in and carries out to the far end of any map.
+- From 40 m the **distant** layer fades in under it. Levels are set so a shot always gets quieter
+  with range, so players can judge distance by ear.
 - Sound takes time: a remote shot is heard `distance / 343 m/s` late. A round that passes within
-  4.5 m **cracks at once**, so incoming fire from range is heard as crack, then thump.
+  4.5 m **cracks at once**, so incoming fire from range is heard as crack, then thump (up to 0.3 s
+  apart at the carbine's 100 m). The server tells every client where each shot really stopped, so
+  a round that hit someone makes no wall impact and no crack for the player it hit.
 - The room the *listener* is in adds reverb to everything spatial (a hall preset, switched by the
   same enclosure measure).
 
 **Footsteps** come from each drawn character's motion, so the local player and remote players use
 the same code. Cadence rises with speed; the surface is steel where the map's audio data says so,
-splash or wade by the blockout's water depth, otherwise concrete. Wading carries 30 m
-(docs/maps/TIDEWALL.md §6.3). Crouching is much quieter.
+splash or wade by the blockout's water depth, otherwise concrete. Water steps carry 30 m
+(docs/maps/TIDEWALL.md §6.3). Crouching is much quieter. Your own steps are quieter than other
+people's.
 
 **Ambience.** Wind and rain under open sky; indoors the wind dulls and the rain moves to the roof.
 The sea is a line emitter that slides along the shore beside the listener. Channel water laps in
@@ -71,7 +75,7 @@ Calm. Distant thunder rolls in at random.
 **The Shift (Tidewall).** Everything derives from the Shift director's replicated clock, like the
 doors themselves, so every client hears the same sequence and a late joiner hears the right part:
 siren from the warning to T 0 and its run-down after (a rotor siren, so spin-up and run-down are
-the loop pitched), door, shutter and bridge drives with a slam when each seats, a trickle from
+the loop pitched; full for the first seconds, then held lower so the fight stays audible), door, shutter and bridge drives with a slam when each seats, a trickle from
 T−10, the flood's roar while the water rises, and the turbine drums running up. Each siren horn is
 heard late by its distance, which gives the staggered echo of a real site.
 
@@ -79,7 +83,8 @@ heard late by its distance, which gives the staggered echo of a real site.
 
 `Content/Data/Audio/<Map>.json`, listed under `[/Script/SGAudio.SGAudioSubsystem]` in
 `Config/DefaultGame.ini`. It names the map's blockout file and adds what only audio needs: which
-blockout pieces are steel (by name, or by kind above a height, which covers stairs), weather
+blockout pieces are steel (by name, by kind above a height, which covers stairs and their
+landings, and doors and shutters for bullet impacts), weather
 levels, the shore line, and where sirens and turbines stand. Water areas and the Shift's moving
 parts are read from the blockout itself, so they cannot drift apart.
 
@@ -93,7 +98,7 @@ A map with no entry still gets gunshots, reload and concrete footsteps (the test
 | `sg.Audio.Debug 1` | Log every sound played |
 | `sg.Audio.TestShot [metres] [shots]` | Fake incoming fire from ahead that passes beside you |
 | `sg.Audio.Record [seconds] [name]` | Record the game's output to `Saved/AudioCaptures/<name>.wav` |
-| `sg.Audio.Demo [quit]` | Standalone: walk, sprint, fire, reload, take fire, run the Shift, wade; records `demo.wav` and logs an `AUDIODEMO` line with what played (`missingSounds` must be 0) |
+| `sg.Audio.Demo [quit]` | Standalone: walk, sprint, fire, reload, splash, jump, take fire, run the Shift, wade; records `demo.wav` and logs an `AUDIODEMO` line with what played (`missingSounds` must be 0). Thunder is random and may not occur |
 
 ```sh
 UnrealEditor Stormglass.uproject /Game/Maps/Tidewall -game -windowed -ExecCmds="sg.Shift.AutoStartSeconds 0,sg.Audio.Demo quit"
@@ -105,6 +110,8 @@ UnrealEditor Stormglass.uproject /Game/Maps/Tidewall -game -windowed -ExecCmds="
 - No volume sliders in a settings menu; `sg.Audio.Volume` is the only control.
 - One weapon, so one gunshot set. The layering is per weapon group name and ready for more.
 - No voice, music or UI sounds.
+- Indoor gunshot tails carry their own room and also feed the hall reverb; fine for now, one of
+  the two goes when rooms get their own reverb.
 - Sound occlusion is a single line of sight per sound, and reverb is one hall preset. Proper
   portals and per-room reverb come with the art pass, likely with audio middleware (DESIGN.md §3.7).
 - Only Tidewall has audio data.

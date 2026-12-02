@@ -97,6 +97,17 @@ namespace
 	}
 }
 
+float FSGAudioMapData::FSteelPiece::GetSurfaceZ(const FVector& Point) const
+{
+	if (!bRamp)
+	{
+		return WalkMaxZ;
+	}
+	const double Min = Bounds.Min[RiseAxis], Max = Bounds.Max[RiseAxis];
+	const double Along = FMath::Clamp((Point[RiseAxis] - Min) / FMath::Max(Max - Min, 1.0), 0.0, 1.0);
+	return FMath::Lerp(WalkMinZ, WalkMaxZ, static_cast<float>(bRisesPositive ? Along : 1.0 - Along));
+}
+
 bool FSGAudioMapData::Load(const FString& File)
 {
 	*this = FSGAudioMapData();
@@ -107,10 +118,13 @@ bool FSGAudioMapData::Load(const FString& File)
 		return false;
 	}
 
-	TArray<FString> SteelNames, SteelKinds;
+	TArray<FString> SteelNames, SteelKinds, SteelImpactNames;
 	ReadStrings(Audio, TEXT("steelNames"), SteelNames);
 	ReadStrings(Audio, TEXT("steelKinds"), SteelKinds);
+	ReadStrings(Audio, TEXT("steelImpactNames"), SteelImpactNames);
 	const float SteelKindsAboveZ = GetNum(Audio, TEXT("steelKindsAboveZ"), 0.f);
+	// Unnamed floors above this are stair landings: steel, like the flights they join.
+	const float SteelUnnamedFloorsAboveZ = GetNum(Audio, TEXT("steelUnnamedFloorsAboveZ"), 1.0e6f);
 
 	const TSharedPtr<FJsonObject>* Storm = nullptr;
 	if (Audio->TryGetObjectField(TEXT("storm"), Storm))
@@ -212,17 +226,30 @@ bool FSGAudioMapData::Load(const FString& File)
 				{
 					continue;
 				}
-				const bool bSloped = Box->HasField(TEXT("ramp"));
+				const TSharedPtr<FJsonObject>* RampObject = nullptr;
+				const bool bSloped = Box->TryGetObjectField(TEXT("ramp"), RampObject);
 				const bool bSteelByKind = SteelKinds.Contains(Kind) && Z1 > SteelKindsAboveZ;
-				// A moving steel floor (the bridge) is only where the JSON says in Calm, so it is
-				// matched in its Surge position too.
-				if (NameMatches(Name, SteelNames) || bSteelByKind)
+				const bool bLanding = Kind == TEXT("floor") && Name.IsEmpty() && Z1 > SteelUnnamedFloorsAboveZ;
+				const bool bImpactOnly = NameMatches(Name, SteelImpactNames);
+				if (NameMatches(Name, SteelNames) || bSteelByKind || bLanding || bImpactOnly)
 				{
 					FSteelPiece Piece;
 					Piece.Bounds = Bounds;
 					Piece.WalkMinZ = (bSloped ? Z0 : Z1) * CmPerM;
 					Piece.WalkMaxZ = Z1 * CmPerM;
+					Piece.bImpactOnly = bImpactOnly;
+					if (bSloped)
+					{
+						// "rise": "+x", "-x", "+y" or "-y" (SGBlockoutSubsystem::SpawnPiece).
+						FString Rise;
+						(*RampObject)->TryGetStringField(TEXT("rise"), Rise);
+						Piece.bRamp = true;
+						Piece.RiseAxis = Rise.EndsWith(TEXT("y")) ? 1 : 0;
+						Piece.bRisesPositive = !Rise.StartsWith(TEXT("-"));
+					}
 					Steel.Add(Piece);
+					// A moving steel piece (the bridge, a shutter) is where the JSON says only in
+					// Calm, so it is matched in its Surge position too.
 					FVector Offset;
 					if (bMoves && ReadPointCm((*MoverObject)->TryGetField(TEXT("offset")), Offset) && !Offset.IsNearlyZero())
 					{
@@ -289,9 +316,11 @@ ESGAudioSurface FSGAudioMapData::GetSurfaceAtFeet(const FVector& Feet, float Wat
 	}
 	for (const FSteelPiece& Piece : Steel)
 	{
-		if (Feet.X >= Piece.Bounds.Min.X - 10.f && Feet.X <= Piece.Bounds.Max.X + 10.f
+		// Against the walk surface itself, not the piece's box: a ramp is a thin slab with floor under it.
+		if (!Piece.bImpactOnly
+			&& Feet.X >= Piece.Bounds.Min.X - 10.f && Feet.X <= Piece.Bounds.Max.X + 10.f
 			&& Feet.Y >= Piece.Bounds.Min.Y - 10.f && Feet.Y <= Piece.Bounds.Max.Y + 10.f
-			&& Feet.Z >= Piece.WalkMinZ - FeetTolerance && Feet.Z <= Piece.WalkMaxZ + FeetTolerance)
+			&& FMath::Abs(Feet.Z - Piece.GetSurfaceZ(Feet)) <= (Piece.bRamp ? FeetTolerance + 15.f : FeetTolerance))
 		{
 			return ESGAudioSurface::Steel;
 		}
@@ -309,7 +338,13 @@ ESGAudioSurface FSGAudioMapData::GetSurfaceAtImpact(FVector& InOutPoint, float W
 	}
 	for (const FSteelPiece& Piece : Steel)
 	{
-		if (Piece.Bounds.ExpandBy(15.f).IsInsideOrOn(InOutPoint))
+		if (!Piece.Bounds.ExpandBy(15.f).IsInsideOrOn(InOutPoint))
+		{
+			continue;
+		}
+		// A ramp's box is mostly air: only the slab itself (about 0.3 m thick) is steel.
+		const float SurfaceZ = Piece.GetSurfaceZ(InOutPoint);
+		if (!Piece.bRamp || (InOutPoint.Z <= SurfaceZ + 15.f && InOutPoint.Z >= SurfaceZ - 50.f))
 		{
 			return ESGAudioSurface::Steel;
 		}

@@ -121,6 +121,9 @@ private:
 		float AirTime = 0.f;
 		float FallSpeed = 0.f;
 		float Travelled = 0.f;
+		float Speed = 0.f;
+		float StillTime = 0.f;
+		double LastStepTime = 0.0;
 	};
 
 	void LoadSounds();
@@ -165,6 +168,8 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> ShotConcurrency;
 	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> TailConcurrency;
+	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> DistantConcurrency;
+	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> CrackConcurrency;
 	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> StepConcurrency;
 	UPROPERTY(Transient) TObjectPtr<USoundConcurrency> ImpactConcurrency;
 
@@ -196,6 +201,7 @@ private:
 
 	TMap<TWeakObjectPtr<ASGCharacter>, FStepState> StepStates;
 	TArray<bool> MoverWasMoving;
+	TArray<bool> MoverSeated;
 
 	bool bWasReloading = false;
 	TArray<FTimerHandle> ReloadTimers;
