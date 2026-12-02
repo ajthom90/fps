@@ -212,6 +212,7 @@ private:
 	TArray<bool> MoverWasMoving;
 	TArray<bool> MoverSeated;
 	TArray<bool> StationWasMoving;
+	TArray<double> StationStoppedFor;
 	TSet<int32> StationWasHeld;
 
 	bool bWasReloading = false;

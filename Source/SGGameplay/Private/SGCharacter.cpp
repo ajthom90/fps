@@ -139,6 +139,7 @@ void ASGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ASGCharacter, ServerFrame);
 	DOREPLIFETIME(ASGCharacter, bIsDead);
 	DOREPLIFETIME(ASGCharacter, bUsingStation);
+	DOREPLIFETIME_CONDITION(ASGCharacter, StationRetryTime, COND_OwnerOnly);
 }
 
 void ASGCharacter::BeginPlay()
@@ -204,13 +205,6 @@ void ASGCharacter::Tick(float DeltaSeconds)
 		// One snapshot per server tick, so clients really interpolate two ticks behind.
 		ForceNetUpdate();
 	}
-	// The predicted weapon-lowering ends when the server's hold ends, or if it never confirms one.
-	if (bPredictUsingStation && ((bWasUsingStation && !bUsingStation)
-		|| (!bUsingStation && GetWorld()->GetTimeSeconds() - PredictUsingStationTime > 0.5)))
-	{
-		bPredictUsingStation = false;
-	}
-	bWasUsingStation = bUsingStation;
 }
 
 bool ASGCharacter::UsesSnapshotInterpolation() const
@@ -285,6 +279,19 @@ void ASGCharacter::SetAiming(bool bAim)
 	Weapon->SetAimHeld(bAim);
 }
 
+bool ASGCharacter::IsUsingStation() const
+{
+	if (bUsingStation)
+	{
+		return true;
+	}
+	// The owning client's guess covers only the gap until the server confirms the hold. It expires
+	// by itself, so a hold the server refused or ended never leaves the weapon lowered. (This
+	// character does not tick on a client, so nothing else would clear it.)
+	const UWorld* World = GetWorld();
+	return bPredictUsingStation && World && World->GetTimeSeconds() - PredictUsingStationTime < 0.5;
+}
+
 void ASGCharacter::SetInteractHeld(bool bHeld)
 {
 	if (bInteractHeld == bHeld)
@@ -297,7 +304,8 @@ void ASGCharacter::SetInteractHeld(bool bHeld)
 	{
 		// Lower the weapon now if the server should accept the hold; it confirms through bUsingStation.
 		const ASGCrewStation* Station = ASGCrewStation::FindInReach(this);
-		bPredictUsingStation = Station && Station->GetBlock() == ESGStationBlock::None;
+		bPredictUsingStation = Station && Station->GetBlock() == ESGStationBlock::None && !Weapon->IsReloading()
+			&& Station->GetServerTime() >= StationRetryTime;
 		PredictUsingStationTime = GetWorld()->GetTimeSeconds();
 	}
 	ServerSetInteractHeld(bHeld);
@@ -306,14 +314,10 @@ void ASGCharacter::SetInteractHeld(bool bHeld)
 void ASGCharacter::ServerSetInteractHeld_Implementation(bool bHeld)
 {
 	bInteractHeld = bHeld;
-	if (bHeld && !bIsDead)
-	{
-		if (ASGCrewStation* Station = ASGCrewStation::FindInReach(this))
-		{
-			Station->TryBeginHold(this);
-		}
-	}
-	// Letting go is seen by the station on its next tick, which ends the hold.
+	// A new press may start a hold. The stations pick it up on their next tick (and keep trying
+	// while the input stays down, so a press made during a lockout starts the hold when it ends).
+	// Letting go is seen the same way, which ends the hold.
+	bInteractSpent = false;
 }
 
 void ASGCharacter::SetUsingStation(bool bUsing)
@@ -323,6 +327,7 @@ void ASGCharacter::SetUsingStation(bool bUsing)
 		bUsingStation = bUsing;
 		if (bUsing)
 		{
+			bInteractSpent = true;
 			Weapon->StopFire();
 		}
 	}

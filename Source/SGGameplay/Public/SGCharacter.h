@@ -46,7 +46,12 @@ public:
 	/** Owning client and server: the interact input is down. */
 	bool IsInteractHeld() const { return bInteractHeld; }
 	/** Working a crew station: the weapon is lowered and cannot fire, aim, reload or sprint. On the owning client this is predicted. */
-	bool IsUsingStation() const { return bUsingStation || bPredictUsingStation; }
+	bool IsUsingStation() const;
+	/** Server: the interact input is down and has not already been spent on a hold. */
+	bool WantsStation() const { return bInteractHeld && !bInteractSpent; }
+	/** Server time until which this player cannot start a hold (they let go of one). Server and owner. */
+	double GetStationRetryTime() const { return StationRetryTime; }
+	void SetStationRetryTime(double Time) { StationRetryTime = Time; }
 	/** Server, called by the station when a hold starts and ends. */
 	void SetUsingStation(bool bUsing);
 
@@ -116,6 +121,9 @@ protected:
 	UPROPERTY(Replicated)
 	bool bUsingStation = false;
 
+	UPROPERTY(Replicated)
+	double StationRetryTime = 0.0;
+
 	UFUNCTION(Server, Reliable)
 	void ServerSetInteractHeld(bool bHeld);
 
@@ -128,7 +136,8 @@ private:
 	bool bInteractHeld = false;
 	/** Owning client: lower the weapon at once on a hold the server should accept, until it confirms or 0.5 s pass. */
 	bool bPredictUsingStation = false;
-	bool bWasUsingStation = false;
+	/** Server: this press already started a hold; a new hold needs a new press. */
+	bool bInteractSpent = false;
 	double PredictUsingStationTime = 0.0;
 
 	/** Colours the figure and, for the owning player, builds the first-person rifle. Safe to call again. */

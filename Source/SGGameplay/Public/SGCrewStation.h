@@ -4,7 +4,6 @@
 #include "GameFramework/Actor.h"
 #include "SGCrewStation.generated.h"
 
-class AController;
 class ASGCharacter;
 
 /** A crew station's tuning, read from the map's blockout JSON on the server and replicated once. */
@@ -119,9 +118,10 @@ public:
 	/** 0..1 through the current hold; 0 when nobody is holding. */
 	float GetHoldAlpha() const;
 
-	bool IsInReach(const ASGCharacter* Character) const;
+	/** Close enough to a chain; with bCheckFacing, also looking towards it (needed to start a hold, not to keep one). */
+	bool IsInReach(const ASGCharacter* Character, bool bCheckFacing = true) const;
 
-	/** What stops a hold now, ignoring reach. A player's own abort lockout is known to the server only. */
+	/** What stops a hold now for everyone, ignoring reach. A player's own wait after letting go is on their character. */
 	ESGStationBlock GetBlock() const;
 
 	/** The chain nearest to a point, for sound and for the HUD marker. */
@@ -132,8 +132,13 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-private:
+	/** The synced server clock every station time is on. */
 	double GetServerTime() const;
+
+	/** Server world time the door last started moving (identifies one movement). */
+	double GetMoveStartTime() const { return MoveStartTime; }
+
+private:
 	void EndHold(bool bCompleted);
 	void PushCharactersOut() const;
 
@@ -160,6 +165,5 @@ private:
 
 	// Server only.
 	FVector HoldStartLocation = FVector::ZeroVector;
-	TMap<TWeakObjectPtr<AController>, double> AbortLockedUntil;
 	bool bPushWhenSeated = false;
 };

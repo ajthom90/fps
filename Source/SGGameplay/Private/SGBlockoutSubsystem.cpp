@@ -710,6 +710,13 @@ void USGBlockoutSubsystem::UpdateMovers(bool bForce)
 		{
 			Mover.LastAlpha = Alpha;
 			Actor->SetActorLocation(Mover.OpenLocation + Mover.Offset * Alpha);
+			// A moving door does not sweep, so it must not catch a player half way down: it blocks
+			// players only once it is seated shut, when the station moves anyone in the doorway out.
+			// It stops bullets and sight wherever it is.
+			if (UPrimitiveComponent* Root = Cast<UPrimitiveComponent>(Actor->GetRootComponent()))
+			{
+				Root->SetCollisionResponseToChannel(ECC_Pawn, Alpha >= 1.f ? ECR_Block : ECR_Ignore);
+			}
 		}
 	}
 }

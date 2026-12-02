@@ -106,7 +106,7 @@ void ASGHUD::DrawHUD()
 		{
 			DrawText(FString::Printf(TEXT("%s chain in use"), *Label), FLinearColor(0.8f, 0.8f, 0.8f), Center.X - 110.f * Scale, PromptY, Font, 1.2f * Scale);
 		}
-		else if (Station->GetBlock() == ESGStationBlock::LockedOut)
+		else if (Station->GetBlock() == ESGStationBlock::LockedOut || Station->GetServerTime() < Character->GetStationRetryTime())
 		{
 			DrawText(FString::Printf(TEXT("%s: wait"), *Label), FLinearColor(0.8f, 0.8f, 0.8f), Center.X - 80.f * Scale, PromptY, Font, 1.2f * Scale);
 		}

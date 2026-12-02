@@ -279,8 +279,6 @@ void USGAudioSubsystem::MakeSettings()
 	SeaAttenuation = MakeAttenuation(this, 1500.f, 14000.f, -40.f, 1500.f, false);
 	SirenAttenuation = MakeAttenuation(this, 2500.f, 15000.f, -30.f, 1800.f, false);
 	MachineAttenuation = MakeAttenuation(this, 300.f, 4500.f, -50.f, 2000.f, false);
-	// A crew station is heard to 30 m (docs/maps/TIDEWALL.md 11.2), duller through a wall.
-	StationAttenuation = MakeAttenuation(this, 200.f, 2800.f, -40.f, 3000.f, true);
 
 	// Direction only, no distance: for far-off events with a made-up position (thunder).
 	PanOnlyAttenuation = NewObject<USoundAttenuation>(this);
@@ -993,18 +991,31 @@ void USGAudioSubsystem::TickStations()
 			StationChainLoops.SetNum(Index + 1);
 			StationDoorLoops.SetNum(Index + 1);
 			StationWasMoving.SetNum(Index + 1);
+			StationStoppedFor.SetNum(Index + 1);
 		}
-		const ASGCharacter* Holder = Station->IsConfigured() ? Station->GetHolder() : nullptr;
+		if (!Station->IsConfigured())
+		{
+			continue;
+		}
+		if (!StationAttenuation)
+		{
+			// Heard as far as the station says (30 m, docs/maps/TIDEWALL.md 11.2), duller through a wall.
+			StationAttenuation = MakeAttenuation(this, 200.f, FMath::Max(Station->GetConfig().AudibleCm - 200.f, 500.f), -40.f, 3000.f, true);
+		}
+		const ASGCharacter* Holder = Station->GetHolder();
 		const FVector Chain = Holder ? Station->GetNearestChain(Holder->GetActorLocation()) : FVector::ZeroVector;
 		// The haul speeds up a little as the hold nears its end, so a listener can tell how far it is.
 		DriveLoop(StationChainLoops[Index], TEXT("Station_Chain"), Holder ? 0.7f : 0.f, FMath::Lerp(0.92f, 1.08f, Station->GetHoldAlpha()), &Chain, StationAttenuation);
 
-		const bool bMoving = Station->IsConfigured() && Station->IsMoving();
+		const bool bMoving = Station->IsMoving();
 		const FVector Door = Station->GetDoorwayCenter();
 		DriveLoop(StationDoorLoops[Index], TEXT("Mover_Loop"), bMoving ? 0.6f : 0.f, 1.2f, &Door, StationAttenuation);
-		if (StationWasMoving[Index] && !bMoving)
+		// One stop per movement: the synced clock can step back across the end of the travel.
+		if (StationWasMoving[Index] && !bMoving && StationStoppedFor[Index] != Station->GetMoveStartTime())
 		{
-			PlayAt(TEXT("Mover_Stop"), Door, 0.8f, FMath::FRandRange(1.05f, 1.15f), StationAttenuation);
+			StationStoppedFor[Index] = Station->GetMoveStartTime();
+			// Shut, it slams into the sill; open, it clangs lighter against its stop.
+			PlayAt(TEXT("Mover_Stop"), Door, Station->IsShut() ? 0.8f : 0.6f, Station->IsShut() ? FMath::FRandRange(1.0f, 1.08f) : FMath::FRandRange(1.3f, 1.4f), StationAttenuation);
 			++Counters.StationStops;
 		}
 		Counters.StationHauls += Holder && !StationWasHeld.Contains(Index) ? 1 : 0;

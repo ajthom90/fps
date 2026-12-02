@@ -3,11 +3,11 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacter.h"
+#include "SGHitscanWeaponComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGStation, Log, All);
 
@@ -110,7 +110,9 @@ double ASGCrewStation::GetServerTime() const
 float ASGCrewStation::GetShutAlpha() const
 {
 	const double Into = GetServerTime() - MoveStartTime;
-	const float Moved = Config.TravelSeconds <= 0.f ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
+	// A client whose clock has not synced yet (or has stepped back) can see a start time in its
+	// future: draw the door settled rather than back where it came from.
+	const float Moved = Config.TravelSeconds <= 0.f || Into < 0.0 ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
 	return bShut ? Moved : 1.f - Moved;
 }
 
@@ -145,7 +147,7 @@ FVector ASGCrewStation::GetNearestChain(const FVector& Location) const
 	return Best;
 }
 
-bool ASGCrewStation::IsInReach(const ASGCharacter* Character) const
+bool ASGCrewStation::IsInReach(const ASGCharacter* Character, bool bCheckFacing) const
 {
 	if (!Character || Character->IsDead())
 	{
@@ -161,7 +163,7 @@ bool ASGCrewStation::IsInReach(const ASGCharacter* Character) const
 			continue;
 		}
 		// Standing right on the chain counts as facing it.
-		if (To.SizeSquared2D() < FMath::Square(30.f) || FVector::DotProduct(To.GetSafeNormal2D(), View) >= SGStationCVars::FacingCos)
+		if (!bCheckFacing || To.SizeSquared2D() < FMath::Square(30.f) || FVector::DotProduct(To.GetSafeNormal2D(), View) >= SGStationCVars::FacingCos)
 		{
 			return true;
 		}
@@ -185,7 +187,8 @@ bool ASGCrewStation::TryBeginHold(ASGCharacter* Character)
 		return false;
 	}
 	const double Now = GetServerTime();
-	if (const double* Until = AbortLockedUntil.Find(TWeakObjectPtr<AController>(Character->GetController())); Until && Now < *Until)
+	// Not while they wait out a hold they let go of, and not with a magazine half in.
+	if (Now < Character->GetStationRetryTime() || Character->GetWeapon()->IsServerReloading())
 	{
 		return false;
 	}
@@ -202,7 +205,7 @@ void ASGCrewStation::EndHold(bool bCompleted)
 {
 	ASGCharacter* Character = Holder;
 	const double Now = GetServerTime();
-	if (Character)
+	if (IsValid(Character))
 	{
 		Character->SetUsingStation(false);
 	}
@@ -212,19 +215,17 @@ void ASGCrewStation::EndHold(bool bCompleted)
 		bShut = !bShut;
 		MoveStartTime = Now;
 		LockedUntil = Now + Config.TravelSeconds + Config.LockoutSeconds;
+		// The door passes through players while it comes down (the blockout turns its player
+		// collision on only once it is seated); whoever is in the doorway then is moved out.
 		bPushWhenSeated = bShut;
-		if (bShut)
-		{
-			PushCharactersOut();
-		}
 		UE_LOG(LogSGStation, Log, TEXT("STATION %s %s by %s."), *Config.Id.ToString(), bShut ? TEXT("shut") : TEXT("opened"), *GetNameSafe(Character));
 	}
 	else
 	{
 		// The player who let go waits; everyone else may take the chain at once.
-		if (Character && Character->GetController())
+		if (IsValid(Character))
 		{
-			AbortLockedUntil.Add(TWeakObjectPtr<AController>(Character->GetController()), Now + Config.AbortLockoutSeconds);
+			Character->SetStationRetryTime(Now + Config.AbortLockoutSeconds);
 		}
 		UE_LOG(LogSGStation, Log, TEXT("STATION %s hold aborted by %s."), *Config.Id.ToString(), *GetNameSafe(Character));
 	}
@@ -237,11 +238,11 @@ void ASGCrewStation::SetStateImmediate(bool bInShut)
 	{
 		return;
 	}
-	if (Holder)
+	if (IsValid(Holder))
 	{
 		Holder->SetUsingStation(false);
-		Holder = nullptr;
 	}
+	Holder = nullptr;
 	bShut = bInShut;
 	// Far enough in the past that the travel has finished.
 	MoveStartTime = GetServerTime() - 1000.0;
@@ -264,7 +265,8 @@ void ASGCrewStation::Tick(float DeltaSeconds)
 	}
 	if (Holder)
 	{
-		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && IsInReach(Holder)
+		// They may look around (TIDEWALL.md 11.2), so facing is not checked here.
+		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && IsInReach(Holder, false)
 			&& FVector::DistSquared2D(Holder->GetActorLocation(), HoldStartLocation) <= FMath::Square(SGStationCVars::StepAwayCm);
 		if (!bStillHolding)
 		{
@@ -275,7 +277,18 @@ void ASGCrewStation::Tick(float DeltaSeconds)
 			EndHold(true);
 		}
 	}
-	// Anyone who stepped into the doorway while the door came down is moved out once it seats.
+	else if (GetBlock() == ESGStationBlock::None)
+	{
+		// The first player found with the input down at a chain takes it.
+		for (TActorIterator<ASGCharacter> It(GetWorld()); It; ++It)
+		{
+			if (It->WantsStation() && TryBeginHold(*It))
+			{
+				break;
+			}
+		}
+	}
+	// Anyone standing in the doorway when the door seats is moved out.
 	if (bPushWhenSeated && !IsMoving())
 	{
 		bPushWhenSeated = false;

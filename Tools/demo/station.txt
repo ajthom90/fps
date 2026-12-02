@@ -41,7 +41,7 @@
 38   trace 1
 38.2 cmd sg.Station.Set south_door shut
 38.6 trace 0
-39   cam fixed 66 56 2.5 1.2
+39   cam fixed 64 55 2.5 1.2
 39.5 shot station-pushed
 40   cmd sg.Station.Set south_door open
 41   quit
