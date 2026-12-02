@@ -26,6 +26,14 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	virtual void ClientSetHUD_Implementation(TSubclassOf<AHUD> NewHUDClass) override;
 
+	/**
+	 * Test only (does nothing in shipping builds): on the server, moves this player's pawn to X, Y
+	 * (metres) with its feet at Z, facing Yaw. A scripted client runs it through ServerExec, since a
+	 * client cannot move its own pawn (Tools/demo/README.md, `tp`).
+	 */
+	UFUNCTION(Exec)
+	void SGDebugTeleport(float X, float Y, float Z, float Yaw);
+
 protected:
 	/** HUD class to spawn on clients, e.g. /Script/SGUI.SGHUD. Resolved locally; the server never loads it. */
 	UPROPERTY(Config)

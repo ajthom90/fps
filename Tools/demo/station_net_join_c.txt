@@ -1,0 +1,7 @@
+# Client C joins after the South Door has been shut and has settled (Tools/netcheck-mac.sh with
+# CLIENT_C_WHEN): its first frames must show the door shut, not open or moving.
+0.5  tp 72.5 45.5 0 111 0        # in the hall, looking at the door
+0.5  trace 1
+2    shot c-join
+4    shot c-join-later
+4.5  trace 0
