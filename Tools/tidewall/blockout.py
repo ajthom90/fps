@@ -1143,9 +1143,10 @@ SHORE_MARGIN = 12.0
 
 def shore_rects():
     """Everything that stands in the sea at its surface, as [x0, y0, x1, y1] in metres: the sea wall
-    under the map and the offshore tower."""
+    under the map and the offshore tower. A turned piece ("rot": a pipe run lying along x or y, whose
+    z0..z1 is its length, not its height) is not one of them."""
     return sorted([round(b["x"], 4), round(b["y"], 4), round(b["x"] + b["w"], 4), round(b["y"] + b["h"], 4)]
-                  for b in boxes if b["kind"] != "water" and b.get("name") != "Sea" and b["z0"] < SEA_Z < b["z1"])
+                  for b in boxes if b["kind"] != "water" and b.get("name") != "Sea" and "rot" not in b and b["z0"] < SEA_Z < b["z1"])
 
 
 def shore_map():

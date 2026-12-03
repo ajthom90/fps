@@ -350,7 +350,7 @@ def tidewall_shore():
     data = json.load(open(os.path.join(ROOT, "Content", "Data", "Blockout", "Tidewall.json")))
     sm = data["shoreMap"]
     rects = sorted([round(b["x"], 4), round(b["y"], 4), round(b["x"] + b["w"], 4), round(b["y"] + b["h"], 4)]
-                   for b in data["boxes"] if b["kind"] != "water" and b.get("name") != "Sea" and b["z0"] < sm["seaZ"] < b["z1"])
+                   for b in data["boxes"] if b["kind"] != "water" and b.get("name") != "Sea" and "rot" not in b and b["z0"] < sm["seaZ"] < b["z1"])
     ident = hashlib.sha256(json.dumps(rects).encode()).hexdigest()[:16]
     if ident != sm["id"]:
         raise SystemExit("T_SG_TidewallShore: the pieces found here do not match blockout.py's shoreMap id; the two rules have drifted apart")
