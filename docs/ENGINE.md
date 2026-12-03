@@ -393,8 +393,71 @@ in `.git/ue-gitdeps`) and 125 GB after the editor build. The repo's ignored buil
 `.debug`), and `Saved/` 2.3 GB, which is mostly the 2.2 GB staged server. Plan for about **150 GB free**
 for this setup.
 
+## Engine patches
+
+The pinned engine needs one local patch on every machine that builds it. Patches live in
+[`Tools/engine-patches/`](../Tools/engine-patches/README.md); nothing applies them automatically.
+
+### uht-referenced-flag-race.patch
+
+**What it fixes.** UnrealHeaderTool parses headers in parallel, and a flag that decides whether one NetCore
+header counts towards NetCore's package hash is set by one thread and cleared by another. So with identical
+inputs the hash in `NetCore.init.gen.cpp` comes out as one of two values (on the Mac Studio, about 30 runs
+in 100 gave the uncommon one). When it flips, UnrealBuildTool rewrites the file, recompiles and relinks the
+engine's NetCore module, and the engine gets a new BuildId. Every other worktree's project modules were
+built against the old BuildId, so their editors stop loading them ("The game module 'SGCore' could not be
+found") until each is rebuilt, and that rebuild can flip the hash again. The patch (C# only, one file in
+EpicGames.UHT) settles the flag after all parsing is done, so the hash is always the common value.
+
+**Where it is applied.**
+
+| Machine | Patched |
+|---|---|
+| Mac Studio | Yes, 2026-12-03 |
+| Windows ProBook | Not yet |
+| Linux iMac | Not yet |
+
+**Applying it.** Applying the patch and rebuilding UnrealBuildTool are one step, done with nothing else
+using that engine: no build, no editor or commandlet, no shader compile worker, no CI job (pause the
+runner), no other worktree or agent building. The rebuild empties `Engine/Binaries/DotNET/UnrealBuildTool`
+before refilling it, and a build that started during it on the Mac Studio crashed. The README has the full
+idle checklist. From the engine root:
+
+```
+git apply --check <repo>/Tools/engine-patches/uht-referenced-flag-race.patch
+git apply <repo>/Tools/engine-patches/uht-referenced-flag-race.patch
+```
+
+then at once:
+
+| Platform | Rebuild |
+|---|---|
+| macOS | `Engine/Build/BatchFiles/BuildUAT.sh` |
+| Linux | `Engine/Build/BatchFiles/BuildUAT.sh` |
+| Windows | `Engine\Build\BatchFiles\BuildUAT.bat` |
+
+It rebuilds UnrealBuildTool and then AutomationTool (13 s on the Mac Studio). Before letting work resume,
+check that `Engine/Binaries/DotNET/UnrealBuildTool/EpicGames.UHT.dll` has a new date; the other files there
+keep their old ones.
+
+**Verifying.** Note the hash on line 21 of
+`Engine/Intermediate/Build/<Platform>/UnrealEditor/Inc/NetCore/UHT/NetCore.init.gen.cpp` before applying,
+then run UnrealHeaderTool in reference mode twice, once with `-NoGoWide` and once without (the command is
+in the README), and compare. On the Mac both runs must give NetCore `0x015E0A5C` and IrisCore
+`0x8EA52917`, which is what the Mac Studio gave, with its BuildId unchanged. On Windows and Linux the
+values are not known until the first run there: the check is that the two runs agree with each other. A
+machine whose generated file held the uncommon value gets one last NetCore relink and BuildId change, and
+is stable after that.
+
+**Reverting.** Under the same conditions (everything idle, one step):
+`git checkout -- Engine/Source/Programs/Shared/EpicGames.UHT/Types/UhtHeaderFile.cs`, then the same
+`BuildUAT` script.
+
+An engine upgrade drops the patch: check whether the new version still needs it (see Upgrading).
+
 ## Upgrading
 
 At most one engine upgrade per milestone. Update the tag, commit, toolchain and timings here in the
 same change that moves the project to the new engine. Keep the same engine ID unless two engine
-versions must be installed side by side.
+versions must be installed side by side. A new engine checkout does not carry the local patches: check each one
+in `Tools/engine-patches/` against the new version and apply those it still needs, on every machine.

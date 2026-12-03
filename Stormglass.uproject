@@ -25,6 +25,11 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "SGAI",
+			"Type": "ServerOnly",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "SGUI",
 			"Type": "ClientOnly",
 			"LoadingPhase": "Default"

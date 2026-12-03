@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -190,7 +191,11 @@ void ASGCharacter::RefreshLocalLook()
 		return;
 	}
 	// Every other player is an enemy until teams exist.
-	const bool bLocal = IsLocallyControlled();
+	// A bot is "locally controlled" on the server that runs it, but nobody looks through its eyes.
+	// Asked of the controller, not IsPlayerControlled(): that needs the PlayerState, which can reach a
+	// client after its controller does.
+	const APlayerController* LocalPlayer = Cast<APlayerController>(GetController());
+	const bool bLocal = LocalPlayer && LocalPlayer->IsLocalController();
 	Figure->SetAccentColor(bLocal ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f));
 	if (bLocal && FirstPersonRifle.IsEmpty())
 	{

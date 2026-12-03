@@ -83,7 +83,7 @@ Console (server):
 
   The `fp_west_spawn` and `fp_east_spawn` views are at eye height on a player start, turned 40° towards the middle of the spawn yard, and `hall_from_west_main_door` stands just south of the door and looks across the hall past the drums. [shots/realism-1](shots/realism-1) has the set from the second realism round (storm light, wet slabs, water). The views from `dock_yard` on look at the structural detail (beams, doorways, parapets, pipe runs, the bare South Door); [shots/structure-1](shots/structure-1) has them (Calm only; the gallery in Surge, where the shutters lift between the cut beams, has not been photographed), and [shots/rain-1](shots/rain-1) the rain ([ART.md](../../ART.md#rain)).
 
-The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when routes are measured, so normal matches don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots can use it later.
+The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when something needs it (measuring routes, or adding bots), so matches without either don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots use it ([BOTS.md](../../BOTS.md)).
 
 ## Route results
 
@@ -185,4 +185,4 @@ Known and left as they are for now: a dropped player's figure stands at the chai
 - **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: door frames, wall plinths, copings, roof beams, pipe runs and cable trays are thin drawn-only boxes and cylinders (see [Structural detail](#structural-detail)); no props yet. Rain falls outdoors but there are no rings on the basin or the sea, and it falls through the bridge deck. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
-- **Bots:** none yet. The navmesh setup they would use exists, but it is only built when `sg.Blockout.Routes` runs.
+- **Bots:** they play the map ([BOTS.md](../../BOTS.md)), but they do not jump to get anywhere (a stuck bot hops once to free itself), drop from ledges or crouch, so they never take a route the navmesh does not have.
