@@ -197,7 +197,7 @@ bool ASGRainActor::IsUnderCover(const FVector& Camera, float RadiusCm) const
 	}
 	// A cell's level is its top rounded up, so one level is taken off before comparing: every cell
 	// that passes really is more than CoverHeadroomCm above the camera.
-	const int32 Needed = FMath::CeilToInt32((Camera.Z + CoverHeadroomCm - CoverMinCm) / CoverRangeCm * 255.f) + 1;
+	const int32 Needed = FMath::Max(1, FMath::CeilToInt32((Camera.Z + CoverHeadroomCm - CoverMinCm) / CoverRangeCm * 255.f) + 1);
 	// One cell more than the radius: the material reads the map with bilinear filtering.
 	const float Reach = RadiusCm + CellCm;
 	const int32 X0 = FMath::FloorToInt32((Camera.X - Reach - CoverOrigin.X) / CellCm);

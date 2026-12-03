@@ -107,7 +107,7 @@
 17.7 shot station-third-person-c
 17.8 cam orbit 260 270 -5 10      # from the figure's left
 18.4 shot station-third-person-a
-18.5 cam orbit 260 90 -5 10       # from the right: the rifle at the hip
+18.5 cam orbit 260 90 -5 10       # from the right: the hand on the chain
 19.1 shot station-third-person-b
 22.5 use 0
 23.5 shot station-third-person-after

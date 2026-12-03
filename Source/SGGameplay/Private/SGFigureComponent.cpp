@@ -55,7 +55,8 @@ namespace
 	// How far the hips travel over one planted foot. With level hips 94 cm above the floor and 86 cm
 	// legs this is what the legs reach with the heel coming up at the back and a stretch of 6 to 8%.
 	// A step longer than this has both feet off the ground in between, as a run does: at the 4.5 m/s
-	// walk a foot is down for 0.18 s of each 0.36 s step, at the sprint for 0.12 s of 0.29 s.
+	// walk a foot is down for 0.18 s of each 0.36 s step, at the sprint for 0.12 s of 0.29 s
+	// (0.16 s and 0.09 s measured in the game).
 	constexpr float MaxStanceCm = 80.f;
 	// The foot: its ankle is 7 cm above the sole, and it is planted on its toe end, 19 cm ahead of
 	// the ankle (the foot is a rigid box: turning it about anything further back would push the toe

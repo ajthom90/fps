@@ -323,7 +323,7 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 		// One strike, one mark: trim standing on the surface the shot stopped on (a door frame on its
 		// wall, a tread over its stair's hidden ramp) already has it. Trim further out (a beam, a pipe,
 		// a handrail) was shot through, and the surface behind takes a mark of its own.
-		const bool bTrimTookIt = bTrim && (bOnHiddenSurface || FVector::DistSquared(TrimPoint, End) < FMath::Square(TrimMarkReachCm));
+		const bool bTrimTookIt = bTrim && FVector::DistSquared(TrimPoint, End) < FMath::Square(bOnHiddenSurface ? FMath::Max(TrimMarkReachCm, 25.f) : TrimMarkReachCm);
 		if (!bTrimTookIt)
 		{
 			// A stair collides as a hidden ramp up to half a riser from the treads that are drawn, so a
