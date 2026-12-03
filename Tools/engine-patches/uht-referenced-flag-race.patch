@@ -1,0 +1,15 @@
+--- a/Engine/Source/Programs/Shared/EpicGames.UHT/Types/UhtHeaderFile.cs
++++ b/Engine/Source/Programs/Shared/EpicGames.UHT/Types/UhtHeaderFile.cs
+@@ -457,8 +457,10 @@
+ 		{
+ 
+ 			// Use the invalid check which happens prior to all other phase to propagate the UhtHeaderFileExportFlags.Referenced hack.
+-			// This is only needed when we are reading from the input cache.
+-			if (Session.EnableInputCacheRead && resolvePhase == UhtResolvePhase.InvalidCheck)
++			// This must always run, not only when reading from the input cache: headers are parsed in parallel, and the
++			// referenced header's own Read()/ReadFromCache() calls Reset(), which can clear a Referenced flag that another
++			// header's parse already set on it.  All parsing is complete by this phase and nothing clears the flag afterwards.
++			if (resolvePhase == UhtResolvePhase.InvalidCheck)
+ 			{
+ 				foreach (UhtHeaderFile headerFile in _referencedHeaders)
+ 				{
