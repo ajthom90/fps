@@ -7181,7 +7181,7 @@
     "t0": 0,
     "duration": 8
    },
-   "surface": "Water"
+   "surface": "WaterOpen"
   },
   {
    "kind": "solid",
@@ -30282,8 +30282,17 @@
   "Water": {
    "material": "/Game/Materials/MI_SG_WaterBasin.MI_SG_WaterBasin"
   },
+  "WaterOpen": {
+   "material": "/Game/Materials/MI_SG_WaterBasin.MI_SG_WaterBasin",
+   "scalars": {
+    "RainRings": 1.0
+   }
+  },
   "WaterSea": {
-   "material": "/Game/Materials/MI_SG_WaterSea.MI_SG_WaterSea"
+   "material": "/Game/Materials/MI_SG_WaterSea.MI_SG_WaterSea",
+   "scalars": {
+    "RainRings": 1.0
+   }
   }
  },
  "environment": {
@@ -30366,7 +30375,7 @@
    "slant": 0.05,
    "heightM": 24,
    "color": "#c6ced2",
-   "brightness": 1.0,
+   "brightness": 0.75,
    "layers": [
     [
      2.0,
@@ -30833,6 +30842,69 @@
    "z": 1.7,
    "pitch": -14,
    "yaw": 20,
+   "top": false
+  },
+  {
+   "name": "slab_ripples",
+   "x": 64,
+   "y": 4.5,
+   "z": 8.7,
+   "pitch": -32,
+   "yaw": 0,
+   "top": false
+  },
+  {
+   "name": "basin_rings",
+   "x": 63,
+   "y": 55.8,
+   "z": 1.7,
+   "pitch": -35,
+   "yaw": 90,
+   "top": false
+  },
+  {
+   "name": "bridge_in_rain",
+   "x": 76,
+   "y": 55.8,
+   "z": 1.7,
+   "pitch": 3,
+   "yaw": 95,
+   "top": false
+  },
+  {
+   "name": "under_bridge",
+   "x": 60,
+   "y": 74,
+   "z": -2.3,
+   "pitch": 8,
+   "yaw": 0,
+   "top": false
+  },
+  {
+   "name": "on_bridge",
+   "x": 59,
+   "y": 74,
+   "z": 0.7,
+   "pitch": -5,
+   "yaw": 0,
+   "top": false
+  },
+  {
+   "name": "sea_from_crane_deck",
+   "x": 70,
+   "y": 2.6,
+   "z": 8.7,
+   "pitch": -6,
+   "yaw": -75,
+   "top": false
+  },
+  {
+   "name": "sea_from_dock",
+   "x": 60,
+   "y": 1.0,
+   "z": -0.3,
+   "pitch": -2,
+   "yaw": -108,
    "top": false
   }
  ]

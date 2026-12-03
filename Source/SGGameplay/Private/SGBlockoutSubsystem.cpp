@@ -288,6 +288,18 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 	// component instead of hundreds of actors. Details take no piece name, so the names of the
 	// colliding pieces match on server and client wherever details sit in the file. (The measuring
 	// mode sg.Blockout.StairDetails 2 does name them, which is only safe while details come last.)
+	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && World.GetNetMode() != NM_DedicatedServer)
+	{
+		// Remembered for bullet marks: nothing traces against detail, so USGWeaponViewComponent asks
+		// FindDetailOnPath which drawn piece a shot's path met.
+		FDetailShape Detail;
+		Detail.Transform = FTransform(Rotation.Quaternion(), Center);
+		Detail.HalfExtent = (SizeCm * 0.5f).ComponentMax(FVector(0.1f));
+		Detail.bCylinder = Shape == TEXT("cylinder");
+		Detail.Bounds = FBox::BuildAABB(FVector::ZeroVector, Detail.HalfExtent).TransformBy(Detail.Transform);
+		Detail.Mark = GetSurfaceMark(Box);
+		DetailShapes.Add(Detail);
+	}
 	if (Kind == TEXT("detail") && !bCollide && !Box->HasField(TEXT("mover")) && SGBlockoutCVars::StairDetails != 2)
 	{
 		if (World.GetNetMode() != NM_DedicatedServer)
@@ -341,13 +353,9 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		}
 		// What a bullet leaves on this piece: the surface's "mark" in the JSON ("steel"; none means
 		// masonry). USGWeaponViewComponent reads the tag off whatever a shot's trace stopped on.
-		const TSharedPtr<FJsonObject>* Surfaces = nullptr;
-		const TSharedPtr<FJsonObject>* Surface = nullptr;
-		FString SurfaceName, Mark;
-		if (Box->TryGetStringField(TEXT("surface"), SurfaceName) && Data->TryGetObjectField(TEXT("surfaces"), Surfaces)
-			&& (*Surfaces)->TryGetObjectField(SurfaceName, Surface) && (*Surface)->TryGetStringField(TEXT("mark"), Mark))
+		if (const FName Mark = GetSurfaceMark(Box); !Mark.IsNone())
 		{
-			MeshComp->ComponentTags.Add(FName(*(TEXT("SGMark.") + Mark)));
+			MeshComp->ComponentTags.Add(FName(*(TEXT("SGMark.") + Mark.ToString())));
 		}
 	}
 
@@ -394,6 +402,107 @@ void USGBlockoutSubsystem::SpawnPiece(UWorld& World, const TSharedPtr<FJsonObjec
 		}
 		StationMovers.Add(Mover);
 	}
+}
+
+FName USGBlockoutSubsystem::GetSurfaceMark(const TSharedPtr<FJsonObject>& Box) const
+{
+	const TSharedPtr<FJsonObject>* Surfaces = nullptr;
+	const TSharedPtr<FJsonObject>* Surface = nullptr;
+	FString SurfaceName, Mark;
+	if (Box->TryGetStringField(TEXT("surface"), SurfaceName) && Data->TryGetObjectField(TEXT("surfaces"), Surfaces)
+		&& (*Surfaces)->TryGetObjectField(SurfaceName, Surface) && (*Surface)->TryGetStringField(TEXT("mark"), Mark))
+	{
+		return FName(*Mark);
+	}
+	return NAME_None;
+}
+
+bool USGBlockoutSubsystem::FindDetailOnPath(const FVector& Start, const FVector& End, FVector& OutPoint, FVector& OutNormal, FName& OutMark) const
+{
+	// About two thousand pieces, a bounds test each and the full test for the few the path passes:
+	// cheap enough per shot that the pieces need no spatial index.
+	const FVector PathDirection = End - Start;
+	double BestT = 2.0;
+	for (const FDetailShape& Detail : DetailShapes)
+	{
+		FVector BoundsHit, BoundsNormal;
+		float BoundsTime = 0.f;
+		if (!Detail.Bounds.IsInside(Start) && !FMath::LineExtentBoxIntersection(Detail.Bounds, Start, End, FVector::ZeroVector, BoundsHit, BoundsNormal, BoundsTime))
+		{
+			continue;
+		}
+		// In the piece's own space, scaled so that it is the cube (or the upright cylinder) from -1 to 1.
+		const FVector A = Detail.Transform.InverseTransformPositionNoScale(Start) / Detail.HalfExtent;
+		const FVector D = Detail.Transform.InverseTransformVectorNoScale(PathDirection) / Detail.HalfExtent;
+		double Enter = -1.0e9, Exit = 1.0e9;
+		FVector EnterNormal = FVector::ZeroVector;
+		bool bSideEntry = false;
+		bool bMiss = false;
+		// A cylinder is bounded by planes along Z only, and by its round side across.
+		for (int32 Axis = Detail.bCylinder ? 2 : 0; Axis < 3 && !bMiss; ++Axis)
+		{
+			if (FMath::Abs(D[Axis]) < 1.0e-9)
+			{
+				bMiss = FMath::Abs(A[Axis]) > 1.0;
+				continue;
+			}
+			const double Sign = D[Axis] > 0.0 ? 1.0 : -1.0;
+			const double T0 = (-Sign - A[Axis]) / D[Axis];
+			const double T1 = (Sign - A[Axis]) / D[Axis];
+			if (T0 > Enter)
+			{
+				Enter = T0;
+				EnterNormal = FVector::ZeroVector;
+				EnterNormal[Axis] = -Sign;
+			}
+			Exit = FMath::Min(Exit, T1);
+		}
+		if (Detail.bCylinder && !bMiss)
+		{
+			const double QA = D.X * D.X + D.Y * D.Y;
+			const double QB = A.X * D.X + A.Y * D.Y;
+			const double QC = A.X * A.X + A.Y * A.Y - 1.0;
+			if (QA < 1.0e-12)
+			{
+				bMiss = QC > 0.0;
+			}
+			else
+			{
+				const double Disc = QB * QB - QA * QC;
+				if (Disc < 0.0)
+				{
+					bMiss = true;
+				}
+				else
+				{
+					const double Root = FMath::Sqrt(Disc);
+					const double T0 = (-QB - Root) / QA;
+					if (T0 > Enter)
+					{
+						Enter = T0;
+						bSideEntry = true;
+					}
+					Exit = FMath::Min(Exit, (-QB + Root) / QA);
+				}
+			}
+		}
+		// A path that starts inside a piece (Enter below zero) leaves no mark on it.
+		if (bMiss || Enter > Exit || Enter < 0.0 || Enter > 1.0 || Enter >= BestT)
+		{
+			continue;
+		}
+		BestT = Enter;
+		if (bSideEntry)
+		{
+			const FVector At = A + D * Enter;
+			EnterNormal = FVector(At.X, At.Y, 0.0);
+		}
+		// Back out of the scaled space: a normal scales by the inverse of what positions scale by.
+		OutNormal = Detail.Transform.TransformVectorNoScale(EnterNormal / Detail.HalfExtent).GetSafeNormal();
+		OutPoint = Start + PathDirection * Enter;
+		OutMark = Detail.Mark;
+	}
+	return BestT <= 1.0;
 }
 
 void USGBlockoutSubsystem::AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform)
