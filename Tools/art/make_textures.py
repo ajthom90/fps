@@ -316,25 +316,48 @@ def water_normal(n=1024):
     print(f"wrote T_SG_Water_N ({n} px)")
 
 
+def cells(n, seed, count, warp=0.0, warp_seed=0):
+    """Distance to the nearest wall of a tiling net of cells (count across the tile), in cell widths:
+    0 on a wall, about 0.5 in the middle of a cell. warp bends the net (in cell widths)."""
+    rng = np.random.default_rng(seed)
+    px, py = rng.random((count, count)), rng.random((count, count))
+    y, x = np.mgrid[0:n, 0:n].astype(np.float64) * (count / float(n))
+    if warp > 0:
+        x = x + warp * 4.0 * (fractal(n, warp_seed, beta=2.2, lo=2, hi=count) - 0.5)
+        y = y + warp * 4.0 * (fractal(n, warp_seed + 1, beta=2.2, lo=2, hi=count) - 0.5)
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    f1 = np.full((n, n), 9.0)
+    f2 = np.full((n, n), 9.0)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            cx, cy = ix + dx, iy + dy
+            d = np.hypot(cx + px[cy % count, cx % count] - x, cy + py[cy % count, cx % count] - y)
+            f2 = np.minimum(f2, np.maximum(f1, d))
+            f1 = np.minimum(f1, d)
+    return 0.5 * (f2 - f1)
+
+
 def foam(n=1024):
     """Sea foam for M_SG_Water, three masks in one texture (linear, no alpha):
-    R lace: the thin bright net of bubble walls that foam thins out to;
-    G clumps: thick foam in blotches with holes in it;
-    B patches: a few broad shapes a tile, for where crests break and where they do not."""
-    a = fractal(n, 101, beta=1.6, lo=6, hi=56)
-    b = fractal(n, 102, beta=1.6, lo=6, hi=56)
-    # Where two unrelated noises cross their middles: a net of lines, thicker where either is flat.
-    lace = np.clip(1.0 - np.minimum(np.abs(a - np.median(a)), np.abs(b - np.median(b))) / 0.055, 0, 1) ** 1.5
-    lace = np.clip(lace + 0.35 * smoothstep(0.55, 0.75, fractal(n, 103, beta=2.0, lo=6, hi=60)), 0, 1)
-    body = fractal(n, 104, beta=2.4, lo=3, hi=50)
-    holes = smoothstep(0.50, 0.62, fractal(n, 105, beta=1.6, lo=14, hi=120))
-    clumps = smoothstep(np.quantile(body, 0.45), np.quantile(body, 0.70), body) * (1.0 - 0.75 * holes)
+    R froth: a fine net of bubble walls (cells about 1/36 of the tile), 1 on a wall, falling to 0 in
+      the middle of each bubble;
+    G lace: the same at a coarser size (cells about 1/9 of the tile, bent out of shape), with the walls
+      thick in some places and thread-thin in others. Both are slopes, not black and white: the
+      material adds an amount to them and keeps what passes 1, so more foam means thicker walls and
+      less means the holes grow until only threads are left;
+    B patches: a few broad shapes a tile, spread evenly over 0..1, for where crests break and (read
+      stretched along the wind) for the streaks."""
+    fine = cells(n, 111, 36, warp=0.35, warp_seed=112)
+    froth = np.clip(1.0 - fine / 0.30, 0, 1)
+    coarse = cells(n, 114, 9, warp=0.30, warp_seed=115)
+    thick = 0.16 + 0.26 * fractal(n, 117, beta=2.4, lo=2, hi=20)
+    lace = np.clip(1.0 - coarse / thick, 0, 1)
     patches = fractal(n, 106, beta=2.8, lo=1, hi=7)
     # Spread to the full range with half the texture either side of 0.5, so a threshold means a share of the sea.
     order = np.argsort(np.argsort(patches.ravel())).reshape(n, n) / float(n * n - 1)
     os.makedirs(OUT, exist_ok=True)
-    Image.fromarray((np.stack([lace, clumps, order], -1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, "T_SG_Foam.png"), optimize=True)
-    print(f"wrote T_SG_Foam ({n} px); lace mean {lace.mean():.2f}, clumps mean {clumps.mean():.2f}")
+    Image.fromarray((np.stack([froth, lace, order], -1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, "T_SG_Foam.png"), optimize=True)
+    print(f"wrote T_SG_Foam ({n} px); froth mean {froth.mean():.2f}, lace mean {lace.mean():.2f}")
 
 
 def tidewall_shore():

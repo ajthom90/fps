@@ -435,19 +435,24 @@ def build_surface_instances(parent):
 #   - The two panning ripple textures (and SwellNormal, a third at a middle size) for the fine grain.
 #   - Rain rings (RainRings), the same ones the puddles show. Not under cover: RainCover is 1 where
 #     something stands over the water (see WATER_COVER_HLSL), and takes the rings away there.
-#   - Foam (FoamAmount, 0 for the basin). Whitecaps: where the summed height stands above a threshold
-#     the crest is breaking, and the same sum taken a little behind each crest leaves a thinner trail
-#     of foam on its back. Which crests break is a slow broad pattern (the Foam texture's blue), so
-#     white comes and goes in patches, a few seconds each, not on every wave at once. Shoreline
-#     (ShoreFoam): within ShoreWidth metres of anything solid, wider as a crest arrives, with lines
-#     of wash that run out from the wall. The distance comes from a map of the level's sea
+#   - Foam (FoamAmount, 0 for the basin). Whitecaps: small patches, each born where a crest was
+#     breaking (the waves' summed height at that point and moment above CapStart, which a slow broad
+#     pattern, the Foam texture's blue, raises and lowers so they come in flurries), running on with
+#     the crest for a second, then left behind to thin from a net with holes to threads to nothing
+#     over CapLife seconds, with thin streaks drawn out down the wind (StreakAmount). FoamPeak is the
+#     most foam a patch ever has, short of closing its holes; none is drawn beyond FoamFarMetres.
+#     Shoreline (ShoreFoam): the same net within ShoreWidth metres of anything solid, wider as a
+#     crest arrives, with lines of wash that run out from the wall, and a thin unbroken line at the
+#     wall itself. The distance comes from a map of the level's sea
 #     (ShoreMap: T_SG_TidewallShore, painted by make_textures.py from the blockout's pieces; the
 #     rectangle it covers arrives as ShoreX0, ShoreY0, ShoreInvW, ShoreInvH and ShoreRangeMetres
 #     through the surface's "scalars", and while those are 0 there is no shore), so it is the same
-#     from every side and angle. The scene depth behind the water (WaterDepth) adds a hard line
+#     from every side and angle. The scene depth behind the water (WaterDepth) adds to that line
 #     where the water is a few centimetres deep to the eye. (The engine's global distance field was
-#     tried first, 2026-12-03: it drew the band in one run and not in the next, same view.) Foam is eroded by the Foam texture (lace and clumps) and is drawn by turning the
-#     base colour pale and the surface rough.
+#     tried first, 2026-12-03: it drew the band in one run and not in the next, same view.) Foam is
+#     drawn by turning the base colour pale and the surface rough. (The first whitecaps, 2026-12-03,
+#     were wherever the summed height stood above the threshold at the moment, filled in: they read
+#     as ice floes.)
 # A wave thinner than two pixels is faded out and its steepness is added to the roughness instead,
 # so towards the horizon the sea turns from moving facets into a dull band, without shimmer.
 # OutShade follows the height: crests scatter more light (CrestGain), troughs less.
@@ -462,6 +467,14 @@ WATER_WAVES = [
     ("ChopHeight", 7.3, 0.45, -35.0, 1.3),
     ("ChopHeight", 4.1, 0.33, 41.0, 3.7),
     ("ChopHeight", 2.3, 0.22, 3.0, 5.2),
+]
+
+
+# The whitecaps' grids: a cell's length down the wind and across it in metres (times CapCell), how far
+# the rows are shifted, and a seed.
+WATER_CAP_GRIDS = [
+    (24.0, 8.0, 0.00, 1.7),
+    (29.0, 9.5, 0.43, 7.3),
 ]
 
 
@@ -519,32 +532,115 @@ OutShade = clamp(1.0 + CrestGain * height / total, 0.3, 2.5);
 // no change at all.)
 OutShade = max(OutShade - ringLean * RingSheen, 0.0);
 
-// Foam. Two copies of the texture at unrelated sizes drift across each other, so its lace never
-// repeats to the eye; a third, very large, says where the crests are breaking just now.
+// Foam. Two copies of the texture at unrelated sizes drift across each other, so its net never
+// repeats to the eye. lace is a slope from 1 on a bubble wall to 0 in the middle of a hole: foam is
+// what is left of (amount + lace - 1), so a little foam is threads, more is a net with holes, and the
+// amount is never let reach the point where the holes close.
 float foam = 0.0;
 float2 fuv = p / FoamTile;
 float2 fdx = ddx(fuv), fdy = ddy(fuv);
+float2 wdir = float2(cos(head), sin(head));
+float2 wperp = float2(-wdir.y, wdir.x);
+float2 q = float2(dot(p, wdir), dot(p, wperp));
+// For the streaks: the broad pattern read 8 times longer down the wind than across it.
+float2 suvw = q * float2(1.0 / 26.0, 1.0 / 3.2);
+float2 sdx = ddx(suvw), sdy = ddy(suvw);
+float eyeM = length(WorldPos - EyePos) / 100.0;
 if (FoamAmount + ShoreFoam > 0.001 || Debug > 0.5)
 {
     float3 fa = Texture2DSampleGrad(Foam, FoamSampler, fuv + Time * float2(0.011, 0.006), fdx, fdy).rgb;
     float3 fb = Texture2DSampleGrad(Foam, FoamSampler, fuv * 0.37 - Time * float2(0.004, 0.007), fdx * 0.37, fdy * 0.37).rgb;
     float patch = Texture2DSampleLevel(Foam, FoamSampler, p / 190.0 + Time * float2(0.0013, 0.0021), 0.0).b;
-    float lace = saturate(fa.r * 0.55 + fa.g * 0.5 + fb.g * 0.45);
-    float body = 0.6 + 0.4 * fb.r;
-    // Whitecaps: the swell's height with the chop's on top of it (a short wave on a long one's crest
-    // is the one that breaks), against a threshold that the broad pattern raises and lowers.
+    float lace = saturate(fa.g * (0.55 + 0.45 * fa.r) * 0.75 + fb.g * (0.6 + 0.4 * fb.r) * 0.45 + fa.r * 0.12);
     float hn = height / total;
-    float capSignal = hn + 0.18 * chop / chopTotal;
-    // The threshold also wanders at the foam's own sizes, or every chop crest along a breaking swell
-    // crest would break alike and leave a row of evenly spaced dots.
-    float thr = lerp(CapStart + 0.30, CapStart - 0.10, patch) + (fb.b - 0.5) * 0.30 + (fa.b - 0.5) * 0.12;
-    float cap = saturate((capSignal - thr) / 0.20);
-    float trail = saturate((lag / total - thr + 0.10) / 0.35) * 0.6;
-    float white = saturate((max(cap, trail) + lace - 1.0) * 2.0 + cap * cap * 0.5) * body;
+    // Thin lines down the wind: where the stretched pattern crosses three levels.
+    // (Pushed sideways by the foam's own broad shapes, or they are ruled lines.)
+    float sb = Texture2DSampleGrad(Foam, FoamSampler, suvw + float2(0.0, Time * 0.004 + (fb.b - 0.5) * 0.22 + (fa.b - 0.5) * 0.08), sdx, sdy).b;
+    float threads = saturate(1.0 - abs(frac(sb * 3.0) - 0.5) / 0.30);
+    // Far off there is none: a patch there is a few pixels of white at best, and a sea speckled to
+    // the horizon read as ice. FoamFar is where the last of it goes.
+    float farFade = 1.0 - smoothstep(0.35 * FoamFar, FoamFar, eyeM);
+    float2 bend = float2(fa.b, fb.b) - 0.5;
+    float white = 0.0;
+    float dbgEnv = 0.0;
+    float dbgAge = 0.0;
+"""
+    # Whitecaps: two grids of cells of unrelated sizes laid over each other, so no grid shows. Each
+    # cell lives its own short life over and over (CapLife seconds, give or take a quarter): a patch
+    # is born at a point in it, but only if the waves' summed height at that point at that moment
+    # stood above the threshold, i.e. on a crest that was breaking. For about a second its front runs
+    # on down the wind with the crest; then the crest leaves it behind and it thins from a net with
+    # holes to threads to nothing, with thin streaks drawn out downwind of it. Everything is nought
+    # at the cell's edge, at birth and at the end, so nothing is cut off and nothing pops.
+    for (cell_u, cell_v, offset_v, seed) in WATER_CAP_GRIDS:
+        code += r"""
+    {
+        float2 cs = float2(%(cell_u).1f, %(cell_v).1f) * CapCell;
+        float row = floor(q.y / cs.y + %(offset_v).2f);
+        float rh = frac(sin(row * 12.9898 + %(seed).1f) * 43758.5453);
+        float col = floor(q.x / cs.x + rh);
+        float cid = col * 127.1 + row * 311.7 + %(seed).1f;
+        float h1 = frac(sin(cid) * 43758.5453);
+        float h2 = frac(sin(cid + 5.3) * 24634.6345);
+        float life = CapLife * (0.75 + 0.5 * h1);
+        float tt = Time / life + h2;
+        float cyc = floor(tt);
+        float age = (tt - cyc) * life;
+        float kid = cid + cyc * 17.17;
+        float k1 = frac(sin(kid + 1.1) * 43758.5453);
+        float k2 = frac(sin(kid + 2.2) * 35311.7131);
+        float k3 = frac(sin(kid + 3.3) * 19642.3491);
+        float2 born = float2((col - rh + 0.14 + 0.16 * k1) * cs.x, (row - %(offset_v).2f + 0.32 + 0.36 * k2) * cs.y);
+        float2 bp = wdir * born.x + wperp * born.y;
+        float tb = Time - age;
+        float hb = 0.0;
+        float cb = 0.0;
+""" % {"cell_u": cell_u, "cell_v": cell_v, "offset_v": offset_v, "seed": seed}
+        for (group, length, share, offset, phase) in WATER_WAVES:
+            code += r"""
+        {
+            float ang = head + (%(offset).4f);
+            float kk = 6.2831853 / %(length).3f;
+            float ph = dot(bp, float2(cos(ang), sin(ang))) * kk - tb * sqrt(9.81 * kk) + %(phase).3f;
+            float hs = %(group)s * %(share).3f * sin(ph - 0.3 * cos(ph));
+            hb += hs;
+            cb += %(chop).1f * hs;
+        }
+""" % {"group": group, "length": length, "share": share, "offset": offset * 3.14159265 / 180.0, "phase": phase,
+       "chop": 1.0 if group == "ChopHeight" else 0.0}
+        code += r"""
+        float thr = lerp(CapStart + 0.14, CapStart - 0.08, patch) + (k3 - 0.5) * 0.10;
+        float strength = saturate((hb / total + 0.18 * cb / chopTotal - thr) / 0.15);
+        // The patch: a stadium from the birth point to where the front has run to, size its
+        // half-width; the streaks reach on beyond it. bend pushes the outline about so it is no stadium.
+        float size = CapSize * cs.y * (0.075 + 0.10 * k3);
+        float2 l = q - born + bend * (0.16 * cs.y);
+        float run = min(age, 1.2) * cs.x * (0.07 + 0.07 * k1);
+        float tail = saturate(age / 2.5) * cs.x * (0.09 + 0.12 * k2);
+        float du = l.x - clamp(l.x, 0.0, run);
+        float ds = l.x - clamp(l.x, 0.0, run + tail);
+        float inBody = saturate(1.0 - (du * du / 1.7 + l.y * l.y) / (size * size));
+        float inTail = saturate(1.0 - (ds * ds / 1.7 + l.y * l.y) / (size * size));
+        // Like a wave, a patch thinner than a pixel or so is not drawn.
+        float seen = saturate((2.4 - foot / size) / 1.2);
+        float rise = saturate(age / 0.25);
+        float gone = saturate((age - 0.2 * life) / (0.8 * life));
+        float amount = FoamPeak * sqrt(strength) * rise * pow(1.0 - gone, 1.2) * inBody * (1.6 - 0.6 * inBody);
+        float bodyFoam = saturate((amount + lace - 1.0) * 1.5);
+        // The streaks are the same net, kept only along the thin lines: rows of scraps, not drawn lines.
+        float streak = saturate((FoamPeak * StreakAmount * sqrt(strength) * rise * (1.0 - gone) * inTail * threads + lace - 1.0) * 1.5);
+        white = max(white, max(bodyFoam, streak) * seen);
+        dbgEnv = max(dbgEnv, strength * max(inBody, 0.5 * inTail));
+        dbgAge = max(dbgAge, step(0.001, strength * inTail) * age / life);
+    }
+"""
+    code += r"""
+    white *= farFade;
 
     // The shore. dM is metres to the nearest solid thing, from the level's shore map; WaterDepth is
-    // centimetres of water along the line of sight. Solid white against the wall, thinning to lace
-    // over ShoreWidth, more of it as a crest arrives, with lines of wash running out from the wall.
+    // centimetres of water along the line of sight. The same net as the whitecaps, thickest near the
+    // wall and thinning over ShoreWidth, more of it as a crest arrives, with lines of wash running
+    // out from the wall; and a thin unbroken line where the water meets the wall.
     float2 suv = (p - ShoreRect.xy) * ShoreRect.zw;
     float dM = 1000.0;
     if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0)
@@ -555,20 +651,22 @@ if (FoamAmount + ShoreFoam > 0.001 || Debug > 0.5)
     float reach = ShoreWidth * (0.8 + 0.4 * hn);
     float band = saturate(1.0 - dM / max(reach, 0.05));
     float wash = 0.5 + 0.5 * sin(dM * 3.0 - Time * 1.9 + fb.b * 5.0 + fa.b * 3.0);
-    float shoreCover = pow(band, 0.7) * (0.6 + 0.5 * wash) + smoothstep(0.5, 0.85, band) * 0.6;
-    float shore = saturate((shoreCover + lace - 1.0) * 2.2) * body;
-    shore = max(shore, saturate(1.0 - WaterDepth / 14.0));
+    float shoreAmount = FoamPeak * 1.2 * pow(band, 0.8) * (0.45 + 0.55 * wash);
+    float shore = saturate((shoreAmount + lace - 1.0) * 1.5);
+    float contact = max(saturate(1.0 - dM / 0.45), saturate(1.0 - WaterDepth / 14.0));
+    shore = max(shore, contact * (0.55 + 0.35 * lace)) * (1.0 - smoothstep(0.7 * FoamFar, 2.0 * FoamFar, eyeM));
     foam = saturate(white * FoamAmount + shore * ShoreFoam);
     // Debug (a test value, through the surface's "scalars"): paints one term as foam. 1 the distance to
     // the shore (white at the wall, gone at 3 m), 2 the water's depth to the eye (gone at 3 m), 3 the
-    // rain cover, 4 where crests are breaking.
+    // rain cover, 4 where crests are breaking, 5 the whitecaps' patches before the net is cut out of
+    // them, 6 how far through its life each patch is.
     if (Debug > 0.5)
     {
-        foam = Debug < 1.5 ? saturate(1.0 - dM / 3.0) : (Debug < 2.5 ? saturate(1.0 - WaterDepth / 300.0) : (Debug < 3.5 ? RainCover : patch));
+        foam = Debug < 1.5 ? saturate(1.0 - dM / 3.0) : (Debug < 2.5 ? saturate(1.0 - WaterDepth / 300.0) : (Debug < 3.5 ? RainCover : (Debug < 4.5 ? patch : (Debug < 5.5 ? dbgEnv : dbgAge))));
     }
 }
 OutFoam = foam;
-OutRough = lerp(OutRough, 0.75, foam);
+OutRough = lerp(OutRough, 0.9, foam);
 // Foam is bubbles: it has no smooth face to mirror the sky, so the swell's normal is flattened under it.
 n = normalize(lerp(n, float3(0.0, 0.0, 1.0), foam * 0.6 * saturate(Normal.z)));
 return n;
@@ -706,6 +804,13 @@ def build_water():
         ("FoamAmount", scalar(mat, "FoamAmount", 0.0, -100, 1340, "Foam")),
         ("FoamTile", scalar(mat, "FoamTileMetres", 9.0, -100, 1420, "Foam")),
         ("CapStart", scalar(mat, "CapStart", 0.40, -100, 1500, "Foam")),
+        ("CapCell", scalar(mat, "CapCell", 1.0, -350, 2200, "Foam")),
+        ("CapLife", scalar(mat, "CapLifeSeconds", 6.0, -350, 2280, "Foam")),
+        ("CapSize", scalar(mat, "CapSize", 1.0, -350, 2360, "Foam")),
+        ("FoamPeak", scalar(mat, "FoamPeak", 0.66, -350, 2440, "Foam")),
+        ("StreakAmount", scalar(mat, "StreakAmount", 0.8, -350, 2520, "Foam")),
+        ("FoamFar", scalar(mat, "FoamFarMetres", 260.0, -350, 2600, "Foam")),
+        ("EyePos", node(mat, unreal.MaterialExpressionCameraPositionWS, -350, 2680)),
         ("ShoreFoam", scalar(mat, "ShoreFoam", 0.0, -100, 1580, "Foam")),
         ("ShoreWidth", scalar(mat, "ShoreWidthMetres", 6.0, -100, 1660, "Foam")),
         ("ShoreMap", texture_object(mat, "ShoreMap", tex("TidewallShore"), -100, 1740, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
@@ -739,7 +844,7 @@ def build_water():
     # and the mirrored sky, and the scattering below only tints it. Foam therefore needs nothing more
     # than the base colour.)
     foam_color = node(mat, unreal.MaterialExpressionVectorParameter, -250, -500, parameter_name="FoamColor",
-                      default_value=unreal.LinearColor(0.42, 0.45, 0.44, 1), group="Foam")
+                      default_value=unreal.LinearColor(0.165, 0.175, 0.172, 1), group="Foam")
     base_foamed = node(mat, unreal.MaterialExpressionLinearInterpolate, 550, -350)
     link(base_shaded, "", base_foamed, "A")
     link(foam_color, "RGB", base_foamed, "B")
@@ -772,7 +877,7 @@ def build_water():
     instance("MI_SG_WaterSea", mat,
              scalars={"RippleTileMetres": 14.0, "RippleStrength": 0.8, "SwellStrength": 0.6, "Roughness": 0.10,
                       "SwellHeight": 1.5, "ChopHeight": 0.34, "SwellHeading": 100.0, "CrestGain": 0.8,
-                      "FoamAmount": 1.0, "ShoreFoam": 1.0, "CapStart": 0.36},
+                      "FoamAmount": 1.0, "ShoreFoam": 1.0, "CapStart": -0.14, "CapCell": 0.75, "CapSize": 1.35},
              vectors={"Scattering": unreal.LinearColor(0.0016, 0.0022, 0.0019, 1),
                       "Absorption": unreal.LinearColor(0.022, 0.014, 0.015, 1)})
 
