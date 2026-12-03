@@ -43,3 +43,10 @@
 53   wait shut
 54   use 0
 55   shot a-end
+# 5. Open it again and shut it while B stands just short of the door face, on the hall side.
+62   use 1
+63   wait open
+63.5 use 0
+71   use 1
+72   wait shut
+73   use 0

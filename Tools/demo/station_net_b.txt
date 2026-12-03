@@ -29,4 +29,11 @@
 17   move 0 0
 17.5 wait shut
 18   shot b-walked
-18.5 trace 0
+# 5. Stand still just outside the doorway (65 cm short of the door face, 31 cm outside the push box) while A shuts the door:
+# nobody moves B.
+19   wait open
+20   tp 70 51.2 0 90 0
+21   wait held
+21   wait shut
+22.5 shot b-outside
+23   trace 0
