@@ -10,7 +10,8 @@
 #                   UVs stretch, so textures are projected in world space at a fixed size in metres.
 #                   Side faces and top faces can use different texture sets (a wall's top is a slab).
 #   MI_SG_*         one instance per surface: ConcreteWall, ConcreteFloor, PaintedSteel, TreadPlate, Corrugated.
-#   M_SG_Water      single-layer water with two panning ripple normals and a swell; MI_SG_WaterBasin, MI_SG_WaterSea.
+#   M_SG_Water      single-layer water: swell and chop worked out in the shader, panning ripple normals, rain rings;
+#                   MI_SG_WaterBasin, MI_SG_WaterSea.
 #   M_SG_Emissive   glowing light fittings, muzzle flash and tracers.
 #   M_SG_BulletMark deferred decal (DBuffer): a dark pitted hole with a lighter chipped rim, drawn with maths, no texture.
 #   M_SG_BulletMarkSteel  the same kind of decal for steel: a bright dent in bare metal with scorched paint round it.
@@ -149,6 +150,67 @@ def instance(name, parent, textures=None, scalars=None, vectors=None):
     return mi
 
 
+# ---------------------------------------------------------------------------- rain rings (shared)
+# Rings that raindrops leave on standing water, as a block of HLSL that M_SG_Surface (puddles) and
+# M_SG_Water (the basin, the sea) both paste into their Custom nodes. The block reads:
+#   float2 RingPos     where on the water, metres
+#   float  RingAmount  0 none; 1 puts a ring in about 75% of the cells at any moment
+#   float  RingFoot    metres of water one pixel covers (taken with ddx/ddy outside any branch): the
+#                      geometric mean of its two sides, so a ring seen at a low angle, where a pixel is
+#                      several times longer than it is wide, is still drawn (as the flat ellipse it is)
+#   float  RingSize    1 for a puddle's rings; open water gets bigger ones
+#   float2 RingToEye   the horizontal direction from the water to the eye
+#   float  Time
+# and declares:
+#   float2 ringTilt    how far the surface normal leans, to add to its horizontal part
+#   float  ringBlur    0 to 1: the share of the rings too fine for this pixel to draw
+#   float  ringLean    how far the ring's face here is turned towards the eye (+) or away from it (-)
+# Three grids of cells (46, 31 and 21 cm, times RingSize); each cell drops one ring at its own
+# moment, which grows to a third of the cell, flattens and starts again. A ring is a few centimetres
+# from crest to crest. A normal that changes faster than the pixels shimmers; so each grid fades out
+# as its rings near one pixel a crest (full strength while a pixel is under 4% of the cell, gone at
+# 11%), and ringBlur says how much went missing. That is later than the two pixels a crest first
+# written, which took the rings away before they could be seen; whether they flicker near the limit
+# with the camera moving has not been checked. The materials turn
+# that into roughness: a rained-on puddle at a distance is a dull sheet, not a mirror.
+#
+# ringLean exists because the tilted normal alone showed nothing in the game (2026-12-03): the water
+# mirrors an even grey sky, and Lumen's reflections are traced at half size and filtered over frames
+# and neighbours, which a 2 cm crest moving 15 cm a second does not survive. What a real ring shows
+# under such a sky is Fresnel: the face turned away from the eye meets the view at a lower angle and
+# mirrors more sky, the face turned towards it mirrors less and shows the dark bottom. The materials
+# shade that light and dark arc themselves from ringLean.
+RAIN_RINGS_HLSL = r"""
+float2 ringTilt = float2(0.0, 0.0);
+float ringBlur = 0.0;
+float ringLean = 0.0;
+if (RingAmount > 0.001)
+{
+    for (int k = 0; k < 3; ++k)
+    {
+        float cellM = (k == 0 ? 0.46 : (k == 1 ? 0.31 : 0.21)) * RingSize;
+        float2 q = RingPos / cellM + k * 17.3;
+        float sharp = saturate((0.11 - RingFoot / cellM) / 0.07);
+        float2 cell = floor(q);
+        float2 f = frac(q) - 0.5;
+        float h1 = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+        float h2 = frac(sin(dot(cell, float2(269.5, 183.3))) * 43758.5453);
+        float beat = Time * (1.1 + 0.6 * h2) + h1 * 7.0;
+        float life = frac(beat);
+        float2 dd = f - (float2(frac(h1 * 57.31), frac(h2 * 91.17)) - 0.5) * 0.3;
+        float r = length(dd);
+        float ring = (r - life * 0.33) * 20.0;
+        float wave = sin(ring * 3.0) * exp(-ring * ring);
+        float on = step(frac(h1 * 13.7 + floor(beat) * 0.37), 0.75 * RingAmount);
+        ringTilt += dd / max(r, 1e-3) * (wave * pow(1.0 - life, 1.5) * on * sharp);
+        ringBlur += (1.0 - sharp) / 3.0;
+    }
+    ringBlur *= saturate(RingAmount);
+    ringLean = dot(ringTilt, RingToEye);
+}
+"""
+
+
 # ---------------------------------------------------------------------------- M_SG_Surface
 # One Custom node does the projection: twelve texture samples (three per axis, plus soffits), blended by the face
 # normal. Normals are swizzled from each projection's texture axes straight to world axes, so the
@@ -219,30 +281,20 @@ nrm = normalize(lerp(nrm, n, puddle * 0.94));
 base *= lerp(1.0, 0.8, puddle);
 rough = lerp(rough, 0.02, puddle);
 
-// Rain: rings spreading on the standing water. Two offset grids of cells a hand's span across; each
-// cell drops one ring at its own moment, which grows, flattens and starts again. Only puddles show
-// them, and only on surfaces that blockout.py marks as open to the sky (RainRipples above zero).
-if (RainRipples > 0.001 && puddle > 0.01)
-{
-    float2 tilt = float2(0.0, 0.0);
-    for (int k = 0; k < 2; ++k)
-    {
-        float2 q = p.xy / 0.20 + k * float2(0.5, 0.5) + k * 37.0;
-        float2 cell = floor(q);
-        float2 f = frac(q) - 0.5;
-        float h1 = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-        float h2 = frac(sin(dot(cell, float2(269.5, 183.3))) * 43758.5453);
-        float life = frac(Time * (0.9 + 0.5 * h2) + h1 * 7.0);
-        float2 dd = f - (float2(frac(h1 * 57.31), frac(h2 * 91.17)) - 0.5) * 0.3;
-        float r = length(dd);
-        float ring = (r - life * 0.33) * 26.0;
-        float wave = sin(ring * 3.0) * exp(-ring * ring);
-        // About half the cells are raining at any moment (more as RainRipples goes up).
-        float on = step(frac(h1 * 13.7 + floor(Time * (0.9 + 0.5 * h2) + h1 * 7.0) * 0.37), 0.45 * RainRipples);
-        tilt += dd / max(r, 1e-3) * wave * (1.0 - life) * (1.0 - life) * on;
-    }
-    nrm = normalize(nrm + float3(tilt * 0.9 * puddle, 0.0));
-}
+// Rain: rings spreading on the standing water (see RAIN_RINGS_HLSL above). Only puddles show them,
+// and only on surfaces that blockout.py marks as open to the sky (RainRipples above zero). Close to,
+// the rings tilt the mirror, which shows as light and dark arcs wherever the puddle reflects an
+// edge (a wall against the sky); far off, where they are finer than the pixels, the puddle goes dull.
+float2 RingPos = p.xy;
+float RingFoot = sqrt(length(ddx(p.xy)) * length(ddy(p.xy)));
+float RingAmount = puddle > 0.01 ? RainRipples : 0.0;
+float RingSize = 1.0;
+float2 RingToEye = CameraVector.xy / max(length(CameraVector.xy), 1e-3);
+""" + RAIN_RINGS_HLSL + r"""
+nrm = normalize(nrm + float3(ringTilt * 0.6 * puddle, 0.0));
+rough = lerp(rough, max(rough, 0.16), ringBlur * puddle);
+// The ring's light and dark arcs (see ringLean above), stronger the lower the view.
+base = max(base + (-ringLean) * RingSheen * puddle * (1.0 - 0.5 * saturate(CameraVector.z)), 0.0);
 
 OutNormal = nrm;
 OutORM = float3(orm.r, rough, orm.b);
@@ -282,6 +334,8 @@ def build_surface():
         ("WetDarken", scalar(mat, "WetDarken", 0.42, -900, 1420)),
         ("WetRoughness", scalar(mat, "WetRoughness", 0.30, -900, 1500)),
         ("RainRipples", scalar(mat, "RainRipples", 0.0, -900, 1580)),
+        ("RingSheen", scalar(mat, "RingSheen", 0.25, -900, 1740)),
+        ("CameraVector", node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 1820)),
         ("Time", node(mat, unreal.MaterialExpressionTime, -900, 1660)),
         ("Tint", node(mat, unreal.MaterialExpressionVectorParameter, -900, 1180, parameter_name="Tint",
                       default_value=unreal.LinearColor(1, 1, 1, 1), group="Surface")),
@@ -329,9 +383,88 @@ def build_surface_instances(parent):
 
 
 # ---------------------------------------------------------------------------- M_SG_Water
+# The water's surface is worked out in one Custom node, in world space (the water is a flat slab, so
+# the normal is simply the slope of the height we choose to give it):
+#   - Swell and chop: six trains of waves, each a sine pushed towards a sharper crest and a flatter
+#     trough, running at the speed deep water gives a wave of its length (omega = sqrt(g k)), so long
+#     swells overtake short chop as they do at sea. SwellHeight and ChopHeight are the summed
+#     amplitudes in metres (0: none, the basin), SwellHeading the way they travel (degrees; 90 is
+#     south, on to the wall). No vertex moves: the slab stays flat and only its shading changes.
+#   - The two panning ripple textures (and SwellNormal, a third at a middle size) for the fine grain.
+#   - Rain rings (RainRings), the same ones the puddles show.
+# A wave thinner than two pixels is faded out and its steepness is added to the roughness instead,
+# so towards the horizon the sea turns from moving facets into a dull band, without shimmer.
+# OutShade follows the height: crests scatter more light (CrestGain), troughs less.
+# It is driven by the material's Time, so it is the same sea for every player, though each client's
+# clock starts when it loads the map: two players see the same waves at different moments. Nothing
+# in the game reads it.
+WATER_WAVES = [
+    # wavelength m, share of its group's height, heading offset in degrees, phase
+    ("SwellHeight", 41.0, 0.50, -14.0, 0.0),
+    ("SwellHeight", 27.0, 0.30, 9.0, 2.1),
+    ("SwellHeight", 17.0, 0.20, 24.0, 4.4),
+    ("ChopHeight", 7.3, 0.45, -35.0, 1.3),
+    ("ChopHeight", 4.1, 0.33, 41.0, 3.7),
+    ("ChopHeight", 2.3, 0.22, 3.0, 5.2),
+]
+
+
+def water_hlsl():
+    code = r"""
+float2 p = WorldPos.xy / 100.0;
+float foot = max(length(ddx(p)), length(ddy(p)));
+float2 slope = float2(0.0, 0.0);
+float height = 0.0;
+float lost = 0.0;
+float total = 1e-4;
+float head = SwellHeading * 0.0174533;
+"""
+    for (group, length, share, offset, phase) in WATER_WAVES:
+        code += r"""
+{
+    float ang = head + (%(offset).4f);
+    float2 dir = float2(cos(ang), sin(ang));
+    float kk = 6.2831853 / %(length).3f;
+    float amp = %(group)s * %(share).3f;
+    float ph = dot(p, dir) * kk - Time * sqrt(9.81 * kk) + %(phase).3f;
+    float ps = ph - 0.3 * cos(ph);
+    float vis = saturate((0.5 - foot / %(length).3f) / 0.25);
+    slope += dir * (amp * kk * cos(ps) * (1.0 + 0.3 * sin(ph)) * vis);
+    height += amp * sin(ps) * vis;
+    lost += amp * kk * amp * kk * 0.5 * (1.0 - vis * vis);
+    total += amp;
+}
+""" % {"group": group, "length": length, "share": share, "offset": offset * 3.14159265 / 180.0, "phase": phase}
+    code += r"""
+float2 RingPos = p;
+float RingFoot = sqrt(length(ddx(p)) * length(ddy(p)));
+float RingAmount = RainRings;
+float RingSize = RingScale;
+float2 RingToEye = CameraVector.xy / max(length(CameraVector.xy), 1e-3);
+""" + RAIN_RINGS_HLSL + r"""
+// The ripple textures arrive as one summed normal, x and y already scaled by RippleStrength.
+float2 fine = Ripples.xy / max(Ripples.z, 0.2);
+float3 n = normalize(float3(fine - slope + ringTilt * 0.5, 1.0));
+// The slab's sides keep their own normal.
+n = normalize(lerp(Normal, n, saturate(Normal.z)));
+// Roughness squared is about the spread of slopes: add what the faded waves and rings took away.
+lost += 0.0005 * ringBlur;
+OutRough = min(0.5, pow(pow(BaseRough, 4.0) + 2.0 * lost, 0.25));
+OutShade = clamp(1.0 + CrestGain * height / total, 0.3, 2.5);
+// A ring's light and dark arcs (see ringLean in the rain-ring block), through the light the water
+// scatters back. (Tried through the Specular input instead, 2026-12-03: single-layer water showed
+// no change at all.)
+OutShade = max(OutShade - ringLean * RingSheen, 0.0);
+return n;
+"""
+    return code
+
+
 def build_water():
     mat = fresh_material("M_SG_Water")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+    # The Custom node below gives the normal in world space.
+    mat.set_editor_property("tangent_space_normal", False)
 
     wp = node(mat, unreal.MaterialExpressionWorldPosition, -1500, 0)
     xy = node(mat, unreal.MaterialExpressionComponentMask, -1300, 0, r=True, g=True, b=False, a=False)
@@ -361,7 +494,8 @@ def build_water():
     add2 = node(mat, unreal.MaterialExpressionAdd, -250, 200)
     link(samples[0], "RGB", add2, "A")
     link(samples[1], "RGB", add2, "B")
-    # A long slow swell on top of the ripples (the sea turns it up; the basin leaves it off).
+    # A third copy of the ripple texture at 4.3 times the size, between the chop and the ripples
+    # (the sea turns it up; the basin leaves it off).
     swell_k = node(mat, unreal.MaterialExpressionConstant, -1100, 800, r=1.0 / 4.3)
     swell_uv = node(mat, unreal.MaterialExpressionMultiply, -900, 700)
     link(uv, "", swell_uv, "A")
@@ -390,34 +524,67 @@ def build_water():
     scaled = node(mat, unreal.MaterialExpressionMultiply, -100, 300)
     link(add, "", scaled, "A")
     link(scale3, "", scaled, "B")
-    nrm = node(mat, unreal.MaterialExpressionNormalize, 50, 300)
-    link(scaled, "", nrm, "VectorInput")
-    out(mat, nrm, "", unreal.MaterialProperty.MP_NORMAL)
+
+    inputs = [
+        ("WorldPos", wp), ("Normal", node(mat, unreal.MaterialExpressionVertexNormalWS, -100, 420)),
+        ("Time", node(mat, unreal.MaterialExpressionTime, -100, 480)),
+        ("Ripples", scaled),
+        ("SwellHeight", scalar(mat, "SwellHeight", 0.0, -100, 540, "Waves")),
+        ("ChopHeight", scalar(mat, "ChopHeight", 0.0, -100, 620, "Waves")),
+        ("SwellHeading", scalar(mat, "SwellHeading", 90.0, -100, 700, "Waves")),
+        ("CrestGain", scalar(mat, "CrestGain", 0.0, -100, 780, "Waves")),
+        ("RainRings", scalar(mat, "RainRings", 0.0, -100, 860, "Waves")),
+        ("RingScale", scalar(mat, "RingScale", 2.5, -100, 1020, "Waves")),
+        ("RingSheen", scalar(mat, "RingSheen", 2.2, -100, 1100, "Waves")),
+        ("CameraVector", node(mat, unreal.MaterialExpressionCameraVectorWS, -100, 1180)),
+        ("BaseRough", scalar(mat, "Roughness", 0.04, -100, 940, "Water")),
+    ]
+    surface = node(mat, unreal.MaterialExpressionCustom, 150, 300)
+    surface.set_editor_property("description", "Water surface")
+    surface.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    surface.set_editor_property("inputs", [struct(unreal.CustomInput, input_name=n) for n, _ in inputs])
+    surface.set_editor_property("additional_outputs", [
+        struct(unreal.CustomOutput, output_name="OutRough", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
+        struct(unreal.CustomOutput, output_name="OutShade", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
+    ])
+    surface.set_editor_property("code", water_hlsl())
+    for name, expr in inputs:
+        link(expr, "", surface, name)
+    out(mat, surface, "return", unreal.MaterialProperty.MP_NORMAL)
+    out(mat, surface, "OutRough", unreal.MaterialProperty.MP_ROUGHNESS)
 
     base = node(mat, unreal.MaterialExpressionVectorParameter, -250, -300, parameter_name="WaterColor",
                 default_value=unreal.LinearColor(0.020, 0.024, 0.018, 1), group="Water")
-    out(mat, base, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    out(mat, scalar(mat, "Roughness", 0.04, -250, -100, "Water"), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    base_shaded = node(mat, unreal.MaterialExpressionMultiply, 350, -300)
+    link(base, "RGB", base_shaded, "A")
+    link(surface, "OutShade", base_shaded, "B")
+    out(mat, base_shaded, "", unreal.MaterialProperty.MP_BASE_COLOR)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, -20, r=0.0), "", unreal.MaterialProperty.MP_METALLIC)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, 40, r=0.255), "", unreal.MaterialProperty.MP_SPECULAR)
 
     # Murky harbour water: you see a hand's depth into it, then silt, grey-green to brown. It scatters
     # little (so it is dark, and most of what you see is the sky's reflection) and absorbs blue most.
     # Coefficients are per centimetre.
-    slw = node(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, 300, 600)
-    scatter = node(mat, unreal.MaterialExpressionVectorParameter, 0, 550, parameter_name="Scattering",
+    slw = node(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, 600, 600)
+    scatter = node(mat, unreal.MaterialExpressionVectorParameter, 0, 1050, parameter_name="Scattering",
                    default_value=unreal.LinearColor(0.0052, 0.0060, 0.0040, 1), group="Water")
-    absorb = node(mat, unreal.MaterialExpressionVectorParameter, 0, 750, parameter_name="Absorption",
+    absorb = node(mat, unreal.MaterialExpressionVectorParameter, 0, 1250, parameter_name="Absorption",
                   default_value=unreal.LinearColor(0.014, 0.011, 0.016, 1), group="Water")
-    link(scatter, "RGB", slw, "ScatteringCoefficients")
+    scatter_shaded = node(mat, unreal.MaterialExpressionMultiply, 350, 1050)
+    link(scatter, "RGB", scatter_shaded, "A")
+    link(surface, "OutShade", scatter_shaded, "B")
+    link(scatter_shaded, "", slw, "ScatteringCoefficients")
     link(absorb, "RGB", slw, "AbsorptionCoefficients")
-    link(node(mat, unreal.MaterialExpressionConstant, 0, 950, r=0.0), "", slw, "PhaseG")
+    link(node(mat, unreal.MaterialExpressionConstant, 0, 1450, r=0.0), "", slw, "PhaseG")
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
 
     instance("MI_SG_WaterBasin", mat, scalars={"RippleTileMetres": 5.0, "RippleStrength": 0.35})
+    # The sea: a storm swell of about 0.9 m running on to the wall, with a short chop across it.
+    # Steepness (amplitude times wave number) is about 0.07 for each train, well short of breaking.
     instance("MI_SG_WaterSea", mat,
-             scalars={"RippleTileMetres": 14.0, "RippleStrength": 0.8, "SwellStrength": 1.6, "Roughness": 0.10},
+             scalars={"RippleTileMetres": 14.0, "RippleStrength": 0.8, "SwellStrength": 0.6, "Roughness": 0.10,
+                      "SwellHeight": 0.9, "ChopHeight": 0.22, "SwellHeading": 100.0, "CrestGain": 0.7},
              vectors={"Scattering": unreal.LinearColor(0.0016, 0.0022, 0.0019, 1),
                       "Absorption": unreal.LinearColor(0.022, 0.014, 0.015, 1)})
 
@@ -588,7 +755,8 @@ def build_bullet_mark_steel():
 # across the column. No texture: the pattern is hashes of the column and streak numbers.
 #
 # CoverMap is a top-down height map of the level that ASGRainActor builds at run time (the highest
-# solid thing over each point, 8 bits over CoverZ.y cm from CoverZ.x). A streak is only drawn where
+# solid thing over each point, 8 bits over CoverZ.y cm from CoverZ.x; red is everything fixed, green
+# the bridge deck, which moves). A streak is only drawn where
 # it is above that height, so there is no rain under a roof, and from indoors it is seen through
 # doors and windows, falling outside.
 RAIN_HLSL = r"""
@@ -622,13 +790,27 @@ float2 muv = (WorldPos.xy - CoverRect.xy) * CoverRect.zw;
 float cover = -1.0e6;
 if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0)
 {
-    cover = CoverZ.x + Texture2DSampleLevel(CoverMap, CoverMapSampler, muv, 0.0).r * CoverZ.y;
+    float4 cm = Texture2DSampleLevel(CoverMap, CoverMapSampler, muv, 0.0);
+    cover = CoverZ.x + cm.r * CoverZ.y;
+    // Green is the one deck the Shift moves (the bridge) at its Calm height; CoverZ.z is how far it
+    // has travelled since (cm, negative is down). Where there is no deck, green is 0 and loses.
+    cover = max(cover, CoverZ.x + cm.g * CoverZ.y + CoverZ.z);
 }
 a *= saturate((WorldPos.z - cover - 12.0) / 30.0);
-// The cylinder's end caps show nothing, and streaks fade out towards its top and bottom.
+// The cylinder's end caps show nothing (RAIN_CAPS_HLSL folds them away before they are drawn; this
+// covers a mesh whose caps share the side's vertices), and streaks fade out towards its top and bottom.
 a *= 1.0 - smoothstep(0.3, 0.6, abs(Normal.z));
 a *= 1.0 - smoothstep(0.75, 1.0, abs(d.z) / HalfHeight);
 return saturate(a * Opacity);
+"""
+
+
+# The cylinder's two end caps would be drawn across most of the view above and below the camera only
+# to come out fully transparent. The engine's cylinder gives its caps their own vertices, with
+# normals straight up or down: move those to the camera, which is the cylinder's centre, and every
+# cap triangle has no area and is never rasterised.
+RAIN_CAPS_HLSL = r"""
+return abs(Normal.z) > 0.5 ? CamPos - WorldPos : float3(0.0, 0.0, 0.0);
 """
 
 
@@ -674,6 +856,16 @@ def build_rain():
     for name, expr, pin in inputs:
         link(expr, pin, custom, name)
     out(mat, custom, "", unreal.MaterialProperty.MP_OPACITY)
+
+    caps = node(mat, unreal.MaterialExpressionCustom, -400, 700)
+    caps.set_editor_property("description", "Fold the end caps away")
+    caps.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    cap_inputs = [(name, expr) for name, expr, _ in inputs if name in ("WorldPos", "CamPos", "Normal")]
+    caps.set_editor_property("inputs", [struct(unreal.CustomInput, input_name=n) for n, _ in cap_inputs])
+    caps.set_editor_property("code", RAIN_CAPS_HLSL)
+    for name, expr in cap_inputs:
+        link(expr, "", caps, name)
+    out(mat, caps, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
     color = node(mat, unreal.MaterialExpressionVectorParameter, -400, -200, parameter_name="Color",
                  default_value=unreal.LinearColor(0.6, 0.65, 0.68, 1), group="Rain")

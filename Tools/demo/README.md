@@ -5,11 +5,16 @@
 ```bash
 Tools/demo/run.sh weapon     # recoil, spread, aiming, the first-person rifle, flash, tracers, marks
 Tools/demo/run.sh figure     # the player figure from outside: stand, aim, strafe, walk, sprint, jump, die
+Tools/demo/run.sh gait -benchmark -fps=45     # the stride as strips of frames 2/45 s apart, then the pose at a crew station's chain
+~/.venvs/sgart/bin/python Tools/demo/gait_check.py Saved/Demo out-dir   # the strips as pictures (Pillow); cadence, foot slip and head offset from the trace
+~/.venvs/sgart/bin/python Tools/demo/gait_model.py                      # the same numbers worked out without the game (numpy)
 Tools/demo/run.sh stairs     # walks the West Gatehouse, North and Winch stairs
 python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
 Tools/demo/run.sh rain -benchmark -fps=45     # the figure at 30 m and 55 m with rain on and off, then first-person rain
 ~/.venvs/sgart/bin/python Tools/demo/rain_check.py Saved/Demo out-dir   # contrast of the figure, rain against dry (numpy, Pillow)
-Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel and on concrete
+Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel, on concrete and on a drawn-only steel door jamb
+Tools/demo/run.sh sea -benchmark -fps=45      # the sea from the Crane Deck and the Dock, six frames 2/45 s apart each
+~/.venvs/sgart/bin/python Tools/demo/sea_check.py Saved/Demo out-dir    # how much the water changes between neighbouring frames, against the sky (numpy, Pillow)
 Tools/demo/run.sh station    # the South Door crew station: hold, lockouts, abort, both sides, the push out of the doorway
 ```
 
@@ -34,6 +39,21 @@ scripts follow each other with `wait` rather than by the clock.
 
 Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time. The scripts are timed in game seconds, so on a busy machine, where the game drops to a few frames per second, the pictures no longer line up with the steps; add `-benchmark -fps=45` (extra arguments go to the game) to step the game a fixed 1/45 s per frame however long each frame takes. Leave it off when measuring frame rate.
 
+## The stride
+
+`gait.txt` walks the figure past a side-on camera aimed, walking and sprinting, then strafing and backwards from the front, and then hauls the South Door's chain. Measured on 2026-12-03 (`-benchmark -fps=45`; the head is the drawn head's offset from where it is when standing, from `GetHeadOffset` in the trace):
+
+| Stretch | Steps a second (footstep sounds at that speed) | Foot down | Furthest a planted toe moved between frames | Head forwards | Head up and down |
+|---|---|---|---|---|---|
+| Aimed walk, 2.7 m/s | 2.25 (2.26) | 0.27 s | 0.7 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Walk, 4.5 m/s | 2.81 (2.81) | 0.16 s | 0.1 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Sprint, 6.8 m/s | 3.46 (3.50) | 0.09 s | 1.1 mm | 0.0 to +1.9 cm | -1.2 to +0.8 cm |
+| Strafe, 4.5 m/s | 2.81 | 0.13 s | 0.5 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Backwards, 4.5 m/s | 2.81 | 0.09 s | 0.0 mm | 0.0 cm | -1.0 to +1.0 cm |
+| At the chain | | | | 0.0 cm | 0.0 cm |
+
+The head's sideways offset is 0.0 cm throughout. Steps a second is one over the median time between one foot coming down and the next. The strips are in [docs/maps/tidewall/shots/figure-2](../../docs/maps/tidewall/shots/figure-2). The chain row was measured with an earlier chain pose (left hand on the chain); the pose now in the game moves the same parts (arms, shoulders, rifle) and has not been run through this script again. A crew station's hold only starts while the camera looks the way the player does, so the script starts it from behind and then moves the camera.
+
 ## Rain and visibility
 
 `rain.txt` stands the figure on the West dock in front of the Annex wall and photographs it from a fixed camera 30 m and 55 m away, five frames with rain and five with `sg.Rain 0`, at the game's field of view (95°) and aimed (62°). `rain_check.py` measures how far the figure's pixels stand out from their surround in each frame. Measured on 2026-12-02 (1080p, `-benchmark -fps=45`):
@@ -44,7 +64,7 @@ Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.lo
 | 55 m, 95° | 10 × 28 px | 0.076 | 0.074 | 0.97 | 0.4% |
 | 55 m, 62° (aimed) | 18 × 52 px | 0.102 | 0.095 | 0.93 | 5.1% |
 
-So in the worst frame of fifteen the figure keeps 93% of its dry contrast. These are stills of a standing figure against one dark wall, in the local player's blue; nothing here measures how moving streaks read in play, or the enemy orange. Frames and enlarged crops are in [docs/maps/tidewall/shots/rain-1](../../docs/maps/tidewall/shots/rain-1).
+That was at rain `brightness` 1.0. At 0.75 (2026-12-03) the three ratios are 0.99, 0.99 and 0.92, with 0.1%, 0.4% and 3.1% of the figure's pixels changed. So in the worst frame of fifteen the figure keeps 92% of its dry contrast. These are stills of a standing figure against one dark wall, in the local player's blue; nothing here measures how moving streaks read in play, or the enemy orange. Frames and enlarged crops are in [docs/maps/tidewall/shots/rain-1](../../docs/maps/tidewall/shots/rain-1).
 
 ## Script lines
 
@@ -65,7 +85,7 @@ So in the worst frame of fifteen the figure keeps 93% of its dry contrast. These
 | `hud 0/1` | Hide or show the HUD |
 | `shot name` | Save a screenshot now |
 | `shotonfire name n` | Save the frame in which the nth shot from now is fired |
-| `trace 0/1` | Log position, feet height, speed, view, field of view, aim, spread, the drawn head's offset from the capsule centre, whether the weapon is down for a crew station (`station`, including the client's guess), movement corrections so far (`corr`) and the first crew station's door as drawn (`door`) every frame |
+| `trace 0/1` | Log position, feet height, speed, view, field of view, aim, spread, the drawn head's offset from the capsule centre, whether the weapon is down for a crew station (`station`, including the client's guess), movement corrections so far (`corr`), the first crew station's door as drawn (`door`), and for each foot whether it is planted and where its toe is in the world, every frame |
 | `cmd ...` | Run a console command |
 | `srv ...` | Run a console command on the server (a client sends it with `ServerExec`) |
 | `wait shut\|open\|held\|free\|moving [seconds]` | Stop the script clock until the first crew station is in that state as this machine sees it (at most 60 s, or the given seconds) |

@@ -9,8 +9,9 @@ class UStaticMeshComponent;
 
 /**
  * A stand-in human figure built from primitive shapes and posed in code every frame: legs that
- * step in time with the distance covered, arms holding a rifle that follows the aim, a lean into
- * a sprint, and a fall on death. It replaces the cylinder-and-sphere graybox player until real
+ * step at a person's cadence for the speed, each planted foot held still on the floor, arms holding
+ * a rifle that follows the aim, a lean into a sprint, a hand on the chain at a crew station, and a
+ * fall on death. It replaces the cylinder-and-sphere graybox player until real
  * character models and animation exist (those are licensed or commissioned art; see docs/ART.md).
  *
  * Cosmetic only, and never built on a dedicated server. The hitboxes are separate components on
@@ -30,6 +31,12 @@ public:
 
 	/** Centre of the drawn head relative to the capsule's centre, in the character's space (cm). For checking it against the head hitbox. */
 	FVector GetHeadOffset() const;
+
+	/**
+	 * For checking the stride: whether a foot (0 left, 1 right) is planted, and where the toe end of its drawn sole is
+	 * in world space (cm). A planted foot's toe should not move from one frame to the next.
+	 */
+	bool GetFootPlanted(int32 Side, FVector& OutToe) const;
 
 	/**
 	 * Builds a rifle from primitive shapes under Parent, in the parent's space: X forward, the
@@ -68,7 +75,25 @@ private:
 	FVector LastLocation = FVector::ZeroVector;
 	FVector SmoothedVelocity = FVector::ZeroVector;
 	bool bHasLastLocation = false;
-	float StridePhase = 0.f;
+	/** One leg's place in the stride. */
+	struct FLeg
+	{
+		/** On the ground: the toe stays at PlantWorld (world space; only X and Y are used) and the foot keeps the world yaw it landed with. */
+		bool bPlanted = false;
+		/** This stance was given up early (the foot was left behind): do not plant again until the next one. */
+		bool bStanceSpent = false;
+		FVector PlantWorld = FVector::ZeroVector;
+		float PlantYaw = 0.f;
+		/** Where the swing starts from, in figure space: the toe, the heel's lift (degrees) and the foot's yaw at lift-off. */
+		FVector2D ReleaseToe = FVector2D::ZeroVector;
+		float ReleaseHeelUp = 0.f;
+		float ReleaseYaw = 0.f;
+	};
+	FLeg Legs[2];
+	/** 0 to 1 over two steps (left, then right). */
+	float StrideCycle = 0.f;
+	/** 0 standing, 1 striding. */
+	float GaitAmount = 0.f;
 	float MoveAmount = 0.f;
 	float SprintAmount = 0.f;
 	float AirAmount = 0.f;

@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SGBlockoutSubsystem.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
 #include "SGHitscanWeaponComponent.h"
@@ -27,6 +28,10 @@ namespace
 	const TCHAR* SteelMarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMarkSteel.M_SG_BulletMarkSteel");
 	// USGBlockoutSubsystem tags each piece with its surface's mark.
 	const FName SteelMarkTag(TEXT("SGMark.steel"));
+	// The same mark as a detail piece's surface names it (USGBlockoutSubsystem::FindDetailOnPath).
+	const FName SteelMarkName(TEXT("steel"));
+	// Trim this close to where the shot stopped is standing on that surface: it takes the shot's one mark.
+	constexpr float TrimMarkReachCm = 12.f;
 	const FLinearColor TracerColor(1.f, 0.62f, 0.25f);
 	constexpr int32 TracerPool = 12;
 
@@ -277,28 +282,55 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 		}
 	}
 
+	const float MarkSize = Tuning.MarkSizeCm;
+	const float MarkSeconds = Tuning.MarkSeconds;
+	auto LeaveMark = [World, MarkSize, MarkSeconds](UMaterialInterface* Mark, const FVector& At, const FVector& Normal, float Depth)
+	{
+		if (!Mark)
+		{
+			return;
+		}
+		const float Size = MarkSize * FMath::FRandRange(0.8f, 1.25f);
+		// A decal projects along its X axis; a random roll stops rows of identical marks.
+		FRotator Rotation = (-Normal).Rotation();
+		Rotation.Roll = FMath::FRandRange(0.f, 360.f);
+		if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(Depth, Size, Size), At, Rotation, MarkSeconds))
+		{
+			RememberMark(World, Decal);
+			Decal->SetFadeScreenSize(0.0005f);
+			// The component's life span removes it; it is owned by the world, which must not be destroyed with it.
+			Decal->SetFadeOut(FMath::Max(0.f, MarkSeconds - 3.f), 3.f, false);
+		}
+	};
+
+	// Drawn-only trim (door frames, beams, pipes, rails, stair treads) has no collision, so the shot's
+	// trace never stops on it. Ask the map which drawn piece the shot's path met first, and mark that
+	// piece on the face it was hit on, with the mark its surface takes. The shot itself carries on.
+	FVector TrimPoint = FVector::ZeroVector, TrimNormal = FVector::UpVector;
+	FName TrimMark;
+	const USGBlockoutSubsystem* Blockout = World->GetSubsystem<USGBlockoutSubsystem>();
+	const bool bTrim = Blockout && Blockout->FindDetailOnPath(Start, End, TrimPoint, TrimNormal, TrimMark);
+	if (bTrim)
+	{
+		// Shallow: the mark belongs to this face, not to the wall a few centimetres behind it.
+		LeaveMark(TrimMark == SteelMarkName ? SteelMarkMaterial : MarkMaterial, TrimPoint, TrimNormal, 2.5f);
+	}
+
 	if (bWorldImpact)
 	{
 		const bool bSteel = HitComponent && HitComponent->ComponentHasTag(SteelMarkTag);
 		const bool bOnHiddenSurface = HitComponent && HitComponent->GetOwner() && HitComponent->GetOwner()->IsHidden();
-		if (UMaterialInterface* Mark = bSteel ? SteelMarkMaterial : MarkMaterial)
+		// One strike, one mark: trim standing on the surface the shot stopped on (a door frame on its
+		// wall, a tread over its stair's hidden ramp) already has it. Trim further out (a beam, a pipe,
+		// a handrail) was shot through, and the surface behind takes a mark of its own.
+		const bool bTrimTookIt = bTrim && FVector::DistSquared(TrimPoint, End) < FMath::Square(bOnHiddenSurface ? FMath::Max(TrimMarkReachCm, 25.f) : TrimMarkReachCm);
+		if (!bTrimTookIt)
 		{
-			const float Size = Tuning.MarkSizeCm * FMath::FRandRange(0.8f, 1.25f);
-			// A decal projects along its X axis; a random roll stops rows of identical marks.
-			FRotator Rotation = (-ImpactNormal).Rotation();
-			Rotation.Roll = FMath::FRandRange(0.f, 360.f);
 			// A stair collides as a hidden ramp up to half a riser from the treads that are drawn, so a
-			// mark there reaches further along its axis and lands on the step, not in the air.
-			// Elsewhere it reaches 6 cm, enough to show on the thin drawn-only trim (door frames, plinths,
-			// copings) that stands up to 5 cm proud of the wall the shot really stopped on.
-			const float Depth = bOnHiddenSurface ? 14.f : 6.f;
-			if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(Depth, Size, Size), End, Rotation, Tuning.MarkSeconds))
-			{
-				RememberMark(World, Decal);
-				Decal->SetFadeScreenSize(0.0005f);
-				// The component's life span removes it; it is owned by the world, which must not be destroyed with it.
-				Decal->SetFadeOut(FMath::Max(0.f, Tuning.MarkSeconds - 3.f), 3.f, false);
-			}
+			// mark there reaches further along its axis and lands on the step, not in the air (this
+			// only matters where FindDetailOnPath found no tread, e.g. with sg.Blockout.StairDetails 0).
+			// Elsewhere it reaches 6 cm into and out of the surface.
+			LeaveMark(bSteel ? SteelMarkMaterial : MarkMaterial, End, ImpactNormal, bOnHiddenSurface ? 14.f : 6.f);
 		}
 	}
 }

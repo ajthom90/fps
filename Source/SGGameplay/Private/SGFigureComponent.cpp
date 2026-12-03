@@ -38,14 +38,49 @@ namespace
 	constexpr float ShinLength = 43.f;
 	constexpr float UpperArmLength = 30.f;
 	constexpr float ForearmLength = 30.f;
-	constexpr float StrideCm = 150.f;
+	// The stride. Steps a second rise with speed from SlowCadence at SlowSpeedCm to FastCadence at
+	// FastSpeedCm, and a step (one footfall to the next) is the ground covered in that time, kept
+	// between MinStepCm and MaxStepCm: 2.8 steps a second at the 4.5 m/s "walk" (a jog: 1.60 m
+	// steps), 3.5 at the 6.8 m/s sprint (1.94 m), 2.3 at the 2.7 m/s aimed walk (1.19 m) and 1.9 at a
+	// 1.5 m/s stroll (0.79 m), which is what people do. These are the numbers the footstep sounds
+	// already use (USGAudioSubsystem, which this module cannot include: keep the two alike), so the
+	// feet are seen to fall as often as they are heard to. The first version stepped every 75 cm
+	// at any speed: 6 steps a second walking and 9 sprinting.
+	constexpr float SlowSpeedCm = 150.f;
+	constexpr float FastSpeedCm = 680.f;
+	constexpr float SlowCadence = 1.9f;
+	constexpr float FastCadence = 3.5f;
+	constexpr float MinStepCm = 70.f;
+	constexpr float MaxStepCm = 220.f;
+	// How far the hips travel over one planted foot. With level hips 94 cm above the floor and 86 cm
+	// legs this is what the legs reach with the heel coming up at the back and a stretch of 6 to 8%.
+	// A step longer than this has both feet off the ground in between, as a run does: at the 4.5 m/s
+	// walk a foot is down for 0.18 s of each 0.36 s step, at the sprint for 0.12 s of 0.29 s
+	// (0.16 s and 0.09 s measured in the game).
+	constexpr float MaxStanceCm = 80.f;
+	// The foot: its ankle is 7 cm above the sole, and it is planted on its toe end, 19 cm ahead of
+	// the ankle (the foot is a rigid box: turning it about anything further back would push the toe
+	// through the floor as the heel comes up).
+	constexpr float AnkleHeightCm = 7.f;
+	constexpr float ToeAheadCm = 19.f;
+	constexpr float HeelUpDeg = 42.f;
 	// With these two, the head's centre stays within 2 cm of the capsule's axis (see Pose).
 	constexpr float MaxSpineLeanDeg = 13.f;
 	constexpr float MaxHipShiftCm = 14.f;
-	// How far the hips (and so the head) may rise and fall with the stride. Standing, the hips sit
-	// 1.6 cm up, so this keeps the head within 3 cm of where it is when standing.
+	// How far the hips (and so the head) may rise and fall. Standing, the hips sit 1.8 cm up, so this
+	// keeps the head within 3 cm of where it is when standing. In a stride they ride at StrideHipCm,
+	// give or take StrideBobCm (lowest over the planted foot, highest between steps).
 	constexpr float MinHipBobCm = -0.8f;
 	constexpr float MaxHipBobCm = 3.f;
+	constexpr float StrideHipCm = 1.8f;
+	constexpr float StrideBobCm = 1.f;
+
+	/** A cubic through P0 and P1 that leaves and arrives with velocity M (per unit of U). */
+	FVector2D FigureHermite(const FVector2D& P0, const FVector2D& P1, const FVector2D& M, float U)
+	{
+		const float U2 = U * U, U3 = U2 * U;
+		return P0 * (2.f * U3 - 3.f * U2 + 1.f) + M * (U3 - 2.f * U2 + U) + P1 * (-2.f * U3 + 3.f * U2) + M * (U3 - U2);
+	}
 
 	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const TCHAR* MeshPath, const FLinearColor& Color)
 	{
@@ -213,6 +248,21 @@ FVector USGFigureComponent::GetHeadOffset() const
 	return GetOwner()->GetActorTransform().InverseTransformPosition(Parts[Head]->GetComponentLocation());
 }
 
+bool USGFigureComponent::GetFootPlanted(int32 Side, FVector& OutToe) const
+{
+	if (Parts.Num() != PartCount || Side < 0 || Side > 1)
+	{
+		OutToe = FVector::ZeroVector;
+		return false;
+	}
+	// The foot is a box 27 x 10.5 x 8 cm whose centre is 6 cm ahead of and 3 cm below the ankle, so the
+	// point ToeAheadCm ahead of and AnkleHeightCm below the ankle is this far from the centre, in the
+	// box's own (scaled) space.
+	const FVector ToeInBox((ToeAheadCm - 6.f) / 0.27f, 0.f, (3.f - AnkleHeightCm) / 0.08f);
+	OutToe = Parts[Side == 0 ? FootL : FootR]->GetComponentTransform().TransformPosition(ToeInBox);
+	return Legs[Side].bPlanted && GaitAmount > 0.99f;
+}
+
 void USGFigureComponent::SetDead(bool bDead)
 {
 	bIsDead = bDead;
@@ -273,6 +323,7 @@ void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	if (!GetOwner()->WasRecentlyRendered(0.25f))
 	{
 		bHasLastLocation = false;
+		Legs[0].bPlanted = Legs[1].bPlanted = false;
 		// A death or respawn nobody watched has already happened by the time someone looks.
 		DeadAmount = bIsDead ? 1.f : 0.f;
 		const ASGCharacter* Unseen = Cast<ASGCharacter>(GetOwner());
@@ -330,19 +381,33 @@ void USGFigureComponent::Pose(float DeltaTime)
 	SprintAmount = FMath::FInterpTo(SprintAmount, FMath::Clamp((Speed - WalkSpeed) / FMath::Max(1.f, SprintSpeed - WalkSpeed), 0.f, 1.f), DeltaTime, 8.f);
 	AirAmount = FMath::FInterpTo(AirAmount, bAirborne ? 1.f : 0.f, DeltaTime, 10.f);
 	DeadAmount = FMath::FInterpConstantTo(DeadAmount, bIsDead ? 1.f : 0.f, DeltaTime, 1.f / 0.45f);
+	GaitAmount = FMath::FInterpTo(GaitAmount, FMath::SmoothStep(30.f, 90.f, Speed), DeltaTime, 10.f);
 	// The owner's own pitch comes from their controller (their camera may be elsewhere); everyone else's is replicated.
 	const float ViewPitch = Character->IsLocallyControlled() ? Character->GetControlRotation().Pitch : Character->GetBaseAimRotation().Pitch;
 	AimPitch = FMath::FInterpTo(AimPitch, FRotator::NormalizeAxis(ViewPitch), DeltaTime, 14.f);
-	StridePhase = FMath::Fmod(StridePhase + Speed * DeltaTime / StrideCm * UE_TWO_PI, UE_TWO_PI);
 
-	// Legs swing along the direction of travel (so strafing steps sideways), further when sprinting.
+	// The stride: StrideCycle runs 0 to 1 over two steps, the left leg leading the right by half.
+	// Each leg is on the ground for the first Duty of its cycle and swings forward for the rest.
+	const float Cadence = FMath::Lerp(SlowCadence, FastCadence, FMath::Clamp((Speed - SlowSpeedCm) / (FastSpeedCm - SlowSpeedCm), 0.f, 1.f));
+	const float StepCm = FMath::Clamp(Speed / Cadence, MinStepCm, MaxStepCm);
+	StrideCycle = FMath::Frac(StrideCycle + Speed * DeltaTime / (2.f * StepCm));
+
+	// Legs step along the direction of travel (so strafing steps sideways). The feet point mostly the
+	// way the figure faces, turned towards the travel, and never backwards.
 	const FVector2D Travel = Speed > 20.f ? FVector2D(LocalVelocity.X, LocalVelocity.Y) / Speed : FVector2D(1.f, 0.f);
 	const FVector Forward(Travel.X, Travel.Y, 0.f);
-	const float Swing = FMath::DegreesToRadians(FMath::Lerp(26.f, 34.f, SprintAmount)) * MoveAmount * (1.f - AirAmount);
-	const float KneeLift = FMath::DegreesToRadians(FMath::Lerp(48.f, 78.f, SprintAmount)) * MoveAmount;
+	const FVector2D FootDir = (FVector2D(1.f, 0.f) + Travel * 0.8f).GetSafeNormal();
+	const float FootYaw = FMath::RadiansToDegrees(FMath::Atan2(FootDir.Y, FootDir.X));
+	// 1 when the feet point the way the figure is going, 0.6 strafing, -1 walking backwards. Only a
+	// foot that points along the travel can roll up on to its toe, which is what lets a leg reach far
+	// behind the hips; the others take shorter stances.
+	const float FootAlong = float(FVector2D::DotProduct(FootDir, Travel));
+	const float StanceCm = FMath::Min(MaxStanceCm * FMath::Lerp(0.62f, 1.f, FMath::Max(0.f, FootAlong)), 1.2f * StepCm);
+	const float Duty = StanceCm / (2.f * StepCm);
 	const float Lean = 3.f + FMath::Lerp(4.f, 14.f, SprintAmount) * MoveAmount;
-	// Standing still: a shooter's stance, left foot forward, feet apart, knees soft.
-	const float Idle = (1.f - MoveAmount) * (1.f - AirAmount) * (1.f - DeadAmount);
+	// Not striding: standing (a shooter's stance, left foot forward, feet apart, knees soft), in the air or dead.
+	const float Rest = (1.f - AirAmount) * (1.f - DeadAmount);
+	const float Gait = GaitAmount * Rest;
 
 	// Spine: leans into the run and bends a little with the aim. The head hitbox is a fixed sphere
 	// over the capsule's axis, so the lean is limited and the hips move back under it (as a runner's
@@ -352,60 +417,139 @@ void USGFigureComponent::Pose(float DeltaTime)
 	const float HeadForward = float(Up.X) * (HeadZ - HipZ - 4.f) + float(SpineRotation.RotateVector(FVector(2.f, 0.f, 0.f)).X);
 	const float HipShift = FMath::Clamp(-HeadForward, -MaxHipShiftCm, MaxHipShiftCm);
 
-	// A stride is longer than straight legs under level hips can reach, and the hips cannot drop to
-	// make up for it, because the head rides on them and its hitbox does not move. So the stride is
-	// made the way a person makes it: the trailing foot rolls up on to its toes (its ankle lifts),
-	// the leading foot lands on its heel, the swing sits a little behind the hips, and only what is
-	// still missing comes from stretching the legs (about 5% walking, 9% at a full sprint).
-	const float Striding = MoveAmount * (1.f - AirAmount) * (1.f - DeadAmount);
-	FVector Hip[2], Knee[2], Ankle[2];
-	float AnkleLift[2], FootPitch[2];
+	// The pose when not striding, as two angles a leg: the thigh's swing and the knee's bend.
+	FVector Hip[2], RestAnkle[2];
 	int32 LowSide = 0;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const float Sign = Side == 0 ? -1.f : 1.f;
-		const float Phase = StridePhase + (Side == 0 ? 0.f : UE_PI);
-		// The thigh swings; the knee bends while the leg comes forward and straightens to land.
-		const float Thigh = FMath::Sin(Phase) * Swing - 0.08f * Striding + AirAmount * 0.35f + Idle * (Side == 0 ? 0.24f : -0.06f);
-		const float Bend = FMath::Max(0.f, FMath::Cos(Phase)) * KneeLift + 0.12f + AirAmount * 0.7f + Idle * 0.16f;
-		const FVector Splay(0.f, Sign * (2.f + 5.f * Idle), 0.f);
+		const float Thigh = AirAmount * 0.35f + Rest * (Side == 0 ? 0.24f : -0.06f);
+		const float Bend = 0.12f + AirAmount * 0.7f + Rest * 0.16f;
+		const FVector Splay(0.f, Sign * (2.f + 5.f * Rest), 0.f);
 		Hip[Side] = FVector(HipShift, Sign * HipHalfWidth, HipZ);
-		Knee[Side] = Hip[Side] + (Forward * FMath::Sin(Thigh) - FVector::UpVector * FMath::Cos(Thigh)) * ThighLength + Splay * 0.5f;
-		Ankle[Side] = Knee[Side] + (Forward * FMath::Sin(Thigh - Bend) - FVector::UpVector * FMath::Cos(Thigh - Bend)) * ShinLength + Splay * 0.5f;
-		// How far behind (negative) or ahead of the hip the foot is, as the sine of the leg's angle.
-		const float Reach = FMath::Sin(Thigh - Bend * 0.5f) * Striding;
-		AnkleLift[Side] = Reach < 0.f ? FMath::Min(10.f, -Reach * 16.f) : Reach * 4.f;
-		FootPitch[Side] = Reach < 0.f ? -FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(AnkleLift[Side] / 17.f, 0.f, 0.7f))) : Reach * 45.f;
-		if (Ankle[Side].Z - AnkleLift[Side] < Ankle[LowSide].Z - AnkleLift[LowSide])
+		const FVector Knee = Hip[Side] + (FVector::ForwardVector * FMath::Sin(Thigh) - FVector::UpVector * FMath::Cos(Thigh)) * ThighLength + Splay * 0.5f;
+		RestAnkle[Side] = Knee + (FVector::ForwardVector * FMath::Sin(Thigh - Bend) - FVector::UpVector * FMath::Cos(Thigh - Bend)) * ShinLength + Splay * 0.5f;
+		if (RestAnkle[Side].Z < RestAnkle[LowSide].Z)
 		{
 			LowSide = Side;
 		}
 	}
-	// Whichever foot is lower stands on the ground. The hips ride on it only a little (the head rides
-	// with them, and must stay within 3 cm of where it is when standing); the legs stretch for the
-	// rest, so that foot's ankle lands 7 cm above FloorZ, plus its lift. In the air the legs hang.
-	const float LowAnkle = float(Ankle[LowSide].Z);
-	const float Drop = FMath::Clamp(FMath::Lerp((GroundZ + 7.f) - (LowAnkle - AnkleLift[LowSide]), 0.f, AirAmount), MinHipBobCm, MaxHipBobCm)
+	// Standing, whichever foot is lower is on the ground: the hips ride on it only a little (the head
+	// rides with them, and must stay within 3 cm of where it is when standing) and the legs stretch
+	// for the rest, so that foot's ankle is AnkleHeightCm above FloorZ. In the air the legs hang.
+	const float LowAnkle = float(RestAnkle[LowSide].Z);
+	const float RestDrop = FMath::Clamp(FMath::Lerp((GroundZ + AnkleHeightCm) - LowAnkle, 0.f, AirAmount), MinHipBobCm, MaxHipBobCm);
+	const float LegDrop = FMath::Max(40.f, HipZ - LowAnkle);
+	// Striding, the hips are lowest over the planted foot and highest between steps, a centimetre each way.
+	const float StrideDrop = StrideHipCm - StrideBobCm * FMath::Cos(UE_TWO_PI * (2.f * StrideCycle - Duty));
+	const float Drop = FMath::Clamp(FMath::Lerp(RestDrop, StrideDrop, Gait), MinHipBobCm, MaxHipBobCm)
 		// A leaning spine lowers the head; the hips come up by as much, so the lean costs it no height.
 		+ (HeadZ - HipZ - 4.f) * (1.f - float(Up.Z));
 	const FVector Rise(0.f, 0.f, Drop);
-	const float LegDrop = FMath::Max(40.f, HipZ - LowAnkle);
-	const float Stretch = 1.f + ((HipZ + Drop - (FloorZ + 7.f + AnkleLift[LowSide])) - LegDrop) * (1.f - AirAmount) / LegDrop;
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		Knee[Side].Z = Hip[Side].Z + (Knee[Side].Z - Hip[Side].Z) * Stretch;
-		Ankle[Side].Z = Hip[Side].Z + (Ankle[Side].Z - Hip[Side].Z) * Stretch;
-	}
+	const float RestStretch = 1.f + ((HipZ + Drop - (FloorZ + AnkleHeightCm)) - LegDrop) * (1.f - AirAmount) / LegDrop;
 
+	// The stride itself. A planted foot does not slide: where its toe came down is kept in world
+	// space, and the foot is drawn there for as long as it is planted, wherever the body goes (and
+	// however its speed changes, or it turns). The heel comes up about the toe as the body passes.
+	// Then the foot swings to where the next step will land, leaving and arriving at the ground's
+	// own speed under the body, so it neither scuffs at lift-off nor stamps forward at touch-down.
+	// A stride is longer than straight legs under level hips can reach, and the hips cannot drop to
+	// make up for it (the head rides on them and its hitbox does not move), so the legs stretch by
+	// what is missing: 6 to 8% on the flat, and up to 17% on a stair, where the capsule rides high
+	// and the floor is as much as 10 cm further down (Tools/demo/gait_model.py works these out).
+	const FTransform ActorTransform = Character->GetActorTransform();
+	const float ActorYaw = float(Character->GetActorRotation().Yaw);
+	// How far ahead of the hip (along the travel) the toe comes down: placed so that the ankle, which
+	// is behind the toe when the foot points along the travel and ahead of it walking backwards,
+	// passes about as far in front of the hip as behind it.
+	const float FrontCm = StanceCm * 0.5f + ToeAheadCm * FootAlong - 15.f * FMath::Max(0.f, FootAlong);
+	const float HeelUpMax = HeelUpDeg * FMath::Max(0.f, FootAlong);
+	const float SwingHeightCm = FMath::Clamp(4.f + 0.055f * Speed, 6.f, 42.f);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
+		FLeg& Leg = Legs[Side];
+		const float Cycle = FMath::Frac(StrideCycle + (Side == 0 ? 0.f : 0.5f));
+		const FVector2D HipXY(Hip[Side].X, Hip[Side].Y);
+		const bool bStancePhase = Cycle < Duty;
+		FVector2D ToeAt = HipXY;
+		float Along = 0.f;
+		if (Gait < 0.05f)
+		{
+			// Not striding: when it starts, a leg that begins in its swing comes from where a stance would have left it.
+			Leg.bPlanted = false;
+			Leg.bStanceSpent = false;
+			Leg.ReleaseToe = HipXY + Travel * (FrontCm - StanceCm);
+			Leg.ReleaseHeelUp = HeelUpMax;
+			Leg.ReleaseYaw = FootYaw;
+		}
+		else if (!bStancePhase)
+		{
+			Leg.bPlanted = false;
+			Leg.bStanceSpent = false;
+		}
+		else if (!Leg.bPlanted && !Leg.bStanceSpent)
+		{
+			// Touch-down, a fraction of a frame into the stance: put the toe where it would be by now.
+			const FVector2D Landed = HipXY + Travel * (FrontCm - Cycle / Duty * StanceCm);
+			Leg.PlantWorld = ActorTransform.TransformPosition(FVector(Landed.X, Landed.Y, 0.f));
+			Leg.PlantYaw = ActorYaw + FootYaw;
+			Leg.bPlanted = true;
+		}
+		if (Leg.bPlanted)
+		{
+			const FVector Local = ActorTransform.InverseTransformPosition(Leg.PlantWorld);
+			ToeAt = FVector2D(Local.X, Local.Y);
+			Along = float(FVector2D::DotProduct(ToeAt - HipXY, Travel));
+			const float Across = float(FVector2D::CrossProduct(ToeAt - HipXY, Travel));
+			// A foot left too far behind, ahead or aside (a sudden turn or stop, a correction, a figure
+			// that was out of sight) lets go, and swings from where it last was under the body.
+			if (Along < FrontCm - StanceCm - 8.f || Along > FrontCm + 8.f || FMath::Abs(Across) > 14.f)
+			{
+				Leg.bPlanted = false;
+				Leg.bStanceSpent = true;
+			}
+		}
+
+		float ToeLift = 0.f, HeelUp = 0.f, Yaw = FootYaw;
+		if (Leg.bPlanted)
+		{
+			// The heel comes up once the toe is behind the hip, fully by the end of the stance.
+			HeelUp = HeelUpMax * FMath::SmoothStep(8.f, FMath::Max(9.f, StanceCm - FrontCm), -Along);
+			Yaw = FRotator::NormalizeAxis(Leg.PlantYaw - ActorYaw);
+			Leg.ReleaseToe = ToeAt;
+			Leg.ReleaseHeelUp = HeelUp;
+			Leg.ReleaseYaw = Yaw;
+		}
+		else
+		{
+			const float Swing = bStancePhase ? 0.f : (Cycle - Duty) / (1.f - Duty);
+			const FVector2D Landing = HipXY + Travel * FrontCm;
+			const FVector2D GroundSpeed = Travel * -FMath::Min(StanceCm * (1.f - Duty) / Duty, 2.2f * StanceCm);
+			ToeAt = FigureHermite(Leg.ReleaseToe, Landing, GroundSpeed, Swing);
+			ToeLift = SwingHeightCm * FMath::Sin(UE_PI * Swing);
+			// The heel stays up behind, the foot levels as it comes through, and the toe lifts a little before it lands.
+			HeelUp = Leg.ReleaseHeelUp * (1.f - FMath::SmoothStep(0.1f, 0.7f, Swing)) - 8.f * FMath::SmoothStep(0.55f, 0.85f, Swing) * (1.f - FMath::SmoothStep(0.9f, 1.f, Swing));
+			Yaw = FMath::Lerp(Leg.ReleaseYaw, FootYaw, FMath::SmoothStep(0.f, 0.6f, Swing));
+		}
+
+		// The foot turns about its toe, so the ankle follows from where the toe is.
+		const FRotator StrideFoot(-HeelUp, Yaw, 0.f);
+		const FVector StrideAnkle = FVector(ToeAt.X, ToeAt.Y, FloorZ + ToeLift) - StrideFoot.RotateVector(FVector(ToeAheadCm, 0.f, -AnkleHeightCm));
+		const FVector StandAnkle(RestAnkle[Side].X, RestAnkle[Side].Y, Hip[Side].Z + (RestAnkle[Side].Z - Hip[Side].Z) * RestStretch + Drop);
+		FVector Ankle = FMath::Lerp(StandAnkle, StrideAnkle, Gait);
+		const FRotator FootRotation(-HeelUp * Gait, Yaw * Gait, 0.f);
+
+		// Two bones from the hip to the ankle, the knee forward; stretched when the ankle is out of reach.
+		const FVector HipJoint = Hip[Side] + Rise;
+		const float LegStretch = FMath::Clamp(float(FVector::Dist(HipJoint, Ankle)) / (ThighLength + ShinLength - 0.5f), 1.f, 1.18f);
+		const FVector Knee = SolveJoint(HipJoint, Ankle, ThighLength * LegStretch, ShinLength * LegStretch, FVector::ForwardVector + Forward * 0.5f + FVector(0.f, (Side == 0 ? -0.12f : 0.12f) * Rest, 0.f));
+
 		const EPart ThighPart = Side == 0 ? ThighL : ThighR, ShinPart = Side == 0 ? ShinL : ShinR, FootPart = Side == 0 ? FootL : FootR;
-		Limb(ThighPart, Hip[Side] + Rise, Knee[Side] + Rise, 8.f);
-		Limb(ShinPart, Knee[Side] + Rise, Ankle[Side] + Rise, 6.f);
-		Ball(Side == 0 ? KneeL : KneeR, Knee[Side] + Rise, FVector(7.f));
+		Limb(ThighPart, HipJoint, Knee, 8.f);
+		Limb(ShinPart, Knee, Ankle, 6.f);
+		Ball(Side == 0 ? KneeL : KneeR, Knee, FVector(7.f));
 		UStaticMeshComponent* Foot = Parts[FootPart];
-		const FRotator FootRotation(FootPitch[Side], Forward.Rotation().Yaw, 0.f);
-		Foot->SetRelativeLocationAndRotation(Ankle[Side] + Rise + FootRotation.RotateVector(FVector(6.f, 0.f, -3.f)), FootRotation);
+		Foot->SetRelativeLocationAndRotation(Ankle + FootRotation.RotateVector(FVector(6.f, 0.f, -3.f)), FootRotation);
 		Foot->SetRelativeScale3D(FVector(27.f, 10.5f, 8.f) / 100.f);
 	}
 
@@ -449,7 +593,8 @@ void USGFigureComponent::Pose(float DeltaTime)
 	const FRotator Dropped(74.f, -24.f, 0.f);
 	const FVector DroppedAt = Chest + FVector(17.f, -3.f, -16.f);
 	const FQuat RifleRotation = FQuat::Slerp(FQuat::Slerp(Shouldered.Quaternion(), Carried.Quaternion(), Carry), Dropped.Quaternion(), DeadAmount);
-	const FVector RifleAt = FMath::Lerp(FMath::Lerp(ShoulderedAt, CarriedAt, Carry), DroppedAt, DeadAmount) + FVector(0.f, 0.f, FMath::Sin(StridePhase * 2.f) * 1.2f * MoveAmount);
+	const FVector RifleAt = FMath::Lerp(FMath::Lerp(ShoulderedAt, CarriedAt, Carry), DroppedAt, DeadAmount)
+		+ FVector(0.f, 0.f, FMath::Sin(StrideCycle * 2.f * UE_TWO_PI) * 1.2f * MoveAmount);
 	RiflePivot->SetRelativeLocationAndRotation(RifleAt, RifleRotation);
 
 	// Arms: hands on the handguard and the grip, elbows down and out.

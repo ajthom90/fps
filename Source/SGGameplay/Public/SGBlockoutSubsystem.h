@@ -55,6 +55,14 @@ public:
 	float GetWaterDepthAt(const FVector& FeetLocation) const;
 
 	/**
+	 * Clients, cosmetic only: the first drawn-only detail piece (door frame, beam, pipe, rail, stair tread) that the
+	 * straight path from Start to End meets, for placing a bullet mark on what is drawn. Detail has no collision, so
+	 * no trace finds it and shots pass through it; this is a plain test against the pieces' boxes and cylinders.
+	 * OutMark is the piece's surface's "mark" from the JSON ("steel"), or None for masonry.
+	 */
+	bool FindDetailOnPath(const FVector& Start, const FVector& End, FVector& OutPoint, FVector& OutNormal, FName& OutMark) const;
+
+	/**
 	 * Server: starts building the navmesh if it is not there yet (it is only built when something
 	 * needs it: route measurement and bots). Returns false on maps without navigation bounds.
 	 */
@@ -107,6 +115,8 @@ private:
 	bool Build(UWorld& World, const FString& File);
 	void SpawnPiece(UWorld& World, const TSharedPtr<FJsonObject>& Box);
 	UMaterialInterface* GetPieceMaterial(const TSharedPtr<FJsonObject>& Box);
+	/** The "mark" of a piece's surface in the JSON's surfaces table ("steel"), or None. */
+	FName GetSurfaceMark(const TSharedPtr<FJsonObject>& Box) const;
 	void SpawnStarts(UWorld& World);
 	void SpawnStations(UWorld& World);
 	ASGCrewStation* GetStation(FName Id) const;
@@ -144,6 +154,17 @@ private:
 	TMap<FString, TObjectPtr<UInstancedStaticMeshComponent>> DetailInstances;
 
 	void AddDetailInstance(UWorld& World, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Transform);
+
+	/** Where each drawn-only detail piece is, for FindDetailOnPath (clients only). */
+	struct FDetailShape
+	{
+		FTransform Transform = FTransform::Identity;   // rotation and centre, no scale
+		FVector HalfExtent = FVector::OneVector;       // cm; a cylinder stands along Z
+		FBox Bounds = FBox(ForceInit);
+		FName Mark;
+		bool bCylinder = false;
+	};
+	TArray<FDetailShape> DetailShapes;
 
 	TArray<FMover> Movers;
 	TArray<FStationMover> StationMovers;

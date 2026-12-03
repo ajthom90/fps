@@ -1,5 +1,5 @@
 # Bullet marks by surface: a burst into a steel drum, then into a concrete pipe bank, in the Pump
-# Hall. Run with Tools/demo/run.sh marks -benchmark -fps=45.
+# Hall, then into a door's drawn-only steel jamb. Run with Tools/demo/run.sh marks -benchmark -fps=45.
 0    tp 50 43.6 0 -90 0        # 2.6 m from the west drum (painted steel)
 0    hud 0
 7    fire 1
@@ -13,4 +13,14 @@
 13.6 fire 0
 14.6 aim 1
 15.6 shot marks-concrete
-16   quit
+15.8 aim 0
+# Drawn-only trim: a steel door jamb by the West main door (a detail box with no collision that
+# caps the end of a concrete wall, 1 cm proud of it). The shots stop on the concrete behind it;
+# the marks belong on the jamb's face, as steel.
+16   tp 40 38.8 0 90 0        # in the doorway, 2.2 m from the jamb's face
+16.2 reload
+19   fire 1
+19.6 fire 0
+20.6 aim 1
+21.6 shot marks-trim
+22   quit
