@@ -1,0 +1,39 @@
+# Client B of the networked South Door test; see station_net_a.txt.
+2    tp 72.5 45.5 0 111 0        # in the hall, looking at the door
+3    trace 1                    # door= is the door as B draws it (0 open, 1 shut)
+3    shotdoor b-door-half 0.5
+3    shotdoor b-door-shut 1.0
+# 2. A's first hold shuts the door.
+4    wait shut 120
+5    tp 72.4 50.9 0 90 -5        # the hall-side east chain
+# A's next hold is let go early; the one after starts by itself. Press use during that one.
+6    wait held
+6    wait free
+6    wait held
+6.5  use 1
+6.8  shot b-inuse
+8    use 0
+9    wait open
+# 4. Stand in the middle of the doorway while A shuts the door, and stay there.
+10   tp 70 52.05 0 0 0
+11   wait held
+11   wait shut
+12.5 shot b-pushed
+13   wait open
+# 4. Walk through the doorway as the door seats. The door starts down when the hold completes and
+# seats 1 s later; from here, at 1.6 m/s, B is in the middle of the doorway about 0.7-1.1 s after
+# setting off, so B sets off when it sees the door start moving.
+14   tp 70 50.9 0 90 0
+15   wait moving
+15   move 0.35 0
+17   move 0 0
+17.5 wait shut
+18   shot b-walked
+# 5. Stand still just outside the doorway (65 cm short of the door face, 31 cm outside the push box) while A shuts the door:
+# nobody moves B.
+19   wait open
+20   tp 70 51.2 0 90 0
+21   wait held
+21   wait shut
+22.5 shot b-outside
+23   trace 0

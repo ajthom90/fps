@@ -152,12 +152,28 @@ The map's first crew station ([TIDEWALL.md](../TIDEWALL.md) §11) is in the gray
 
 Every other route is the same in all three passes.
 
+**Checked over the network on 2026-12-02** (a dedicated server and two or three scripted clients on the Mac Studio, 50 ms and 150 ms of lag each way; scripts `Tools/demo/station_net_*.txt`, commands in [Tools/demo/README.md](../../../Tools/demo/README.md), screenshots in [shots/station-net-1](shots/station-net-1)):
+
+- The holder's rifle lowers in the frame of the press, before the server confirms (84 ms later at 50 ms), and stays lowered with no gap; fire is not sent during the hold and works again after it.
+- A second client sees the door start 0.1 s (50 ms lag) to 0.26 s (150 ms) after the server, sees "chain in use" at the other chain, and keeps its rifle up.
+- A press inside the 3 s wait shows "wait" with no dip of the rifle, and if kept down starts the hold the moment the wait ends.
+- A player standing in the doorway is not touched while the door comes down and is put on the nearer side when it seats, with 2 to 6 movement corrections in the next 0.4 s and never inside the door or under the floor.
+- A holder whose client is killed loses the hold after 2 s of silence, and another player can take the chain. A client that joins with the door shut draws it shut.
+- With sound on, the chain loop starts with the hold and stops with it, the drive runs for the travel and the stop plays once. Against the rain the chain's rattle is 15 to 23 dB up at 5 m and 3 to 5 dB up at 25 m: clear close by, faint at range.
+
+Three bugs found this way are fixed: after a hitch a client's copy of the server clock trailed by about 2 s, so doors and hold bars ran late (`ASGGameState` now restarts the engine's clock average when a sample disagrees with it; the Shift uses the same clock); the rifle-lowering guess ran out before the confirmation at 150 ms (it now lasts half a second plus the round trip); and a crashed client kept its hold until the connection timed out.
+
+Other players see the hauler lower the rifle into the left hand and pull the chain with the right. The push out of the doorway leads a moving player's position by their round trip, 0.2 s at most, and also catches a player who will be in the doorway within that lead. So someone walking through at up to 200 ms round trip comes out on the side they were heading for; beyond that the lead is short of what they see, and they can still be put back. Checked on 2026-12-03 with a player walking through at 1.6 m/s as the door seats. At 50 ms each way they are carried 25 to 50 cm forward and walk on, with 3 corrections and one 15 cm step back. At 150 ms each way they are carried about 80 cm forward, still on the heading side, but for the next 0.3 s they jump about 45 cm back every other frame (5 corrections) while they cross the narrow passage beyond. A player standing still in the middle of the doorway still goes to the nearer side, and one standing 65 cm short of the door face (31 cm outside the push box) is not moved. Screenshots: [hauler-third-person-1](shots/station-net-1/hauler-third-person-1.jpg) (the reach up the chain) and [-2](shots/station-net-1/hauler-third-person-2.jpg) (the pull down), both from the standalone demo.
+
+The prompt changes to "Hauling the chain" on the press, before the server confirms.
+
+Known and left as they are for now: a dropped player's figure stands at the chain until the connection times out. A client frozen for 2 s mid-hold loses the hold.
+
 **Not built or not checked yet:**
 
 - The Groundstrike limits (once per team per round, not in the first 25 s) and the bots' nav link: neither Groundstrike nor bots use the station yet.
 - The wait after an aborted hold is per player, not per team as §11.2 says, because the game has no teams in code yet.
-- Other players see the hauling player with the rifle still shouldered; only the first-person rifle lowers.
-- Only run standalone so far: the client's predicted rifle-lowering and the push out of the doorway have not been watched on a client of a dedicated server. The scripted run has sound off, so the chain sound has not been heard in game.
+- Lag variance, packet loss, separate machines and a listen-server host on the chain are not tested (see the network check below).
 - Surge with the door shut is not measured, and `sg.Blockout.PhotosOnStart` takes no shut pass (use `sg.Blockout.Photo <label with "shut" in it>`).
 - The §11.7 telemetry is only `STATION` log lines so far. Each client is told which player holds the chain (for the sound's position), which a cheat could read; §11.2 says it is never shown.
 

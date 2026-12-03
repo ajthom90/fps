@@ -74,6 +74,8 @@ private:
 	float AirAmount = 0.f;
 	float AimPitch = 0.f;
 	float DeadAmount = 0.f;
+	/** 0..1: hauling a crew station's chain (rifle down in the left hand, right hand on the chain). */
+	float StationAmount = 0.f;
 	/** Height of the floor under the figure, in figure space (the capsule's bottom is at -88). */
 	float FloorZ = -90.f;
 	bool bIsDead = false;

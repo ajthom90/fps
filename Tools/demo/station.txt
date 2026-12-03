@@ -9,6 +9,7 @@
 3.5  shot station-hauling
 4    cam fixed 72.5 45.5 1.8 1.2
 5.3  shot station-hauling-outside
+5.42 shot station-hauling-outside-2   # a quarter of a pull later
 6.0  shot station-shutting
 7    shot station-shut
 7    use 0
