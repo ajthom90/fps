@@ -114,6 +114,69 @@ Leave `Resources/` untracked until we customise signing, hardened runtime and en
 Linux targets (including the `StormglassServer` Linux build) can't be built from macOS (DESIGN.md §3.2).
 They build on a Linux x64 host.
 
+### Packaging the Mac game
+
+Package the **Game** target (`Stormglass`) to play on a Mac. It can host a match itself, so bots
+(`SGAI`, a server-only module) are in it. The `StormglassClient` target can only join a server: it
+has no bots and no solo play. From the repo root:
+
+```
+$UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project="$PWD/Stormglass.uproject" \
+  -platform=Mac -target=Stormglass -clientconfig=Development -build -cook -stage -pak -package \
+  -archive -archivedirectory="$HOME/StormglassBuilds/$(date +%F)" \
+  -map=/Game/Maps/Tidewall+/Game/Maps/Dev_Empty+/Engine/Maps/Entry -unattended -utf8output
+```
+
+The result is one self-contained app, `<archive>/Mac/Stormglass.app`: about 1 GB, arm64 only, with
+an ad-hoc signature.
+
+- **Keep `-package`.** It puts the cooked content inside the app, under `Contents/UE`. Without it, the
+  archived app has no paks and won't run by itself.
+- **Engine patch.** The engine needs the [UHT patch](#engine-patches) first.
+- **Timing.** Measured on the Mac Studio, 2026-12-03, with the patch just applied: about 10 minutes.
+  Most of that time went to rebuilding the editor tools.
+- **Disk.** Have about 20 GB free.
+- **Config change.** Like any editor run, the cook rewrites `Config/DefaultEngine.ini`. Don't commit
+  that change.
+
+**Running it.** `Stormglass.app/Contents/MacOS/Stormglass` takes the same arguments as the editor's
+`-game`:
+
+| Command line | Result |
+|---|---|
+| No arguments | Opens the main menu ([MENUS.md](MENUS.md)) |
+| `/Game/Maps/Tidewall -dpcvars=sg.Bots.Count=4` | Solo game against four bots ([BOTS.md](BOTS.md)) |
+| `<host>:7777` | Joins a server |
+
+Double-clicking the app opens the main menu. From there, add bots with the console command
+`sg.Bots.Add 4`; the console opens with the backtick key.
+
+**Copying it to another Mac.** Zip the app with
+`ditto -c -k --norsrc --noextattr --keepParent Stormglass.app Stormglass-mac-arm64.zip`. A plain
+ditto zip carries `._*` metadata files, and extracting it with `unzip` leaves them inside the bundle,
+which breaks its signature.
+
+How the app gets there decides the first launch:
+
+- **`scp`, `rsync` or an SMB share.** These don't add the quarantine flag, so the app opens normally.
+- **AirDrop or a browser download.** These add the quarantine flag. Because the app has no Developer
+  ID signature, macOS then refuses it as "damaged" or from an unidentified developer. Clear the flag
+  once:
+
+  ```
+  xattr -dr com.apple.quarantine /path/to/Stormglass.app
+  ```
+
+  When the message is about an unidentified developer, and not that the app is damaged, you can instead
+  allow it once under System Settings > Privacy & Security > Open Anyway.
+
+Verified on the Mac Mini (Apple silicon, macOS 27.2), 2026-12-03:
+
+- Copied with scp, the app passes `codesign --verify --deep --strict` with no quarantine flag.
+- It loads Tidewall with `-dpcvars=sg.Bots.Count=4`.
+- On the Mac Studio, a two-team bot match (`sg.Bots.Count=6`, `sg.Bots.Teams=2`) fought. Bots
+  scored kills and hits.
+
 ## Windows workstation
 
 Verified on the HP ProBook (`JOEHPLT1124`), 2026-12-01:
