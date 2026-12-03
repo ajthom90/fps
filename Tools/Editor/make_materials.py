@@ -54,11 +54,17 @@ def import_textures():
         if name.endswith("_N"):
             tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
             tex.set_editor_property("srgb", False)
-        elif name.endswith("_ORM") or name.endswith("Macro"):
+        elif name.endswith("_ORM") or name.endswith("Macro") or name.endswith("Foam") or name.endswith("Shore"):
             tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
             tex.set_editor_property("srgb", False)
         else:
             tex.set_editor_property("srgb", True)
+        if name.endswith("Shore"):
+            # A map of distances over one level, not a tiling surface: no mips, and its edge value (far
+            # from any shore) carries on beyond it.
+            tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+            tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+            tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
         eal.save_loaded_asset(tex)
     unreal.log("SG: imported textures")
 
@@ -281,6 +287,41 @@ nrm = normalize(lerp(nrm, n, puddle * 0.94));
 base *= lerp(1.0, 0.8, puddle);
 rough = lerp(rough, 0.02, puddle);
 
+// Rain on walls (RainWet; blockout.py sets it on concrete that stands in the open on both sides):
+// the upright faces run with water. They darken in streaks, narrow across the wall and long down it
+// (the macro map read with its two axes stretched very differently), and take a faint sheen. The
+// streaks hold still: nothing here moves.
+float upright = 1.0 - saturate(abs(n.z) * 3.0);
+float2 along = float2(dot(p.xy, float2(0.7071, 0.7071)), p.z);
+float runs = Texture2DSample(Macro, MacroSampler, along / float2(1.9, 37.0)).b * 0.6
+    + Texture2DSample(Macro, MacroSampler, along / float2(0.53, 11.0) + 0.37).r * 0.4;
+float rainWet = RainWet * upright * saturate(0.35 + 1.6 * (runs - 0.35));
+base *= lerp(1.0, 0.68, rainWet * porous);
+rough = lerp(rough, min(rough, 0.24), rainWet * 0.55);
+
+// Rain on slabs: where a drop lands on wet concrete (not in a puddle) it throws up a fleck of spray,
+// seen for a tenth of a second as a pale dot a centimetre or so across. One grid of 7 cm cells,
+// each with its own clock; a drop lands in about one cell-beat in five. Only where RainRipples is set
+// (slabs open to the sky), and only close to: the dots fade out before they are finer than a pixel.
+float speck = 0.0;
+float speckFoot = sqrt(length(ddx(p.xy)) * length(ddy(p.xy)));
+if (RainRipples > 0.001)
+{
+    float2 sq = p.xy / 0.07;
+    float2 sc = floor(sq);
+    float s1 = frac(sin(dot(sc, float2(113.5, 271.9))) * 43758.5453);
+    float s2 = frac(sin(dot(sc, float2(419.2, 371.9))) * 43758.5453);
+    float sbeat = Time * (1.7 + 1.1 * s2) + s1 * 11.0;
+    float slife = frac(sbeat);
+    float son = step(frac(s1 * 7.3 + floor(sbeat) * 0.61), 0.2 * RainRipples);
+    float2 sd = frac(sq) - 0.5 - (float2(frac(s1 * 57.31), frac(s2 * 91.17)) - 0.5) * 0.6;
+    float dot2 = 1.0 - smoothstep(0.03 + 0.35 * slife, 0.10 + 0.35 * slife, length(sd));
+    speck = son * dot2 * (0.5 + 0.5 * s2) * (1.0 - smoothstep(0.05, 0.3, slife)) * saturate((0.3 - speckFoot / 0.07) / 0.2);
+}
+speck *= flat * (1.0 - puddle);
+base += speck * 0.12;
+rough = lerp(rough, 0.6, speck);
+
 // Rain: rings spreading on the standing water (see RAIN_RINGS_HLSL above). Only puddles show them,
 // and only on surfaces that blockout.py marks as open to the sky (RainRipples above zero). Close to,
 // the rings tilt the mirror, which shows as light and dark arcs wherever the puddle reflects an
@@ -334,6 +375,7 @@ def build_surface():
         ("WetDarken", scalar(mat, "WetDarken", 0.42, -900, 1420)),
         ("WetRoughness", scalar(mat, "WetRoughness", 0.30, -900, 1500)),
         ("RainRipples", scalar(mat, "RainRipples", 0.0, -900, 1580)),
+        ("RainWet", scalar(mat, "RainWet", 0.0, -900, 1900)),
         ("RingSheen", scalar(mat, "RingSheen", 0.25, -900, 1740)),
         ("CameraVector", node(mat, unreal.MaterialExpressionCameraVectorWS, -900, 1820)),
         ("Time", node(mat, unreal.MaterialExpressionTime, -900, 1660)),
@@ -391,7 +433,21 @@ def build_surface_instances(parent):
 #     amplitudes in metres (0: none, the basin), SwellHeading the way they travel (degrees; 90 is
 #     south, on to the wall). No vertex moves: the slab stays flat and only its shading changes.
 #   - The two panning ripple textures (and SwellNormal, a third at a middle size) for the fine grain.
-#   - Rain rings (RainRings), the same ones the puddles show.
+#   - Rain rings (RainRings), the same ones the puddles show. Not under cover: RainCover is 1 where
+#     something stands over the water (see WATER_COVER_HLSL), and takes the rings away there.
+#   - Foam (FoamAmount, 0 for the basin). Whitecaps: where the summed height stands above a threshold
+#     the crest is breaking, and the same sum taken a little behind each crest leaves a thinner trail
+#     of foam on its back. Which crests break is a slow broad pattern (the Foam texture's blue), so
+#     white comes and goes in patches, a few seconds each, not on every wave at once. Shoreline
+#     (ShoreFoam): within ShoreWidth metres of anything solid, wider as a crest arrives, with lines
+#     of wash that run out from the wall. The distance comes from a map of the level's sea
+#     (ShoreMap: T_SG_TidewallShore, painted by make_textures.py from the blockout's pieces; the
+#     rectangle it covers arrives as ShoreX0, ShoreY0, ShoreInvW, ShoreInvH and ShoreRangeMetres
+#     through the surface's "scalars", and while those are 0 there is no shore), so it is the same
+#     from every side and angle. The scene depth behind the water (WaterDepth) adds a hard line
+#     where the water is a few centimetres deep to the eye. (The engine's global distance field was
+#     tried first, 2026-12-03: it drew the band in one run and not in the next, same view.) Foam is eroded by the Foam texture (lace and clumps) and is drawn by turning the
+#     base colour pale and the surface rough.
 # A wave thinner than two pixels is faded out and its steepness is added to the roughness instead,
 # so towards the horizon the sea turns from moving facets into a dull band, without shimmer.
 # OutShade follows the height: crests scatter more light (CrestGain), troughs less.
@@ -418,6 +474,9 @@ float height = 0.0;
 float lost = 0.0;
 float total = 1e-4;
 float head = SwellHeading * 0.0174533;
+float lag = 0.0;
+float chop = 0.0;
+float chopTotal = 1e-4;
 """
     for (group, length, share, offset, phase) in WATER_WAVES:
         code += r"""
@@ -431,14 +490,18 @@ float head = SwellHeading * 0.0174533;
     float vis = saturate((0.5 - foot / %(length).3f) / 0.25);
     slope += dir * (amp * kk * cos(ps) * (1.0 + 0.3 * sin(ph)) * vis);
     height += amp * sin(ps) * vis;
+    lag += amp * sin(ps + 1.0) * vis;
+    chop += %(chop).1f * amp * sin(ps) * vis;
+    chopTotal += %(chop).1f * amp;
     lost += amp * kk * amp * kk * 0.5 * (1.0 - vis * vis);
     total += amp;
 }
-""" % {"group": group, "length": length, "share": share, "offset": offset * 3.14159265 / 180.0, "phase": phase}
+""" % {"group": group, "length": length, "share": share, "offset": offset * 3.14159265 / 180.0, "phase": phase,
+       "chop": 1.0 if group == "ChopHeight" else 0.0}
     code += r"""
 float2 RingPos = p;
 float RingFoot = sqrt(length(ddx(p)) * length(ddy(p)));
-float RingAmount = RainRings;
+float RingAmount = RainRings * (1.0 - RainCover);
 float RingSize = RingScale;
 float2 RingToEye = CameraVector.xy / max(length(CameraVector.xy), 1e-3);
 """ + RAIN_RINGS_HLSL + r"""
@@ -455,9 +518,80 @@ OutShade = clamp(1.0 + CrestGain * height / total, 0.3, 2.5);
 // scatters back. (Tried through the Specular input instead, 2026-12-03: single-layer water showed
 // no change at all.)
 OutShade = max(OutShade - ringLean * RingSheen, 0.0);
+
+// Foam. Two copies of the texture at unrelated sizes drift across each other, so its lace never
+// repeats to the eye; a third, very large, says where the crests are breaking just now.
+float foam = 0.0;
+float2 fuv = p / FoamTile;
+float2 fdx = ddx(fuv), fdy = ddy(fuv);
+if (FoamAmount + ShoreFoam > 0.001 || Debug > 0.5)
+{
+    float3 fa = Texture2DSampleGrad(Foam, FoamSampler, fuv + Time * float2(0.011, 0.006), fdx, fdy).rgb;
+    float3 fb = Texture2DSampleGrad(Foam, FoamSampler, fuv * 0.37 - Time * float2(0.004, 0.007), fdx * 0.37, fdy * 0.37).rgb;
+    float patch = Texture2DSampleLevel(Foam, FoamSampler, p / 190.0 + Time * float2(0.0013, 0.0021), 0.0).b;
+    float lace = saturate(fa.r * 0.55 + fa.g * 0.5 + fb.g * 0.45);
+    float body = 0.6 + 0.4 * fb.r;
+    // Whitecaps: the swell's height with the chop's on top of it (a short wave on a long one's crest
+    // is the one that breaks), against a threshold that the broad pattern raises and lowers.
+    float hn = height / total;
+    float capSignal = hn + 0.18 * chop / chopTotal;
+    // The threshold also wanders at the foam's own sizes, or every chop crest along a breaking swell
+    // crest would break alike and leave a row of evenly spaced dots.
+    float thr = lerp(CapStart + 0.30, CapStart - 0.10, patch) + (fb.b - 0.5) * 0.30 + (fa.b - 0.5) * 0.12;
+    float cap = saturate((capSignal - thr) / 0.20);
+    float trail = saturate((lag / total - thr + 0.10) / 0.35) * 0.6;
+    float white = saturate((max(cap, trail) + lace - 1.0) * 2.0 + cap * cap * 0.5) * body;
+
+    // The shore. dM is metres to the nearest solid thing, from the level's shore map; WaterDepth is
+    // centimetres of water along the line of sight. Solid white against the wall, thinning to lace
+    // over ShoreWidth, more of it as a crest arrives, with lines of wash running out from the wall.
+    float2 suv = (p - ShoreRect.xy) * ShoreRect.zw;
+    float dM = 1000.0;
+    if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0)
+    {
+        float near = Texture2DSampleLevel(ShoreMap, ShoreMapSampler, suv, 0.0).r;
+        dM = near < 0.995 ? near * ShoreRange : 1000.0;
+    }
+    float reach = ShoreWidth * (0.8 + 0.4 * hn);
+    float band = saturate(1.0 - dM / max(reach, 0.05));
+    float wash = 0.5 + 0.5 * sin(dM * 3.0 - Time * 1.9 + fb.b * 5.0 + fa.b * 3.0);
+    float shoreCover = pow(band, 0.7) * (0.6 + 0.5 * wash) + smoothstep(0.5, 0.85, band) * 0.6;
+    float shore = saturate((shoreCover + lace - 1.0) * 2.2) * body;
+    shore = max(shore, saturate(1.0 - WaterDepth / 14.0));
+    foam = saturate(white * FoamAmount + shore * ShoreFoam);
+    // Debug (a test value, through the surface's "scalars"): paints one term as foam. 1 the distance to
+    // the shore (white at the wall, gone at 3 m), 2 the water's depth to the eye (gone at 3 m), 3 the
+    // rain cover, 4 where crests are breaking.
+    if (Debug > 0.5)
+    {
+        foam = Debug < 1.5 ? saturate(1.0 - dM / 3.0) : (Debug < 2.5 ? saturate(1.0 - WaterDepth / 300.0) : (Debug < 3.5 ? RainCover : patch));
+    }
+}
+OutFoam = foam;
+OutRough = lerp(OutRough, 0.75, foam);
+// Foam is bubbles: it has no smooth face to mirror the sky, so the swell's normal is flattened under it.
+n = normalize(lerp(n, float3(0.0, 0.0, 1.0), foam * 0.6 * saturate(Normal.z)));
 return n;
 """
     return code
+
+
+# What stands over the water and keeps the rain off it, as up to four rectangles in metres
+# (RainCover0X0, RainCover0Y0, RainCover0X1, RainCover0Y1, and 1 to 3 the same). blockout.py works
+# them out for each open piece of water and gives them through the surface's "scalars": for the basin,
+# the strip the bridge and its ramps cover (the deck is over the water in Calm and in Surge alike) and
+# the two stairs down from the Rim. The edge is soft over 20 cm. A rectangle of no size covers nothing.
+# (The rain itself reads ASGRainActor's height map. That is made at run time and would have to be
+# handed to the water's material in code; these rectangles need none.)
+WATER_COVER_RECTS = 4
+
+
+def water_cover_hlsl():
+    code = "float2 m = WorldPos.xy / 100.0;\nfloat c = 0.0;\n"
+    for i in range(WATER_COVER_RECTS):
+        code += ("{ float2 a = min(m - float2(X0_%d, Y0_%d), float2(X1_%d, Y1_%d) - m);"
+                 " c = max(c, saturate(min(a.x, a.y) / 0.2 + 0.5) * step(X0_%d + 0.001, X1_%d)); }\n" % ((i,) * 6))
+    return code + "return c;\n"
 
 
 def build_water():
@@ -525,6 +659,35 @@ def build_water():
     link(add, "", scaled, "A")
     link(scale3, "", scaled, "B")
 
+    cover_inputs = [("WorldPos", wp)]
+    for i in range(WATER_COVER_RECTS):
+        for j, edge in enumerate(("X0", "Y0", "X1", "Y1")):
+            cover_inputs.append((f"{edge}_{i}", scalar(mat, f"RainCover{i}{edge}", 0.0, -900, 1500 + (i * 4 + j) * 80, "Rain cover")))
+    cover = node(mat, unreal.MaterialExpressionCustom, -600, 1500)
+    cover.set_editor_property("description", "Rain cover")
+    cover.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    cover.set_editor_property("inputs", [struct(unreal.CustomInput, input_name=n) for n, _ in cover_inputs])
+    cover.set_editor_property("code", water_cover_hlsl())
+    for name, expr in cover_inputs:
+        link(expr, "", cover, name)
+
+    # How much water lies behind this pixel along the line of sight, in centimetres.
+    depth = node(mat, unreal.MaterialExpressionSubtract, -350, 1400)
+    # (Plain Scene Depth does not compile in a single-layer water material; this node is the one that does.)
+    link(node(mat, unreal.MaterialExpressionSceneDepthWithoutWater, -600, 1350), "", depth, "A")
+    link(node(mat, unreal.MaterialExpressionPixelDepth, -600, 1420), "", depth, "B")
+
+    # The shore map's rectangle: its corner in metres and one over its width and height (0: no map).
+    shore_xy = node(mat, unreal.MaterialExpressionAppendVector, -350, 1900)
+    link(scalar(mat, "ShoreX0", 0.0, -600, 1880, "Foam"), "", shore_xy, "A")
+    link(scalar(mat, "ShoreY0", 0.0, -600, 1960, "Foam"), "", shore_xy, "B")
+    shore_wh = node(mat, unreal.MaterialExpressionAppendVector, -350, 2060)
+    link(scalar(mat, "ShoreInvW", 0.0, -600, 2040, "Foam"), "", shore_wh, "A")
+    link(scalar(mat, "ShoreInvH", 0.0, -600, 2120, "Foam"), "", shore_wh, "B")
+    shore_rect = node(mat, unreal.MaterialExpressionAppendVector, -200, 1980)
+    link(shore_xy, "", shore_rect, "A")
+    link(shore_wh, "", shore_rect, "B")
+
     inputs = [
         ("WorldPos", wp), ("Normal", node(mat, unreal.MaterialExpressionVertexNormalWS, -100, 420)),
         ("Time", node(mat, unreal.MaterialExpressionTime, -100, 480)),
@@ -538,6 +701,18 @@ def build_water():
         ("RingSheen", scalar(mat, "RingSheen", 2.2, -100, 1100, "Waves")),
         ("CameraVector", node(mat, unreal.MaterialExpressionCameraVectorWS, -100, 1180)),
         ("BaseRough", scalar(mat, "Roughness", 0.04, -100, 940, "Water")),
+        ("RainCover", cover),
+        ("Foam", texture_object(mat, "Foam", tex("Foam"), -100, 1260, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
+        ("FoamAmount", scalar(mat, "FoamAmount", 0.0, -100, 1340, "Foam")),
+        ("FoamTile", scalar(mat, "FoamTileMetres", 9.0, -100, 1420, "Foam")),
+        ("CapStart", scalar(mat, "CapStart", 0.40, -100, 1500, "Foam")),
+        ("ShoreFoam", scalar(mat, "ShoreFoam", 0.0, -100, 1580, "Foam")),
+        ("ShoreWidth", scalar(mat, "ShoreWidthMetres", 6.0, -100, 1660, "Foam")),
+        ("ShoreMap", texture_object(mat, "ShoreMap", tex("TidewallShore"), -100, 1740, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
+        ("ShoreRect", shore_rect),
+        ("ShoreRange", scalar(mat, "ShoreRangeMetres", 8.0, -100, 2060, "Foam")),
+        ("WaterDepth", depth),
+        ("Debug", scalar(mat, "Debug", 0.0, -100, 1820, "Foam")),
     ]
     surface = node(mat, unreal.MaterialExpressionCustom, 150, 300)
     surface.set_editor_property("description", "Water surface")
@@ -546,6 +721,7 @@ def build_water():
     surface.set_editor_property("additional_outputs", [
         struct(unreal.CustomOutput, output_name="OutRough", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
         struct(unreal.CustomOutput, output_name="OutShade", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
+        struct(unreal.CustomOutput, output_name="OutFoam", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1),
     ])
     surface.set_editor_property("code", water_hlsl())
     for name, expr in inputs:
@@ -558,7 +734,17 @@ def build_water():
     base_shaded = node(mat, unreal.MaterialExpressionMultiply, 350, -300)
     link(base, "RGB", base_shaded, "A")
     link(surface, "OutShade", base_shaded, "B")
-    out(mat, base_shaded, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Foam: pale and matt. (The water's Opacity input is left alone, at its default of 1: the engine
+    # reads that as the surface fully covering the water under it, so what is seen is this base colour
+    # and the mirrored sky, and the scattering below only tints it. Foam therefore needs nothing more
+    # than the base colour.)
+    foam_color = node(mat, unreal.MaterialExpressionVectorParameter, -250, -500, parameter_name="FoamColor",
+                      default_value=unreal.LinearColor(0.42, 0.45, 0.44, 1), group="Foam")
+    base_foamed = node(mat, unreal.MaterialExpressionLinearInterpolate, 550, -350)
+    link(base_shaded, "", base_foamed, "A")
+    link(foam_color, "RGB", base_foamed, "B")
+    link(surface, "OutFoam", base_foamed, "Alpha")
+    out(mat, base_foamed, "", unreal.MaterialProperty.MP_BASE_COLOR)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, -20, r=0.0), "", unreal.MaterialProperty.MP_METALLIC)
     out(mat, node(mat, unreal.MaterialExpressionConstant, -250, 40, r=0.255), "", unreal.MaterialProperty.MP_SPECULAR)
 
@@ -580,11 +766,13 @@ def build_water():
     eal.save_loaded_asset(mat)
 
     instance("MI_SG_WaterBasin", mat, scalars={"RippleTileMetres": 5.0, "RippleStrength": 0.35})
-    # The sea: a storm swell of about 0.9 m running on to the wall, with a short chop across it.
-    # Steepness (amplitude times wave number) is about 0.07 for each train, well short of breaking.
+    # The sea: a storm swell of 1.5 m (summed amplitude) running on to the wall, with a 0.34 m chop
+    # across it. Steepness (amplitude times wave number) is 0.10 to 0.12 for each swell train and 0.13
+    # to 0.20 for the chop: the crests that add up are breaking, which is what the whitecaps show.
     instance("MI_SG_WaterSea", mat,
              scalars={"RippleTileMetres": 14.0, "RippleStrength": 0.8, "SwellStrength": 0.6, "Roughness": 0.10,
-                      "SwellHeight": 0.9, "ChopHeight": 0.22, "SwellHeading": 100.0, "CrestGain": 0.7},
+                      "SwellHeight": 1.5, "ChopHeight": 0.34, "SwellHeading": 100.0, "CrestGain": 0.8,
+                      "FoamAmount": 1.0, "ShoreFoam": 1.0, "CapStart": 0.36},
              vectors={"Scattering": unreal.LinearColor(0.0016, 0.0022, 0.0019, 1),
                       "Absorption": unreal.LinearColor(0.022, 0.014, 0.015, 1)})
 

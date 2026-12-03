@@ -316,6 +316,63 @@ def water_normal(n=1024):
     print(f"wrote T_SG_Water_N ({n} px)")
 
 
+def foam(n=1024):
+    """Sea foam for M_SG_Water, three masks in one texture (linear, no alpha):
+    R lace: the thin bright net of bubble walls that foam thins out to;
+    G clumps: thick foam in blotches with holes in it;
+    B patches: a few broad shapes a tile, for where crests break and where they do not."""
+    a = fractal(n, 101, beta=1.6, lo=6, hi=56)
+    b = fractal(n, 102, beta=1.6, lo=6, hi=56)
+    # Where two unrelated noises cross their middles: a net of lines, thicker where either is flat.
+    lace = np.clip(1.0 - np.minimum(np.abs(a - np.median(a)), np.abs(b - np.median(b))) / 0.055, 0, 1) ** 1.5
+    lace = np.clip(lace + 0.35 * smoothstep(0.55, 0.75, fractal(n, 103, beta=2.0, lo=6, hi=60)), 0, 1)
+    body = fractal(n, 104, beta=2.4, lo=3, hi=50)
+    holes = smoothstep(0.50, 0.62, fractal(n, 105, beta=1.6, lo=14, hi=120))
+    clumps = smoothstep(np.quantile(body, 0.45), np.quantile(body, 0.70), body) * (1.0 - 0.75 * holes)
+    patches = fractal(n, 106, beta=2.8, lo=1, hi=7)
+    # Spread to the full range with half the texture either side of 0.5, so a threshold means a share of the sea.
+    order = np.argsort(np.argsort(patches.ravel())).reshape(n, n) / float(n * n - 1)
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray((np.stack([lace, clumps, order], -1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, "T_SG_Foam.png"), optimize=True)
+    print(f"wrote T_SG_Foam ({n} px); lace mean {lace.mean():.2f}, clumps mean {clumps.mean():.2f}")
+
+
+def tidewall_shore():
+    """T_SG_TidewallShore: how far each point of Tidewall's sea is from the nearest thing standing in
+    it (the sea wall under the map, the offshore tower), for M_SG_Water's shoreline foam. One channel,
+    0 at the wall to 1 at "rangeM" metres or more, a pixel every "cellM" metres over the rectangle
+    that Tools/tidewall/blockout.py writes as "shoreMap" in Content/Data/Blockout/Tidewall.json. Not
+    square, not tiling, no mips. The pieces are found as blockout.py's shore_rects finds them, and
+    the "id" it gave them is written to T_SG_TidewallShore.id, which ci/check_repo.py compares with
+    the JSON: rerun this (and make_materials.py) whenever the sea wall changes."""
+    import hashlib
+    import json
+    data = json.load(open(os.path.join(ROOT, "Content", "Data", "Blockout", "Tidewall.json")))
+    sm = data["shoreMap"]
+    rects = sorted([round(b["x"], 4), round(b["y"], 4), round(b["x"] + b["w"], 4), round(b["y"] + b["h"], 4)]
+                   for b in data["boxes"] if b["kind"] != "water" and b.get("name") != "Sea" and b["z0"] < sm["seaZ"] < b["z1"])
+    ident = hashlib.sha256(json.dumps(rects).encode()).hexdigest()[:16]
+    if ident != sm["id"]:
+        raise SystemExit("T_SG_TidewallShore: the pieces found here do not match blockout.py's shoreMap id; the two rules have drifted apart")
+    cell, reach = sm["cellM"], sm["rangeM"]
+    w, h = int(round(sm["w"] / cell)), int(round(sm["h"] / cell))
+    xs = sm["x"] + (np.arange(w) + 0.5) * cell
+    ys = sm["y"] + (np.arange(h) + 0.5) * cell
+    dist = np.full((h, w), reach, dtype=np.float64)
+    for (x0, y0, x1, y1) in rects:
+        dx = np.maximum(np.maximum(x0 - xs, xs - x1), 0.0)[None, :]
+        dy = np.maximum(np.maximum(y0 - ys, ys - y1), 0.0)[:, None]
+        if dx.min() >= reach and dy.min() >= reach:
+            continue
+        dist = np.minimum(dist, np.sqrt(dx * dx + dy * dy))
+    img = (np.clip(dist / reach, 0, 1) * 255 + 0.5).astype(np.uint8)
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray(np.stack([img, img, img], -1), "RGB").save(os.path.join(OUT, "T_SG_TidewallShore.png"), optimize=True)
+    with open(os.path.join(OUT, "T_SG_TidewallShore.id"), "w", newline="\n") as f:
+        f.write(ident + "\n")
+    print(f"wrote T_SG_TidewallShore ({w} x {h} px, {len(rects)} pieces, id {ident})")
+
+
 def macro(n=1024):
     """Large-scale variation, sampled once per 30 m so tiles don't repeat by eye.
     R broad light/dark, G damp patches, B dirt that gathers low on walls (used with world height).
@@ -335,7 +392,7 @@ def macro(n=1024):
 
 SURFACES = {
     "ConcreteWall": concrete_wall, "ConcreteFloor": concrete_floor, "PaintedSteel": painted_steel,
-    "TreadPlate": tread_plate, "Corrugated": corrugated, "Water": water_normal, "Macro": macro,
+    "TreadPlate": tread_plate, "Corrugated": corrugated, "Water": water_normal, "Foam": foam, "Macro": macro, "TidewallShore": tidewall_shore,
 }
 
 if __name__ == "__main__":

@@ -235,6 +235,24 @@ def check_markdown_links(files):
                 fail(f"{path}: broken link to {target}")
 
 
+def check_shore_map():
+    """Tidewall's shore map (a texture painted from the blockout) must be the one for the blockout
+    as committed: Tools/tidewall/blockout.py puts an id in the JSON, Tools/art/make_textures.py writes
+    the id of what it painted beside the texture."""
+    blockout = os.path.join(ROOT, "Content", "Data", "Blockout", "Tidewall.json")
+    stamp = os.path.join(ROOT, "Art", "Textures", "T_SG_TidewallShore.id")
+    if not os.path.exists(blockout):
+        return
+    with open(blockout, encoding="utf-8") as fh:
+        want = json.load(fh).get("shoreMap", {}).get("id")
+    if not want:
+        return
+    have = open(stamp, encoding="utf-8").read().strip() if os.path.exists(stamp) else None
+    if have != want:
+        fail(f"Art/Textures/T_SG_TidewallShore.png is for another blockout (id {have}, Tidewall.json has {want}): "
+             "run Tools/art/make_textures.py TidewallShore, then Tools/Editor/make_materials.py")
+
+
 def main():
     files = tracked_files()
     check_paths(files)
@@ -242,6 +260,7 @@ def main():
     check_text(files)
     check_project()
     check_markdown_links(files)
+    check_shore_map()
     if problems:
         for p in problems:
             # GitHub turns ::error:: lines into annotations; plain text elsewhere.
