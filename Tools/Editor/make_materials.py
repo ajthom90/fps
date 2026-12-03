@@ -436,7 +436,8 @@ def build_surface_instances(parent):
 #   - Rain rings (RainRings), the same ones the puddles show. Not under cover: RainCover is 1 where
 #     something stands over the water (see WATER_COVER_HLSL), and takes the rings away there.
 #   - Foam (FoamAmount, 0 for the basin). Whitecaps: small patches, each born where a crest was
-#     breaking (the waves' summed height at that point and moment above CapStart, which a slow broad
+#     breaking (the waves' summed height at that point and moment above CapStart -- at the shipped -0.14
+#     this only rules out troughs, see docs/ART.md -- which a slow broad
 #     pattern, the Foam texture's blue, raises and lowers so they come in flurries), running on with
 #     the crest for a second, then left behind to thin from a net with holes to threads to nothing
 #     over CapLife seconds, with thin streaks drawn out down the wind (StreakAmount). FoamPeak is the
@@ -568,7 +569,8 @@ if (FoamAmount + ShoreFoam > 0.001 || Debug > 0.5)
     # Whitecaps: two grids of cells of unrelated sizes laid over each other, so no grid shows. Each
     # cell lives its own short life over and over (CapLife seconds, give or take a quarter): a patch
     # is born at a point in it, but only if the waves' summed height at that point at that moment
-    # stood above the threshold, i.e. on a crest that was breaking. For about a second its front runs
+    # stood above the threshold (meant as a breaking crest; at CapStart -0.14 it only rules out troughs,
+    # see docs/ART.md). For about a second its front runs
     # on down the wind with the crest; then the crest leaves it behind and it thins from a net with
     # holes to threads to nothing, with thin streaks drawn out downwind of it. Everything is nought
     # at the cell's edge, at birth and at the end, so nothing is cut off and nothing pops.
@@ -843,6 +845,7 @@ def build_water():
     # reads that as the surface fully covering the water under it, so what is seen is this base colour
     # and the mirrored sky, and the scattering below only tints it. Foam therefore needs nothing more
     # than the base colour.)
+    # 0.17 is set against the screen, not an albedo: see FoamColor in docs/ART.md.
     foam_color = node(mat, unreal.MaterialExpressionVectorParameter, -250, -500, parameter_name="FoamColor",
                       default_value=unreal.LinearColor(0.165, 0.175, 0.172, 1), group="Foam")
     base_foamed = node(mat, unreal.MaterialExpressionLinearInterpolate, 550, -350)
