@@ -6,6 +6,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacter.h"
@@ -41,6 +42,8 @@ namespace SGStationCVars
 	 * during holds in testing were up to about 1.2 s.
 	 */
 	static const double SilentHolderSeconds = 2.0;
+	/** The most the push out of the doorway leads a moving player's position for their latency. */
+	static const double MaxPushLeadSeconds = 0.2;
 
 	static bool IsSilent(const ASGCharacter* Character)
 	{
@@ -349,7 +352,14 @@ void ASGCrewStation::PushCharactersOut() const
 		{
 			continue;
 		}
-		const double Side = Location[Axis] >= Center[Axis] ? 1.0 : -1.0;
+		// The side they are on as they see it. A moving player's own screen is ahead of the server by
+		// about their round trip by the time the push reaches them, so the server leads their position
+		// by that much (0.2 s at most): without it a player walking through at high latency was put
+		// back on the side they had already left.
+		const APlayerState* PlayerState = Character->GetPlayerState();
+		const double Lead = PlayerState ? FMath::Clamp(PlayerState->GetPingInMilliseconds() / 1000.0, 0.0, SGStationCVars::MaxPushLeadSeconds) : 0.0;
+		const double Seen = Location[Axis] + Character->GetVelocity()[Axis] * Lead;
+		const double Side = Seen >= Center[Axis] ? 1.0 : -1.0;
 		FVector Target = Location;
 		Target[Axis] = (Side > 0.0 ? Config.DoorwayMax[Axis] : Config.DoorwayMin[Axis]) + Side * (Radius + 5.0);
 		Character->TeleportTo(Target, Character->GetActorRotation(), false, true);

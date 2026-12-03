@@ -163,13 +163,16 @@ Every other route is the same in all three passes.
 
 Three bugs found this way are fixed: after a hitch a client's copy of the server clock trailed by about 2 s, so doors and hold bars ran late (`ASGGameState` now restarts the engine's clock average when a sample disagrees with it; the Shift uses the same clock); the rifle-lowering guess ran out before the confirmation at 150 ms (it now lasts half a second plus the round trip); and a crashed client kept its hold until the connection timed out.
 
-Known and left as they are for now: at 150 ms a player walking through the doorway as the door seats can be put back about 80 cm on the side they came from, because the server picks the side from where it last saw them. The prompt still reads "Hold [F]" until the server confirms, though the rifle is already down. A dropped player's figure stands at the chain until the connection times out. A client frozen for 2 s mid-hold loses the hold.
+Other players see the hauler lower the rifle into the left hand and pull the chain with the right. The push out of the doorway leads a moving player's position by their round trip (0.2 s at most), so someone walking through at high latency comes out on the side they were heading for, not back where they came from.
+
+The prompt changes to "Hauling the chain" on the press, before the server confirms.
+
+Known and left as they are for now: a dropped player's figure stands at the chain until the connection times out. A client frozen for 2 s mid-hold loses the hold.
 
 **Not built or not checked yet:**
 
 - The Groundstrike limits (once per team per round, not in the first 25 s) and the bots' nav link: neither Groundstrike nor bots use the station yet.
 - The wait after an aborted hold is per player, not per team as §11.2 says, because the game has no teams in code yet.
-- Other players see the hauling player with the rifle still shouldered; only the first-person rifle lowers.
 - Lag variance, packet loss, separate machines and a listen-server host on the chain are not tested (see the network check below).
 - Surge with the door shut is not measured, and `sg.Blockout.PhotosOnStart` takes no shut pass (use `sg.Blockout.Photo <label with "shut" in it>`).
 - The §11.7 telemetry is only `STATION` log lines so far. Each client is told which player holds the chain (for the sound's position), which a cheat could read; §11.2 says it is never shown.

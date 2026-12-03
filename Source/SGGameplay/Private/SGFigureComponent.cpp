@@ -408,7 +408,10 @@ void USGFigureComponent::Pose(float DeltaTime)
 
 	// The shoulders turn the left side towards the target while the rifle is shouldered, and
 	// square up for the sprint carry.
-	const float Carry = SprintAmount * (1.f - DeadAmount);
+	// Working a crew station's chain (replicated to everyone): the rifle comes down as in the sprint
+	// carry, held in the left hand, and the right hand hauls on the chain.
+	StationAmount = FMath::FInterpTo(StationAmount, Character->IsUsingStation() && !bIsDead ? 1.f : 0.f, DeltaTime, 9.f);
+	const float Carry = FMath::Max(SprintAmount, StationAmount) * (1.f - DeadAmount);
 	const FQuat ChestRotation = SpineRotation.Quaternion() * FRotator(0.f, 20.f * (1.f - Carry), 0.f).Quaternion();
 	const FVector HipCentre = FVector(HipShift, 0.f, HipZ + 4.f) + Rise;
 	const FVector Chest = HipCentre + Up * (ShoulderZ - HipZ - 4.f);
@@ -448,6 +451,13 @@ void USGFigureComponent::Pose(float DeltaTime)
 
 	// Arms: hands on the handguard and the grip, elbows down and out.
 	FVector HandTarget[2] = { RifleAt + RifleRotation.RotateVector(FVector(16.f, -1.f, -3.5f)), RifleAt + RifleRotation.RotateVector(FVector(-7.5f, 0.f, -6.5f)) };
+	if (StationAmount > 0.f)
+	{
+		// Two arm's-length pulls a second, in time with the chain sound: up to head height, down to the belt.
+		const float Pull = FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 2.f * UE_PI * 2.f);
+		const FVector OnChain = Shoulder[1] + FVector(34.f, 4.f, -8.f + 20.f * Pull);
+		HandTarget[1] = FMath::Lerp(HandTarget[1], OnChain, StationAmount * (1.f - DeadAmount));
+	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const float Sign = Side == 0 ? -1.f : 1.f;
