@@ -1,0 +1,13 @@
+# Client B of the holder-drop test (Tools/netcheck-mac.sh with KILL_A_WHEN, see Tools/demo/README.md):
+# A (station_net_a.txt) starts a hold and its process is killed; B then works the chain.
+2    tp 72.4 50.9 0 90 -5        # the hall-side east chain
+3    trace 1
+4    wait held 120              # A's hold
+4    wait free                  # A dropped out: the server ends the hold
+4.5  shot b-after-drop
+5    use 1
+5.3  shot b-hauling
+6    wait shut
+6.5  use 0
+7    shot b-shut
+7.5  trace 0

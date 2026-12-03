@@ -357,6 +357,18 @@ void ASGPlayerController::ClientSetHUD_Implementation(TSubclassOf<AHUD> NewHUDCl
 	Super::ClientSetHUD_Implementation(NewHUDClass);
 }
 
+void ASGPlayerController::SGDebugTeleport(float X, float Y, float Z, float Yaw)
+{
+#if !UE_BUILD_SHIPPING
+	ASGCharacter* Self = Cast<ASGCharacter>(GetPawn());
+	if (HasAuthority() && Self)
+	{
+		Self->TeleportTo(FVector(X, Y, Z) * 100.f + FVector(0, 0, Self->GetSimpleCollisionHalfHeight()), FRotator(0, Yaw, 0), false, true);
+		Self->GetCharacterMovement()->StopMovementImmediately();
+	}
+#endif
+}
+
 void ASGPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);

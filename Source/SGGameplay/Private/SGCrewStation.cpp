@@ -1,9 +1,11 @@
 #include "SGCrewStation.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "SGCharacter.h"
@@ -32,6 +34,20 @@ namespace SGStationCVars
 	static const float FacingCos = 0.5f;
 	/** Chains hang at hand height; a player a floor above or below is not in reach. */
 	static const float ReachHeightCm = 150.f;
+	/**
+	 * A holder whose client has sent nothing for this long has let go: a crashed or cut-off client
+	 * stays connected until the network timeout (about a minute), with its use input still down. A
+	 * live client frozen this long mid-hold also lets go (and must press again); the stalls seen
+	 * during holds in testing were up to about 1.2 s.
+	 */
+	static const double SilentHolderSeconds = 2.0;
+
+	static bool IsSilent(const ASGCharacter* Character)
+	{
+		const APlayerController* Controller = Cast<APlayerController>(Character->GetController());
+		const UNetConnection* Connection = Controller ? Controller->GetNetConnection() : nullptr;
+		return Connection && FPlatformTime::Seconds() - Connection->LastReceiveRealtime > SilentHolderSeconds;
+	}
 }
 
 ASGCrewStation::ASGCrewStation()
@@ -118,9 +134,11 @@ double ASGCrewStation::GetServerTime() const
 float ASGCrewStation::GetShutAlpha() const
 {
 	const double Into = GetServerTime() - MoveStartTime;
-	// A client whose clock has not synced yet (or has stepped back) can see a start time in its
-	// future: draw the door settled rather than back where it came from.
-	const float Moved = Config.TravelSeconds <= 0.f || Into < 0.0 ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
+	// A client's clock trails the server by about the one-way latency, so a move that has just
+	// arrived can start a few milliseconds in its future: that is the start of the travel. A start
+	// time well in its future means a clock that has not synced yet: draw the door settled rather
+	// than back where it came from.
+	const float Moved = Config.TravelSeconds <= 0.f || Into < -0.25 ? 1.f : static_cast<float>(FMath::Clamp(Into / Config.TravelSeconds, 0.0, 1.0));
 	return bShut ? Moved : 1.f - Moved;
 }
 
@@ -274,10 +292,15 @@ void ASGCrewStation::Tick(float DeltaSeconds)
 	if (Holder)
 	{
 		// They may look around (TIDEWALL.md 11.2), so facing is not checked here.
-		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && IsInReach(Holder, false)
+		const bool bSilent = IsValid(Holder) && SGStationCVars::IsSilent(Holder);
+		const bool bStillHolding = IsValid(Holder) && !Holder->IsDead() && Holder->IsInteractHeld() && !bSilent && IsInReach(Holder, false)
 			&& FVector::DistSquared2D(Holder->GetActorLocation(), HoldStartLocation) <= FMath::Square(SGStationCVars::StepAwayCm);
 		if (!bStillHolding)
 		{
+			if (bSilent)
+			{
+				UE_LOG(LogSGStation, Log, TEXT("STATION %s holder %s has sent nothing for %.0f s."), *Config.Id.ToString(), *GetNameSafe(Holder), SGStationCVars::SilentHolderSeconds);
+			}
 			EndHold(false);
 		}
 		else if (GetServerTime() - HoldStartTime >= Config.HoldSeconds)

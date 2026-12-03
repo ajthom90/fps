@@ -10,6 +10,13 @@
 #   env SERVER_ARGS="<args>" adds server command-line arguments (e.g. -NoLatencyCriticalTimers);
 #   env SERVER_CMDS_EXTRA="<cmd>,<cmd>" adds server console commands (e.g. sg.Server.TickPacer 0);
 #   env CLIENT_A_CMDS / CLIENT_B_CMDS="<cmd>,<cmd>" add console commands on that client (e.g. sg.Bot.Aim 2);
+#   env CLIENT_A_BOT / CLIENT_B_BOT replace the test-bot command (default sg.Bot.Strafe 1 / sg.Bot.Fire 1);
+#     set one to "" to leave that client to a script (e.g. CLIENT_A_CMDS="sg.Debug.Script $PWD/Tools/demo/x.txt");
+#   env KILL_A_AFTER=<s> kills client A (kill -9: a player dropping out) that many seconds after client B
+#     starts, or KILL_A_WHEN="<grep -E pattern>" once that appears in the server log (plus KILL_A_DELAY s);
+#   env CLIENT_C_AFTER=<s> / CLIENT_C_WHEN="<pattern>" (plus CLIENT_C_DELAY s) start a third client the same
+#     way (a late join), with CLIENT_C_CMDS="<cmd>,<cmd>" as its console commands (no test bot);
+#   env CLIENT_SOUND=1 runs the clients with sound;
 #   env MAP=<long package name> picks the server map (default /Engine/Maps/Entry, the test range;
 #   /Game/Maps/Tidewall is the Tidewall graybox).
 #   editor: runs uncooked through UnrealEditor (-server / -game)
@@ -27,6 +34,10 @@ RUN="$ROOT/Saved/NetCheck/$(date +%Y%m%d-%H%M%S)-lag${LAG_MS}-j${PKT_JITTER:-0}-
 mkdir -p "$RUN"
 
 COMMON=(-log -NoSound -nosplash -unattended -nopause)
+CLIENT_COMMON=("${COMMON[@]}")
+if [[ "${CLIENT_SOUND:-0}" == 1 ]]; then CLIENT_COMMON=(-log -nosplash -unattended -nopause); fi
+A_BOT="${CLIENT_A_BOT-sg.Bot.Strafe 1}"
+B_BOT="${CLIENT_B_BOT-sg.Bot.Fire 1}"
 SERVER_CMDS="sg.LagComp.Enabled ${LAGCOMP}${SERVER_CMDS_EXTRA:+,${SERVER_CMDS_EXTRA}}"
 CLIENT_WINDOW=(-windowed -ResX=1280 -ResY=720)
 LAG_CMD=""
@@ -70,16 +81,46 @@ launch() {  # launch <log name> <command...>
 launch server ${SERVER_PREFIX:-} "${SERVER[@]}" "${COMMON[@]}" ${SERVER_ARGS:-} -ExecCmds="${SERVER_CMDS}"
 SERVER_PID=$!; PIDS+=("$SERVER_PID")
 sleep 12
-launch clientA "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=0 -WinY=40 \
-  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Strafe 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_A_CMDS:+,${CLIENT_A_CMDS}}${LAG_CMD}"
+launch clientA "${CLIENT[@]}" "${CLIENT_COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=0 -WinY=40 \
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120}${A_BOT:+,${A_BOT}},sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_A_CMDS:+,${CLIENT_A_CMDS}}${LAG_CMD}"
 A_PID=$!; PIDS+=("$A_PID")
 sleep 6
-launch clientB "${CLIENT[@]}" "${COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=1300 -WinY=40 \
-  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120},sg.Bot.Fire 1,sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_B_CMDS:+,${CLIENT_B_CMDS}}${LAG_CMD}"
+launch clientB "${CLIENT[@]}" "${CLIENT_COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=1300 -WinY=40 \
+  -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120}${B_BOT:+,${B_BOT}},sg.Debug.ScreenshotInterval ${SHOT_INTERVAL:-10}${CLIENT_B_CMDS:+,${CLIENT_B_CMDS}}${LAG_CMD}"
 B_PID=$!; PIDS+=("$B_PID")
 
-sleep "$SECONDS_TO_RUN"
-kill "$B_PID" "$A_PID" 2>/dev/null || true
+# Optional events, timed from client B's start or set off by a server log line: A drops out, a third
+# client joins. Polled every half second.
+C_PID=""
+START=$(date +%s)
+due() {  # due <after seconds> <when pattern> <delay seconds> <name>: true once the event is due
+  local after="$1" when="$2" delay="${3:-0}" name="$4" now; now=$(date +%s)
+  if [[ -n "$after" && $((now - START)) -ge "$after" ]]; then return 0; fi
+  if [[ -n "$when" ]]; then
+    local seen="SEEN_$name"
+    if [[ -z "${!seen:-}" ]] && grep -Eq -- "$when" "$RUN/server.log" 2>/dev/null; then printf -v "$seen" '%s' "$now"; fi
+    if [[ -n "${!seen:-}" && $((now - ${!seen})) -ge "$delay" ]]; then return 0; fi
+  fi
+  return 1
+}
+KILL_PENDING=$([[ -n "${KILL_A_AFTER:-}${KILL_A_WHEN:-}" ]] && echo 1 || true)
+C_PENDING=$([[ -n "${CLIENT_C_AFTER:-}${CLIENT_C_WHEN:-}" ]] && echo 1 || true)
+while [[ $(( $(date +%s) - START )) -lt "$SECONDS_TO_RUN" ]]; do
+  if [[ -n "$KILL_PENDING" ]] && due "${KILL_A_AFTER:-}" "${KILL_A_WHEN:-}" "${KILL_A_DELAY:-0}" killA; then
+    kill -9 "$A_PID" 2>/dev/null || true
+    echo "client A killed at $(date +%H:%M:%S)"
+    KILL_PENDING=""
+  fi
+  if [[ -n "$C_PENDING" ]] && due "${CLIENT_C_AFTER:-}" "${CLIENT_C_WHEN:-}" "${CLIENT_C_DELAY:-0}" startC; then
+    launch clientC "${CLIENT[@]}" "${CLIENT_COMMON[@]}" "${CLIENT_WINDOW[@]}" -WinX=650 -WinY=400 \
+      -ExecCmds="t.MaxFPS ${CLIENT_MAX_FPS:-120}${CLIENT_C_CMDS:+,${CLIENT_C_CMDS}}${LAG_CMD}"
+    C_PID=$!; PIDS+=("$C_PID")
+    echo "client C started at $(date +%H:%M:%S)"
+    C_PENDING=""
+  fi
+  sleep 0.5
+done
+kill "$B_PID" "$A_PID" ${C_PID} 2>/dev/null || true
 sleep 2
 kill "$SERVER_PID" 2>/dev/null || true
 wait 2>/dev/null || true
