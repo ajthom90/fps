@@ -16,6 +16,7 @@ Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel, on concre
 Tools/demo/run.sh sea -benchmark -fps=45      # the sea from the Crane Deck and the Dock, six frames 2/45 s apart each
 ~/.venvs/sgart/bin/python Tools/demo/sea_check.py Saved/Demo out-dir    # how much the water changes between neighbouring frames, against the sky (numpy, Pillow)
 Tools/demo/run.sh station    # the South Door crew station: hold, lockouts, abort, both sides, the push out of the doorway
+Tools/demo/run.sh turn -benchmark -fps=45     # the figure turning on the spot and side-stepping, from a camera that stays put
 ```
 
 The same scripts drive clients of a dedicated server, which is how the crew station is tested over a
@@ -53,6 +54,17 @@ Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.lo
 | At the chain | | | | 0.0 cm | 0.0 cm |
 
 The head's sideways offset is 0.0 cm throughout. Steps a second is one over the median time between one foot coming down and the next. The strips are in [docs/maps/tidewall/shots/figure-2](../../docs/maps/tidewall/shots/figure-2). The chain row was measured with an earlier chain pose (left hand on the chain); the pose now in the game moves the same parts (arms, shoulders, rifle) and has not been run through this script again. A crew station's hold only starts while the camera looks the way the player does, so the script starts it from behind and then moves the camera.
+
+## Turning and side steps
+
+`turn.txt` stands the figure in the West spawn hall in front of a camera that stays where it is (`cam fixed`; an orbit camera turns with the player, so it cannot show a turn), turns it through 180° at 120° a second with a frame every 4/45 s, then has it side-step to its right and back to its left across the view, seen from the front, with a frame every 2/45 s.
+
+Run on 2026-12-03 against the figure as it is, the strips are in [docs/maps/tidewall/shots/figure-3](../../docs/maps/tidewall/shots/figure-3) as `before-turn-strip.jpg` (every second frame of the turn, then the frame after it) and `before-strafe-strip.jpg`. They show the two faults the next change to `USGFigureComponent` is meant to fix:
+
+- **Turning on the spot is a turntable.** A standing figure's feet are not planted at all (planting only happens in a stride), so the whole pose, feet included, swivels with the body: the same stance in every frame, seen from a different side.
+- **Side steps cross through each other.** Both feet step along the line of travel, each from under its own hip, and going sideways those two lines are one line: the legs scissor through each other in the middle of every step, and the feet stay turned about 40° towards the travel.
+
+There are no "after" strips. The change (let go of a planted foot once the body has turned more than about 70° from it, plant a standing figure's feet so that it steps round, and give side steps a lead foot and a closing foot that do not cross) is C++, and no C++ could be built in this round: the project-only build stopped with `FailedDueToEngineChange`. Nothing was written to `SGFigureComponent.cpp`, and the stride table above is unchanged because the stride is.
 
 ## Rain and visibility
 

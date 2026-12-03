@@ -541,6 +541,10 @@ views = [
     ("on_bridge", 59, 74, 0.7, -5, 0, False),    # eye height on the deck where Surge puts it; in Calm, 3 m under it
     ("sea_from_crane_deck", 70, 2.6, 8.7, -6, -75, False),
     ("sea_from_dock", 60, 1.0, -0.3, -2, -108, False),
+    # The foot of the sea wall: down over the Dock's north edge, along it from its west end, and the tower's foot.
+    ("sea_wall_foot", 70, 0.15, -0.3, -52, -90, False),
+    ("sea_wall_along", 17, 0.1, -0.3, -24, -6, False),
+    ("sea_wall_from_sea", 52, -16, -3.6, -7, 62, False),     # from over the water, where nobody can stand: the wall's face and its waterline
 ]
 
 
@@ -554,6 +558,8 @@ def _mat(name):
 
 surfaces = {
     "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.45, "MacroContrast": 0.2}},
+    # A wall with open sky on both sides (a parapet, a yard wall): rain runs down it (RainWet, set in main()).
+    "ConcreteWallOpen": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.45, "MacroContrast": 0.2}},
     "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.2}},
     "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85, "Puddles": 1.0, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
     # The spillway, basin and dock levels are never dry. The roofed ones (the tunnels) get no rain.
@@ -569,7 +575,9 @@ surfaces = {
     "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}, "mark": "steel"},
     "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496", "mark": "steel"},
     "Container": {"material": _mat("MI_SG_Corrugated"), "mark": "steel"},
-    "Tower": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6f7780"},
+    "Tower": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6f7780", "scalars": {}},
+    # The mass under the map, down into the sea (add_sea_wall): soaked, and green-grey with weed.
+    "SeaWall": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6e776c", "scalars": {"Wetness": 1.0, "MacroContrast": 0.3}},
     # Water under a roof (the tunnels) is "Water"; open to the sky it is "WaterOpen", which main() gives
     # rain rings (the RainRings parameter of M_SG_Water), as it does the sea.
     "Water": {"material": _mat("MI_SG_WaterBasin")},
@@ -593,6 +601,26 @@ def covered_fraction(b):
            for nx in [max(1, int(b["w"]))] for ny in [max(1, int(b["h"]))] for i in range(nx) for j in range(ny)]
     hit = sum(1 for (px, py) in pts if any(o["x"] <= px <= o["x"] + o["w"] and o["y"] <= py <= o["y"] + o["h"] for o in above))
     return hit / len(pts)
+
+
+def open_both_sides(b):
+    """Whether a wall or block stands in the rain on every side: nothing overhead above it, nor above
+    the ground 0.6 m out from each of its four faces (sampled every metre along them, clear of the
+    ends, where the next wall stands). Overhead is any piece whose underside is more than 1.8 m above
+    this one's foot. A wall with a room on one side is not open: the material is the same on both
+    faces, and rain must not run down the inside."""
+    def sky(px, py):
+        return not any(o is not b and o["kind"] in ("floor", "roof", "solid", "wall", "ramp") and o["z0"] > b["z0"] + 1.8
+                       and o["x"] <= px <= o["x"] + o["w"] and o["y"] <= py <= o["y"] + o["h"] for o in boxes)
+    nx, ny = max(1, int(round(b["w"]))), max(1, int(round(b["h"])))
+    pts = []
+    for i in range(nx):
+        px = b["x"] + b["w"] * (i + 0.5) / nx
+        pts += [(px, b["y"] - 0.6), (px, b["y"] + b["h"] + 0.6), (px, b["y"] + b["h"] / 2)]
+    for j in range(ny):
+        py = b["y"] + b["h"] * (j + 0.5) / ny
+        pts += [(b["x"] - 0.6, py), (b["x"] + b["w"] + 0.6, py)]
+    return all(sky(px, py) for (px, py) in pts)
 
 
 RISER = 0.18       # doc 7.1 stair riser
@@ -984,7 +1012,7 @@ def assign_surfaces():
         elif b["shape"] == "cylinder":
             b["surface"] = "MachineSteel"
         else:
-            b["surface"] = "ConcreteWet" if low else "ConcreteWall"
+            b["surface"] = "ConcreteWet" if low else ("ConcreteWallOpen" if open_both_sides(b) else "ConcreteWall")
 
 
 # Late afternoon under a storm deck. The sky lights the yard: the sun is a weak, wide source low in
@@ -1059,17 +1087,153 @@ def check_reserved_zones():
                 f"detail piece at ({b['x']}, {b['y']}) reaches into a reserved zone"
 
 
+SEA_Z = -6.0        # the sea's surface
+SEA_BED = -9.0      # how far down the sea wall is drawn (the water is murky: a hand's depth shows)
+
+
+def add_sea_wall():
+    """The mass the map stands on. Every piece stops at its own underside (the dock slab at -2.3 m,
+    the basin floor at -4.3 m), which left the whole map hanging 1.7 m or more above the sea with
+    the water running on under it. Wherever a ground-level or lower piece stands, a drawn-only
+    block now fills from that piece's underside down past the water, flush with the outer faces,
+    so the sea has a wall to meet (and the water's shoreline foam something to form against).
+    Nobody can stand on or under it: it is below the lowest floor everywhere. Left out under the
+    reserved zones."""
+    solid = [b for b in boxes if b["kind"] not in ("detail", "water", "landmark") and "mover" not in b]
+    xs = sorted({round(v, 4) for b in solid for v in (b["x"], b["x"] + b["w"])} | {z[0] for z in RESERVED_ZONES} | {z[2] for z in RESERVED_ZONES})
+    ys = sorted({round(v, 4) for b in solid for v in (b["y"], b["y"] + b["h"])} | {z[1] for z in RESERVED_ZONES} | {z[3] for z in RESERVED_ZONES})
+    top = {}
+    for j in range(len(ys) - 1):
+        cy = (ys[j] + ys[j + 1]) / 2
+        row = [b for b in solid if b["y"] <= cy <= b["y"] + b["h"]]
+        for i in range(len(xs) - 1):
+            cx = (xs[i] + xs[i + 1]) / 2
+            if any(rx0 < cx < rx1 and ry0 < cy < ry1 for (rx0, ry0, rx1, ry1) in RESERVED_ZONES):
+                continue
+            under = [b["z0"] for b in row if b["x"] <= cx <= b["x"] + b["w"]]
+            # Only under what stands at ground level or lower: a deck or roof that overhangs open air has nothing under it.
+            if under and min(under) <= F + 0.01:
+                top[(i, j)] = round(min(under), 4)
+    # Cells of one height merge into rectangles: along x first, then down y.
+    done = set()
+    count = 0
+    for j in range(len(ys) - 1):
+        for i in range(len(xs) - 1):
+            if (i, j) in done or (i, j) not in top:
+                continue
+            z = top[(i, j)]
+            i1 = i
+            while top.get((i1 + 1, j)) == z and (i1 + 1, j) not in done:
+                i1 += 1
+            j1 = j
+            while all(top.get((k, j1 + 1)) == z and (k, j1 + 1) not in done for k in range(i, i1 + 1)):
+                j1 += 1
+            done.update((k, jj) for k in range(i, i1 + 1) for jj in range(j, j1 + 1))
+            boxes.append({"kind": "detail", "x": xs[i], "y": ys[j], "w": round(xs[i1 + 1] - xs[i], 4), "h": round(ys[j1 + 1] - ys[j], 4),
+                          "z0": SEA_BED, "z1": z, "color": COLOR["wall"], "shape": "box", "collide": False, "side": "C",
+                          "surface": "SeaWall"})
+            count += 1
+    return count
+
+
+SHORE_CELL = 0.25         # metres a pixel of the shore map
+SHORE_RANGE = 8.0         # metres: the map's 0..1 is 0..this far from the nearest thing standing in the sea
+SHORE_MARGIN = 12.0
+
+
+def shore_rects():
+    """Everything that stands in the sea at its surface, as [x0, y0, x1, y1] in metres: the sea wall
+    under the map and the offshore tower. A turned piece ("rot": a pipe run lying along x or y, whose
+    z0..z1 is its length, not its height) is not one of them."""
+    return sorted([round(b["x"], 4), round(b["y"], 4), round(b["x"] + b["w"], 4), round(b["y"] + b["h"], 4)]
+                  for b in boxes if b["kind"] != "water" and b.get("name") != "Sea" and "rot" not in b and b["z0"] < SEA_Z < b["z1"])
+
+
+def shore_map():
+    """Where the sea's shoreline foam goes. M_SG_Water reads the distance to the nearest solid thing
+    from a small texture, T_SG_TidewallShore, which Tools/art/make_textures.py paints from this file's
+    pieces (shore_rects, repeated there) over the rectangle given here. "id" changes whenever those
+    pieces do: make_textures.py writes it beside the texture, and ci/check_repo.py compares the two, so
+    a sea wall that has moved cannot be committed with the old foam line."""
+    import hashlib
+    rects = shore_rects()
+    x0 = math.floor(min(r[0] for r in rects) - SHORE_MARGIN)
+    y0 = math.floor(min(r[1] for r in rects) - SHORE_MARGIN)
+    x1 = math.ceil(max(r[2] for r in rects) + SHORE_MARGIN)
+    y1 = math.ceil(max(r[3] for r in rects) + SHORE_MARGIN)
+    return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "cellM": SHORE_CELL, "rangeM": SHORE_RANGE, "seaZ": SEA_Z,
+            "id": hashlib.sha256(json.dumps(rects).encode()).hexdigest()[:16]}
+
+
+RAIN_COVER_RECTS = 4      # as many as M_SG_Water takes (WATER_COVER_RECTS in make_materials.py)
+
+
+def rain_cover_scalars(surface):
+    """What keeps the rain off open water, for M_SG_Water: the rectangles (metres) where a piece stands
+    over a water box of this surface with its underside clear of the water in Calm and in Surge, so
+    no ring is drawn under the bridge deck (wherever the Shift has put it), its ramps or a stair.
+    A piece that stands in the water is not cover (there is no water to see where it is), and thin
+    drawn-only detail is ignored. The rectangles go out as RainCover<n>X0, Y0, X1, Y1."""
+    waters = [b for b in boxes if b["kind"] == "water" and b.get("surface") == surface]
+    if not waters:
+        return {}
+    cells = set()
+    over = []
+    for wb in waters:
+        top = wb["z1"] + max(0.0, wb.get("mover", {}).get("offset", [0, 0, 0])[2])
+        for o in boxes:
+            if o["kind"] in ("water", "landmark", "detail"):
+                continue
+            low = o["z0"] + min(0.0, o.get("mover", {}).get("offset", [0, 0, 0])[2])
+            x0, y0 = max(o["x"], wb["x"]), max(o["y"], wb["y"])
+            x1, y1 = min(o["x"] + o["w"], wb["x"] + wb["w"]), min(o["y"] + o["h"], wb["y"] + wb["h"])
+            if low > top + 0.05 and x1 - x0 > 0.01 and y1 - y0 > 0.01:
+                over.append((x0, y0, x1, y1))
+    xs = sorted({v for r in over for v in (r[0], r[2])})
+    ys = sorted({v for r in over for v in (r[1], r[3])})
+    for (x0, y0, x1, y1) in over:
+        cells.update((i, j) for i in range(len(xs) - 1) for j in range(len(ys) - 1)
+                     if x0 <= xs[i] and xs[i + 1] <= x1 and y0 <= ys[j] and ys[j + 1] <= y1)
+    rects = []
+    done = set()
+    for j in range(len(ys) - 1):
+        for i in range(len(xs) - 1):
+            if (i, j) in done or (i, j) not in cells:
+                continue
+            i1 = i
+            while (i1 + 1, j) in cells and (i1 + 1, j) not in done:
+                i1 += 1
+            j1 = j
+            while all((k, j1 + 1) in cells and (k, j1 + 1) not in done for k in range(i, i1 + 1)):
+                j1 += 1
+            done.update((k, jj) for k in range(i, i1 + 1) for jj in range(j, j1 + 1))
+            rects.append((xs[i], ys[j], xs[i1 + 1], ys[j1 + 1]))
+    assert len(rects) <= RAIN_COVER_RECTS, f"{surface}: {len(rects)} covered rectangles, M_SG_Water takes {RAIN_COVER_RECTS}: {rects}"
+    out = {}
+    for n, r in enumerate(rects):
+        for edge, v in zip(("X0", "Y0", "X1", "Y1"), r):
+            out[f"RainCover{n}{edge}"] = round(v, 4)
+    return out
+
+
 def main():
     add_stair_details()
     add_structure_details()
+    add_sea_wall()
     check_reserved_zones()
     assign_surfaces()
+    surfaces["WaterOpen"]["scalars"].update(rain_cover_scalars("WaterOpen"))
+    shore = shore_map()
+    surfaces["WaterSea"]["scalars"].update({"ShoreX0": shore["x"], "ShoreY0": shore["y"], "ShoreInvW": round(1.0 / shore["w"], 8),
+                                            "ShoreInvH": round(1.0 / shore["h"], 8), "ShoreRangeMetres": shore["rangeM"]})
     rain = environment.get("rain", {})
     ripples = rain.get("ripples", 0.0) if rain.get("enabled") else 0.0
     for name in ("ConcreteFloorOpen", "ConcreteFloorWetOpen"):
         surfaces[name]["scalars"]["RainRipples"] = ripples
     for name in ("WaterOpen", "WaterSea"):
         surfaces[name]["scalars"]["RainRings"] = ripples
+    for name in ("ConcreteWallOpen", "Tower"):
+        surfaces[name]["scalars"]["RainWet"] = 1.0 if ripples > 0 else 0.0
     data = {
         "comment": "Generated by Tools/tidewall/blockout.py from docs/maps/TIDEWALL.md. Do not edit by hand.",
         "units": "metres; Unreal = x100. x east, y south, z up.",
@@ -1085,6 +1249,7 @@ def main():
         "shift": {"warningSeconds": 20},
         "stations": stations,
         "surfaces": surfaces,
+        "shoreMap": shore,
         "environment": environment,
         "lights": [list(p) for p in mirrored_points(lights)],
         "navBounds": [[-2, -2, -6], [142, 82, 14]],

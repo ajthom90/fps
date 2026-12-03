@@ -1,0 +1,55 @@
+# The figure turning on the spot and side-stepping, from a camera that stays where it is (an orbit
+# camera turns with the player, so a turn cannot be seen from it). Run with
+#   Tools/demo/run.sh turn -benchmark -fps=45
+# Frames: turn-00 standing; turn-01..15 every 4/45 s through a 180 degree turn at 120 degrees a
+# second; turn-after; then strafe-00..11 every 2/45 s side-stepping to the right across the view,
+# seen from the front, and strafeleft-00..05 coming back.
+0    tp 2.8 26 0 90 0
+0    hud 0
+0    trace 1
+0    camfov 40
+0    cam fixed 8.0 26 0.65 -25
+2.5  shot turn-00
+3    turn 120 0
+3.090 shot turn-01
+3.179 shot turn-02
+3.268 shot turn-03
+3.357 shot turn-04
+3.445 shot turn-05
+3.534 shot turn-06
+3.623 shot turn-07
+3.712 shot turn-08
+3.801 shot turn-09
+3.890 shot turn-10
+3.979 shot turn-11
+4.068 shot turn-12
+4.157 shot turn-13
+4.245 shot turn-14
+4.334 shot turn-15
+4.5  turn 0 0
+5.4  shot turn-after
+# Side steps: facing the camera, moving to the figure's right, then back to its left.
+6    tp 2.8 23.5 0 0 0
+6    cam fixed 8.0 26 0.65 -25
+6.6  move 0 1
+7.201 shot strafe-00
+7.245 shot strafe-01
+7.290 shot strafe-02
+7.334 shot strafe-03
+7.379 shot strafe-04
+7.423 shot strafe-05
+7.468 shot strafe-06
+7.512 shot strafe-07
+7.557 shot strafe-08
+7.601 shot strafe-09
+7.645 shot strafe-10
+7.690 shot strafe-11
+7.9  move 0 -1
+8.501 shot strafeleft-00
+8.545 shot strafeleft-01
+8.590 shot strafeleft-02
+8.634 shot strafeleft-03
+8.679 shot strafeleft-04
+8.723 shot strafeleft-05
+8.9  move 0 0
+9.6  quit
