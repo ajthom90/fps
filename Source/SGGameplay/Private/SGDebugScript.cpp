@@ -54,6 +54,7 @@ namespace SGDebugScript
 		float CamPitch = -10.f;
 		float CamTargetZ = 0.f;
 		FVector CamFixed = FVector::ZeroVector;
+		float CamFov = 70.f;
 		TWeakObjectPtr<ACameraActor> Camera;
 		TWeakObjectPtr<ASGCharacter> LastPawn;
 		int32 LastShots = 0;
@@ -203,6 +204,11 @@ namespace SGDebugScript
 			{
 				State.Cam = ECam::FirstPerson;
 			}
+		}
+		else if (Cmd == TEXT("camfov"))
+		{
+			// Field of view of the outside camera (degrees); it starts at 70.
+			State.CamFov = Num(Args, 1, 70.f);
 		}
 		else if (Cmd == TEXT("hud"))
 		{
@@ -372,6 +378,7 @@ namespace SGDebugScript
 				From = Target - FRotator(State.CamPitch, Self->GetActorRotation().Yaw + State.CamYaw, 0).Vector() * State.CamDistance;
 			}
 			Camera->SetActorLocationAndRotation(From, (Target - From).Rotation());
+			Camera->GetCameraComponent()->SetFieldOfView(State.CamFov);
 			if (PC->GetViewTarget() != Camera)
 			{
 				PC->SetViewTarget(Camera);

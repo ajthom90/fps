@@ -1,0 +1,59 @@
+# Does rain hide a player? The figure stands on the West dock in front of the Annex wall; a fixed
+# camera looks at it from 30 m and from 55 m (from over the sea, raised enough to see its feet over
+# the sea wall; the line is in the rain except under the catwalk and the Apron, y 9-18, which also
+# means the 30 m camera's outermost streak layer falls under cover and is not tested; the 55 m
+# camera's four layers are all in the open), with rain as the map sets it and
+# with it switched off (sg.Rain 0), at the game's field of view (95) and aimed (62). Several frames per state: the streaks differ from frame to frame.
+# Run with Tools/demo/run.sh rain -benchmark -fps=45, then Tools/demo/rain_check.py.
+0    tp 36 18.5 -2 -90 0
+0    hud 0
+0    camfov 95
+0    cam fixed 36 -11.2 2.5 0     # 30 m
+8.0  shot rain-30m-on-1
+8.4  shot rain-30m-on-2
+8.8  shot rain-30m-on-3
+9.2  shot rain-30m-on-4
+9.6  shot rain-30m-on-5
+10   cmd sg.Rain 0
+11.0 shot rain-30m-off-1
+11.4 shot rain-30m-off-2
+11.8 shot rain-30m-off-3
+12.2 shot rain-30m-off-4
+12.6 shot rain-30m-off-5
+13   cmd sg.Rain -1
+13   cam fixed 36 -36.3 3.0 0     # 55 m
+18.0 shot rain-55m-on-1
+18.4 shot rain-55m-on-2
+18.8 shot rain-55m-on-3
+19.2 shot rain-55m-on-4
+19.6 shot rain-55m-on-5
+20   cmd sg.Rain 0
+21.0 shot rain-55m-off-1
+21.4 shot rain-55m-off-2
+21.8 shot rain-55m-off-3
+22.2 shot rain-55m-off-4
+22.6 shot rain-55m-off-5
+23   cmd sg.Rain -1
+23   camfov 62
+25.0 shot rain-55m-aimed-on-1
+25.4 shot rain-55m-aimed-on-2
+25.8 shot rain-55m-aimed-on-3
+26.2 shot rain-55m-aimed-on-4
+26.6 shot rain-55m-aimed-on-5
+27   cmd sg.Rain 0
+28.0 shot rain-55m-aimed-off-1
+28.4 shot rain-55m-aimed-off-2
+28.8 shot rain-55m-aimed-off-3
+29.2 shot rain-55m-aimed-off-4
+29.6 shot rain-55m-aimed-off-5
+30   cmd sg.Rain -1
+# First person in the rain: the yard from the Crane Deck, then looking out of the Pump Hall's South Door.
+30   camfov 70
+30   cam fp
+30   tp 63.5 4.5 7 150 -8
+34   shot rain-fp-crane-deck
+34.5 tp 70 47 0 90 2
+38.5 shot rain-fp-south-door
+39   tp 60 54.5 0 55 -16
+43   shot rain-fp-rim-puddles
+43.5 quit

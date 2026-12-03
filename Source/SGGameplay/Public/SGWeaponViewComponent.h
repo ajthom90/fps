@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UMaterialInterface;
 class UPointLightComponent;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 
 /** How the weapon looks and moves in first person. Loaded from the same flat tuning JSON as the weapon's stats. */
@@ -74,14 +75,23 @@ public:
 	/** Owning client: a shot was just fired. */
 	void OnLocalShot();
 
-	/** Tracer and impact for one shot, local or remote. bOnHiddenSurface: the shot stopped on a collision-only piece (a stair's ramp). */
-	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, bool bOnHiddenSurface = false);
+	/**
+	 * Tracer and impact for one shot, local or remote. HitComponent: what the shot's world trace stopped on, if anything;
+	 * it picks the mark (a piece tagged SGMark.steel takes a dent in metal, anything else a chip in masonry), and a
+	 * hidden one is a collision-only piece (a stair's ramp), whose mark reaches further to land on the drawn step.
+	 */
+	void PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, const UPrimitiveComponent* HitComponent = nullptr);
 
 	/** World position of the first-person muzzle (the eye, for anyone but the owning client). */
 	FVector GetMuzzleLocation() const;
 
 	/** Look input multiplier, so the same hand movement covers the same distance on screen when zoomed. */
 	float GetLookScale() const;
+
+	/** Field of view at the hip: the player's setting. */
+	float GetHipFov() const;
+	/** Field of view when aimed, keeping the zoom the weapon was tuned for at any hip field of view. */
+	float GetAimFov(float TunedAimFov) const;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -120,6 +130,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TracerMeshes;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EmissiveMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> MarkMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SteelMarkMaterial;
 
 	TArray<FTracer> Tracers;
 	FVector GunScale = FVector::OneVector;

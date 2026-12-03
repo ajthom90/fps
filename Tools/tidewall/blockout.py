@@ -43,6 +43,7 @@ COLOR = {
 }
 
 boxes = []      # every piece; see emit()
+openings = []   # every wall opening: (axis, plane, a, b, z_bottom, z_top, wall_z0, wall_z1); see add_structure_details()
 points = {}     # named route points (metres)
 
 
@@ -116,12 +117,18 @@ def subtract(rects, holes):
 
 def wall_x(x, y0, y1, z0, z1, gaps=(), mirror=True, color=COLOR["wall"], kind="wall"):
     """Wall in the plane x = const from y0..y1; gaps are (ya, yb, za, zb) openings."""
+    for (a, b, c, d) in gaps:
+        for xx in ([x, W - x] if mirror else [x]):
+            openings.append(("x", xx, a, b, c, d, z0, z1))
     for (yy, zz, ww, hh) in subtract([(y0, z0, y1 - y0, z1 - z0)], [(a, c, b - a, d - c) for (a, b, c, d) in gaps]):
         emit(kind, x - WALL_T / 2, yy, zz, WALL_T, ww, zz + hh, color, mirror)
 
 
 def wall_y(y, x0, x1, z0, z1, gaps=(), mirror=True, color=COLOR["wall"], kind="wall"):
     """Wall in the plane y = const from x0..x1; gaps are (xa, xb, za, zb) openings."""
+    for (a, b, c, d) in gaps:
+        for (aa, bb) in ([(a, b), (W - b, W - a)] if mirror else [(a, b)]):
+            openings.append(("y", y, aa, bb, c, d, z0, z1))
     for (xx, zz, ww, hh) in subtract([(x0, z0, x1 - x0, z1 - z0)], [(a, c, b - a, d - c) for (a, b, c, d) in gaps]):
         emit(kind, xx, y - WALL_T / 2, zz, ww, WALL_T, zz + hh, color, mirror)
 
@@ -513,6 +520,19 @@ views = [
     # Eye height at player starts: what a player sees first.
     ("fp_west_spawn", 3, 28, 1.7, 0, 40, False),
     ("fp_east_spawn", 137, 28, 1.7, 0, 140, False),
+    # Structural detail: the yard, beams, doorways, parapets, the Annex.
+    ("dock_yard", 23, 4, -0.3, 4, 12, False),
+    ("hall_beams", 43, 49.5, 1.7, 24, -28, False),
+    ("hall_south_wall", 58.5, 43, 1.7, 14, 55, False),
+    ("main_door_from_annex", 32, 40.5, 1.7, 3, -15, False),
+    ("north_door_from_hall", 72.6, 29.2, 1.7, 6, -112, False),
+    ("south_door_inside", 70, 41, 1.7, 8, 90, False),
+    ("winch_house_from_apron", 40.5, 16.5, 8.7, 2, -105, False),
+    ("mezz_parapets", 38.5, 32.5, 5.2, -8, -150, False),
+    ("annex_ground", 37.5, 49.5, 1.7, 4, -130, False),
+    ("annex_roof_beams", 31, 30, 5.2, 32, 60, False),
+    ("spawn_hall_beams", 5, 52, 1.7, 22, -75, False),
+    ("rim_kerb", 60, 53.2, 1.7, -14, 20, False),
 ]
 
 
@@ -528,15 +548,19 @@ surfaces = {
     "ConcreteWall": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.45, "MacroContrast": 0.2}},
     "ConcreteFloor": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.2}},
     "ConcreteFloorOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 0.85, "Puddles": 1.0, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
-    # The spillway, basin and dock levels are never dry.
+    # The spillway, basin and dock levels are never dry. The roofed ones (the tunnels) get no rain.
     "ConcreteFloorWet": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0, "Puddles": 1.25, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
+    "ConcreteFloorWetOpen": {"material": _mat("MI_SG_ConcreteFloor"), "scalars": {"Wetness": 1.0, "Puddles": 1.25, "PuddleTileMetres": 8.0, "WetDarken": 0.38}},
     "ConcreteWet": {"material": _mat("MI_SG_ConcreteWall"), "scalars": {"Wetness": 0.6}},
-    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d9a21e"},
-    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#8a9e92", "scalars": {"SideTileMetres": 3.0}},
-    "RailSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#b8921f"},
-    "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}},
-    "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496"},
-    "Container": {"material": _mat("MI_SG_Corrugated")},
+    # "mark": what a bullet leaves ("steel": a bright dent; without it, a chip in masonry).
+    "HazardSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#d9a21e", "mark": "steel"},
+    "MachineSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#8a9e92", "scalars": {"SideTileMetres": 3.0}, "mark": "steel"},
+    "RailSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#b8921f", "mark": "steel"},
+    "PipeSteel": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#7d8a94", "scalars": {"SideTileMetres": 1.5, "TopTileMetres": 1.5}, "mark": "steel"},
+    "CableBlack": {"material": _mat("MI_SG_PaintedSteel"), "tint": "#1c1d1f", "scalars": {"SideTileMetres": 0.5, "TopTileMetres": 0.5}},
+    "TreadPlate": {"material": _mat("MI_SG_TreadPlate"), "scalars": {"Wetness": 0.2}, "mark": "steel"},
+    "RoofSheet": {"material": _mat("MI_SG_Corrugated"), "tint": "#8d9496", "mark": "steel"},
+    "Container": {"material": _mat("MI_SG_Corrugated"), "mark": "steel"},
     "Tower": {"material": _mat("MI_SG_ConcreteWall"), "tint": "#6f7780"},
     "Water": {"material": _mat("MI_SG_WaterBasin")},
     "WaterSea": {"material": _mat("MI_SG_WaterSea")},
@@ -611,6 +635,313 @@ def add_stair_details():
     boxes.extend(details)
 
 
+# Structural detail. All of it is drawn only (kind "detail": no collision, instanced on clients,
+# skipped on the dedicated server), so it stays thin: nothing here may look like cover.
+FRAME_W = 0.12      # door frame section along the wall
+FRAME_OUT = 0.05    # how far frames stand proud of each wall face (more than a coping, so the two never share a face)
+PLINTH_H = 0.2
+PLINTH_OUT = 0.03
+COPING_H = 0.08     # a coping wraps the top of its wall; it does not make the wall taller
+COPING_OUT = 0.04
+BEAM_W = 0.24         # flange width
+BEAM_WEB = 0.06
+BEAM_FLANGE = 0.05
+BEAM_SPACING = 4.0
+BEAM_HEADROOM = 3.0     # beams are drawn only, so none hangs where a head could pass through it:
+                        # a 1.76 m player at the top of a 1.15 m jump reaches 2.91 m
+# Openings other threads build into: left without a frame. (axis, plane, a, b)
+RESERVED_OPENINGS = [("y", 52, 68, 72)]     # South Door: hand chains, lift door, canopy (TIDEWALL.md 11)
+# Keep-out boxes (x0, y0, x1, y1): no detail piece may reach into them. The South Door's canopy zone,
+# from the hall wall's inner face out over the Rim.
+RESERVED_ZONES = [(66.0, 51.75, 74.0, 54.0)]
+
+
+def _cut(lo, hi, cuts):
+    """The parts of lo..hi left after removing the (a, b) intervals in cuts."""
+    out = [(lo, hi)]
+    for (a, b) in cuts:
+        out = [seg for (s0, s1) in out for seg in ((s0, min(s1, a)), (max(s0, b), s1)) if seg[1] - seg[0] > 0.05]
+    return out
+
+
+def add_structure_details():
+    """Door and window frames, wall plinths and copings, and roof beams, worked out from the pieces
+    already made."""
+    solid = [b for b in boxes if b["kind"] != "detail" and b["kind"] != "water" and "mover" not in b]
+    floors = [b for b in solid if b["kind"] == "floor"]
+    # Where the Shift's moving parts are or will be (Calm and Surge), so nothing is drawn through them.
+    swept = []
+    for b in boxes:
+        if "mover" in b and b["kind"] != "water" and "ramp" not in b:
+            off = b["mover"]["offset"]
+            swept.append((min(b["x"], b["x"] + off[0]), min(b["y"], b["y"] + off[1]), min(b["z0"], b["z0"] + off[2]),
+                          max(b["x"], b["x"] + off[0]) + b["w"], max(b["y"], b["y"] + off[1]) + b["h"], max(b["z1"], b["z1"] + off[2])))
+    details = []
+
+    def piece(x, y, w, h, z0, z1, surface, like=COLOR["solid"]):
+        """A box, cut back along its longer side wherever it would enter a reserved zone."""
+        if w <= 0.01 or h <= 0.01 or z1 - z0 <= 0.01:
+            return
+        long_x = w >= h
+        cuts = []
+        for (rx0, ry0, rx1, ry1) in RESERVED_ZONES:
+            if x < rx1 and x + w > rx0 and y < ry1 and y + h > ry0:
+                cuts.append((rx0, rx1) if long_x else (ry0, ry1))
+        for (s0, s1) in _cut(x if long_x else y, (x + w) if long_x else (y + h), cuts):
+            xx, yy, ww, hh = (s0, y, s1 - s0, h) if long_x else (x, s0, w, s1 - s0)
+            assert not any(xx < rx1 - 1e-6 and xx + ww > rx0 + 1e-6 and yy < ry1 - 1e-6 and yy + hh > ry0 + 1e-6
+                           for (rx0, ry0, rx1, ry1) in RESERVED_ZONES), f"detail at ({xx}, {yy}) is inside a reserved zone"
+            details.append({"kind": "detail", "x": round(xx, 4), "y": round(yy, 4), "w": round(ww, 4), "h": round(hh, 4),
+                            "z0": round(z0, 4), "z1": round(z1, 4), "color": like, "shape": "box", "collide": False,
+                            "side": "C", "surface": surface})
+
+    def along(axis, plane, a, b, z0, z1, d0, d1, surface, like=COLOR["solid"]):
+        """A box on a wall line: a..b along the wall, from plane + d0 to plane + d1 across it."""
+        if axis == "x":
+            piece(plane + d0, a, d1 - d0, b - a, z0, z1, surface, like)
+        else:
+            piece(a, plane + d0, b - a, d1 - d0, z0, z1, surface, like)
+
+    # Frames go round doors and windows: openings with wall above them. A cut that runs to the top of
+    # its wall (a parapet gap, a stair leaving a hall, the dock wall's steps) is not a doorway and stays bare.
+    half = WALL_T / 2 + FRAME_OUT
+    for (axis, plane, a, b, c, d, wz0, wz1) in openings:
+        door, window = c <= wz0 + 0.01 and d - c >= 1.9, c > wz0 + 0.01 and d - c >= 0.6
+        if d > wz1 - 0.3 or not (door or window) or (axis, plane, a, b) in RESERVED_OPENINGS:
+            continue
+        for (lo, hi) in ((a - FRAME_W, a + 0.01), (b - 0.01, b + FRAME_W)):
+            along(axis, plane, lo, hi, c, d, -half, half, "MachineSteel")
+        along(axis, plane, a - FRAME_W, b + FRAME_W, d - 0.01, d + FRAME_W, -half, half, "MachineSteel")
+        if window:
+            along(axis, plane, a - FRAME_W, b + FRAME_W, c - FRAME_W, c + 0.01, -half, half, "MachineSteel")
+
+    def floor_beside(px, py, z):
+        return any(abs(o["z1"] - z) < 0.06 and o["x"] - 1e-6 <= px <= o["x"] + o["w"] + 1e-6
+                   and o["y"] - 1e-6 <= py <= o["y"] + o["h"] + 1e-6 for o in floors)
+
+    STEP = 0.25
+    for b in solid:
+        if b["kind"] != "wall":
+            continue
+        along_x = b["w"] > b["h"]
+        length = b["w"] if along_x else b["h"]
+        if length < 0.6:
+            continue
+        axis, plane = ("y", b["y"] + b["h"] / 2) if along_x else ("x", b["x"] + b["w"] / 2)
+        start = b["x"] if along_x else b["y"]
+        a0, a1 = start + 0.005, start + length - 0.005
+        # A damp, darker plinth on each wall face that stands on a floor, at every level where one meets
+        # it, and only along the stretch where the floor is: a face over a drop gets none.
+        levels = sorted({round(o["z1"], 3) for o in floors if b["z0"] - 0.06 <= o["z1"] <= b["z1"] - 1.5})
+        n = max(1, int(round(length / STEP)))
+        # A piece that starts at the top of an opening (the wall over a door) stands on nothing there.
+        over_opening = any(ax == axis and abs(pl - plane) < 0.01 and abs(d - b["z0"]) < 0.01 and lo < a1 and hi > a0
+                           for (ax, pl, lo, hi, c, d, wz0, wz1) in openings)
+        for z in levels:
+            if over_opening and abs(z - b["z0"]) < 0.06:
+                continue
+            for sign in (-1, 1):
+                reach = plane + sign * (WALL_T / 2 + 0.15)
+                run = None
+                for i in range(n + 1):
+                    at = start + (i + 0.5) * length / n
+                    here = i < n and (floor_beside(at, reach, z) if along_x else floor_beside(reach, at, z))
+                    if here and run is None:
+                        run = i
+                    if not here and run is not None:
+                        lo, hi = max(a0, start + run * length / n), min(a1, start + i * length / n)
+                        if hi - lo >= 0.5:
+                            d = sign * (WALL_T / 2 + PLINTH_OUT)
+                            along(axis, plane, lo, hi, z, z + PLINTH_H, min(0.0, d), max(0.0, d), "ConcreteWet", b["color"])
+                        run = None
+        # A coping wraps every wall top that is open to the sky (parapets, yard walls), stopping where
+        # something stands on the wall or rises through it. It stands 1 cm above the wall: a drawn-only
+        # cap must not hide a head that the parapet does not cover. A top that is flush with a floor is
+        # a slab edge, not a wall top, and gets none.
+        top = b["z1"]
+        if any(o["kind"] == "floor" and abs(o["z1"] - top) < 0.06 and o["x"] < b["x"] + b["w"] + 0.3 and o["x"] + o["w"] > b["x"] - 0.3
+               and o["y"] < b["y"] + b["h"] + 0.3 and o["y"] + o["h"] > b["y"] - 0.3 for o in solid):
+            continue
+        cuts = []
+        for o in solid:
+            if o is b or "ramp" in o or not (o["z0"] <= top + 0.06 < o["z1"]):
+                continue
+            margin = 0.3 if o["kind"] != "wall" else -0.05      # a slab or roof resting on the edge of the top counts
+            if o["x"] < b["x"] + b["w"] + margin and o["x"] + o["w"] > b["x"] - margin \
+                    and o["y"] < b["y"] + b["h"] + margin and o["y"] + o["h"] > b["y"] - margin:
+                cuts.append((o["x"] - 0.05, o["x"] + o["w"] + 0.05) if along_x else (o["y"] - 0.05, o["y"] + o["h"] + 0.05))
+        # A window's sill is its frame, not a coping.
+        cuts += [(oa - FRAME_W, ob + FRAME_W) for (oaxis, oplane, oa, ob, oc, od, _, owz1) in openings
+                 if oaxis == axis and abs(oplane - plane) < 0.01 and abs(oc - top) < 0.06 and od <= owz1 - 0.3]
+        t = WALL_T / 2 + COPING_OUT
+        for (lo, hi) in _cut(a0, a1, cuts):
+            if hi - lo >= 0.3:
+                along(axis, plane, lo, hi, top - COPING_H, top + 0.01, -t, t, "ConcreteFloor", b["color"])
+
+    # Steel beams under every roof, across the short span.
+    def top_under(o, x0, y0, x1, y1):
+        """Highest point of a floor or ramp inside a footprint, or None when it is outside it."""
+        if not (o["x"] < x1 and o["x"] + o["w"] > x0 and o["y"] < y1 and o["y"] + o["h"] > y0):
+            return None
+        rp = o.get("ramp")
+        if not rp:
+            return o["z1"]
+        ax = rp["rise"].endswith("x")
+        lo, run = (o["x"], o["w"]) if ax else (o["y"], o["h"])
+        c0, c1 = (max(x0, lo), min(x1, lo + run)) if ax else (max(y0, lo), min(y1, lo + run))
+        frac = (c1 - lo) / run if rp["rise"].startswith("+") else (lo + run - c0) / run
+        return o["z0"] + (o["z1"] - o["z0"]) * frac
+
+    for b in solid:
+        if b["kind"] != "roof" or min(b["w"], b["h"]) < 3.0:
+            continue
+        span_x = b["w"] <= b["h"]                   # beams run along x when x is the short side
+        span, run = (b["w"], b["h"]) if span_x else (b["h"], b["w"])
+        depth = min(0.8, max(0.25, span / 25.0))
+        z0, z1 = b["z0"] - depth, b["z0"] + 0.01
+        n = max(1, round(run / BEAM_SPACING))
+        for i in range(n):
+            at = run * (i + 0.5) / n - BEAM_W / 2
+            x, y, w, h = (b["x"], b["y"] + at, b["w"], BEAM_W) if span_x else (b["x"] + at, b["y"], BEAM_W, b["h"])
+            under = [t for t in (top_under(o, x, y, x + w, y + h) for o in solid if o["kind"] in ("floor", "ramp") and o["z0"] < z0)
+                     if t is not None]
+            if under and z0 - max(under) < BEAM_HEADROOM:
+                continue
+            # A beam stops either side of anything the Shift moves through its line (the gallery
+            # shutters lift into the roof space), and of any solid that stands up into it.
+            blocks = swept + [(o["x"], o["y"], o["z0"], o["x"] + o["w"], o["y"] + o["h"], o["z1"]) for o in solid
+                              if o["kind"] in ("solid", "wall") and o["z1"] > z0 + 0.02 and o["z0"] < z0]
+            cuts = [((sx0, sx1) if span_x else (sy0, sy1)) for (sx0, sy0, sz0, sx1, sy1, sz1) in blocks
+                    if sx0 < x + w and sx1 > x and sy0 < y + h and sy1 > y and sz0 < z1 and sz1 > z0]
+            cuts = [(c0 - 0.02, c1 + 0.02) for (c0, c1) in cuts]
+            for (s0, s1) in _cut(x if span_x else y, (x + w) if span_x else (y + h), cuts):
+                if s1 - s0 < 0.6:
+                    continue
+                # An I-section seen from below: a web and a bottom flange (the top flange is in the roof).
+                for (inset, zb, zt) in ((0.0, z0, z0 + BEAM_FLANGE), ((BEAM_W - BEAM_WEB) / 2, z0 + BEAM_FLANGE - 0.01, z1)):
+                    if span_x:
+                        piece(s0, y + inset, s1 - s0, h - 2 * inset, zb, zt, "MachineSteel")
+                    else:
+                        piece(x + inset, s0, w - 2 * inset, s1 - s0, zb, zt, "MachineSteel")
+    add_services(solid, swept, details, piece)
+    boxes.extend(details)
+
+
+PIPE_Z = 4.3        # wall pipe runs: above any head, below the gallery
+TRAY_Z = 10.8       # cable trays hang under the hall's beams
+
+
+def add_services(solid, swept, details, piece):
+    """Industrial fittings, all drawn only and all out of reach: a housing over each stowed sliding
+    door, pipe runs on brackets along the long blank walls, cable trays under the Pump Hall roof and
+    a kerb along the Rim's open edge."""
+    def blocked(x0, y0, z0, x1, y1, z1, along_x, extra=()):
+        """Intervals along a run that a solid, a wall or a moving part occupies."""
+        boxes3 = swept + [(o["x"], o["y"], o["z0"], o["x"] + o["w"], o["y"] + o["h"], o["z1"]) for o in solid
+                          if o["kind"] in ("solid", "wall", "cover", "ramp", "floor", "roof")] + list(extra)
+        return [((bx0 - 0.15, bx1 + 0.15) if along_x else (by0 - 0.15, by1 + 0.15)) for (bx0, by0, bz0, bx1, by1, bz1) in boxes3
+                if bx0 < x1 and bx1 > x0 and by0 < y1 and by1 > y0 and bz0 < z1 and bz1 > z0]
+
+    def cylinder(cx, cy, cz, length, dia, along_x, surface):
+        """A horizontal pipe: the engine's cylinder stands on end, so it is pitched (or rolled) flat."""
+        hx, hy = (length / 2, dia / 2) if along_x else (dia / 2, length / 2)
+        assert not any(cx - hx < rx1 - 1e-6 and cx + hx > rx0 + 1e-6 and cy - hy < ry1 - 1e-6 and cy + hy > ry0 + 1e-6
+                       for (rx0, ry0, rx1, ry1) in RESERVED_ZONES), f"pipe at ({cx}, {cy}) is inside a reserved zone"
+        details.append({"kind": "detail", "x": round(cx - dia / 2, 4), "y": round(cy - dia / 2, 4), "w": dia, "h": dia,
+                        "z0": round(cz - length / 2, 4), "z1": round(cz + length / 2, 4), "color": COLOR["solid"],
+                        "shape": "cylinder", "collide": False, "side": "C", "surface": surface,
+                        "rot": [90, 0, 0] if along_x else [0, 0, 90]})
+
+    def wall_run(axis, face, into, a, b, z, pipes, surface="PipeSteel"):
+        """Pipes along a wall face from a to b. 'into' is +1 or -1: which way the room is from the face.
+        pipes: (diameter, height above z) each."""
+        along_x = axis == "y"
+        stand = 0.10                                   # gap between wall and pipe
+        reach = stand + max(d for (d, _) in pipes)
+        lo_f, hi_f = sorted((face + into * 0.02, face + into * reach))
+        zs = [z + dz for (_, dz) in pipes]
+        z0, z1 = min(zs) - 0.15, max(zs) + 0.15
+        cuts = blocked(a, lo_f, z0, b, hi_f, z1, True) if along_x else blocked(lo_f, a, z0, hi_f, b, z1, False)
+        cuts += [((rx0 - 0.1, rx1 + 0.1) if along_x else (ry0 - 0.1, ry1 + 0.1)) for (rx0, ry0, rx1, ry1) in RESERVED_ZONES
+                 if (along_x and ry0 - 0.6 < hi_f and ry1 + 0.6 > lo_f) or (not along_x and rx0 - 0.6 < hi_f and rx1 + 0.6 > lo_f)]
+        for (s0, s1) in _cut(a, b, cuts):
+            if s1 - s0 < 2.0:
+                continue
+            for (dia, dz) in pipes:
+                c = face + into * (stand + dia / 2)
+                if along_x:
+                    cylinder((s0 + s1) / 2, c, z + dz, s1 - s0, dia, True, surface)
+                else:
+                    cylinder(c, (s0 + s1) / 2, z + dz, s1 - s0, dia, False, surface)
+                # Each end turns into the wall.
+                stub = stand + dia + 0.04
+                for end in (s0 + dia / 2, s1 - dia / 2):
+                    mid = face + into * (stub / 2 - 0.04)
+                    if along_x:
+                        cylinder(end, mid, z + dz, stub, dia, False, surface)
+                    else:
+                        cylinder(mid, end, z + dz, stub, dia, True, surface)
+            # Brackets: a flat bar off the wall under the pipes, every 3 m or so.
+            n = max(2, round((s1 - s0) / 3.0) + 1)
+            for k in range(n):
+                at = s0 + 0.3 + (s1 - s0 - 0.6) * k / (n - 1) - 0.025
+                if along_x:
+                    piece(at, lo_f, 0.05, hi_f - lo_f, min(zs) - 0.14, max(zs) + 0.02, "MachineSteel")
+                else:
+                    piece(lo_f, at, hi_f - lo_f, 0.05, min(zs) - 0.14, max(zs) + 0.02, "MachineSteel")
+
+    # A steel housing over each sliding door where it stows inside its wall (the door is the wall's
+    # own thickness, so without a cover the two fight for the same faces).
+    for b in boxes:
+        mv = b.get("mover")
+        if not mv or b["kind"] == "water" or "ramp" in b or mv["offset"][2] != 0 or min(b["w"], b["h"]) > WALL_T + 0.01:
+            continue
+        thin_x = b["w"] < b["h"]
+        for sign in (-1, 1):
+            if thin_x:
+                face = b["x"] + (b["w"] if sign > 0 else 0)
+                piece(min(face - 0.01 * sign, face + 0.035 * sign), b["y"] - 0.06, 0.045, b["h"] + 0.07, b["z0"], b["z1"] + 0.06, "MachineSteel")
+            else:
+                face = b["y"] + (b["h"] if sign > 0 else 0)
+                piece(b["x"] - 0.06, min(face - 0.01 * sign, face + 0.035 * sign), b["w"] + 0.07, 0.045, b["z0"], b["z1"] + 0.06, "MachineSteel")
+
+    for mx in (False, True):
+        def X(x):
+            return W - x if mx else x
+        sgn = -1 if mx else 1
+        # Pump Hall south wall, inside: two process pipes, either side of the South Door's reserved zone.
+        if not mx:
+            wall_run("y", 52 - WALL_T / 2, -1, 40.4, 99.6, PIPE_Z, [(0.22, 0.0), (0.12, 0.34)])
+        # Spawn hall: conduits along the blank outer wall. Annex: along the wall it shares with the hall.
+        wall_run("x", X(0 + WALL_T / 2), sgn, 22.4, 57.6, 3.7, [(0.08, 0.0), (0.08, 0.16), (0.08, 0.32)])
+        wall_run("x", X(40 - WALL_T / 2), -sgn, 41.4, 51.6, 4.6, [(0.16, 0.0), (0.08, 0.28)])
+
+    # Cable trays under the Pump Hall roof: a shallow steel tray with a lip, hung from every beam.
+    hall = next(b for b in solid if b["kind"] == "roof" and b["w"] == 60)
+    for ty in (38.2, 47.0):
+        cuts = blocked(hall["x"], ty - 0.25, TRAY_Z - 0.1, hall["x"] + hall["w"], ty + 0.25, hall["z0"], True)
+        for (s0, s1) in _cut(hall["x"] + 0.4, hall["x"] + hall["w"] - 0.4, cuts):
+            if s1 - s0 < 3.0:
+                continue
+            piece(s0, ty - 0.2, s1 - s0, 0.4, TRAY_Z, TRAY_Z + 0.03, "MachineSteel")
+            for side in (ty - 0.2, ty + 0.17):
+                piece(s0, side, s1 - s0, 0.03, TRAY_Z + 0.02, TRAY_Z + 0.1, "MachineSteel")
+            piece(s0 + 0.05, ty - 0.12, s1 - s0 - 0.1, 0.24, TRAY_Z + 0.03, TRAY_Z + 0.07, "CableBlack")
+            n = max(1, round(hall["w"] / BEAM_SPACING))
+            for i in range(n):
+                hx = hall["x"] + hall["w"] * (i + 0.5) / n
+                if s0 + 0.1 < hx < s1 - 0.1:
+                    for side in (ty - 0.215, ty + 0.185):
+                        piece(hx - 0.015, side, 0.03, 0.03, TRAY_Z, hall["z0"] - 0.7, "MachineSteel")
+
+    # A kerb along the Rim's open south edge, broken where the basin stairs leave it.
+    rim = next(b for b in solid if b.get("name") == "BasinRim")
+    ky = rim["y"] + rim["h"]
+    cuts = [(o["x"] - 0.05, o["x"] + o["w"] + 0.05) for o in solid if "ramp" in o and o["y"] < ky + 0.2 and o["y"] + o["h"] > ky - 0.2]
+    for (s0, s1) in _cut(rim["x"], rim["x"] + rim["w"], cuts):
+        piece(s0, ky - 0.22, s1 - s0, 0.2, rim["z1"] - 0.02, rim["z1"] + 0.12, "ConcreteFloor", rim["color"])
+
+
 def assign_surfaces():
     containers = 0
     for b in boxes:
@@ -629,7 +960,8 @@ def assign_surfaces():
             b["surface"] = "RoofSheet"
         elif kind == "floor":
             # Rain reaches the open slabs (puddles); covered floors are only damp.
-            b["surface"] = "ConcreteFloorWet" if low else ("ConcreteFloor" if covered_fraction(b) > 0.5 else "ConcreteFloorOpen")
+            covered = covered_fraction(b) > 0.5
+            b["surface"] = ("ConcreteFloorWet" if covered else "ConcreteFloorWetOpen") if low else ("ConcreteFloor" if covered else "ConcreteFloorOpen")
             b["tint"] = _area_tint(b["color"])
         elif kind == "cover":
             if b["z0"] <= T + 0.01:          # the basin's concrete baffles
@@ -673,6 +1005,15 @@ environment = {
              "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2, "lumenSkylightLeaking": 0.08},
     # indirect > 1: each fitting bounces more than it should, standing in for the fittings a real station
     # would have. dropM is how far below the tube the light sits (too close and the ceiling burns out).
+    # Rain (ASGRainActor and M_SG_Rain; clients only, and the same for every player). enabled 0 switches
+    # all of it off. intensity scales how many streaks fall and, above 1, how bright they are. ripples
+    # is the share of puddle cells with a ring in them (the RainRipples parameter of the open slabs).
+    # layers: one cylinder of streaks round the camera each: [radius m, columns round the circle,
+    # streak length m, streak width mm, opacity]. Streaks are faint and thin on purpose: rain must
+    # never hide a player inside the 55 m sightline cap.
+    "rain": {"enabled": 1, "intensity": 1.0, "ripples": 1.0, "speedMps": 9.0, "slant": 0.05, "heightM": 24,
+             "color": "#c6ced2", "brightness": 1.0,
+             "layers": [[2.0, 320, 0.45, 2.5, 0.20], [5.0, 800, 0.6, 3.5, 0.19], [11.0, 1700, 0.8, 5.0, 0.16], [24.0, 3200, 1.1, 9.0, 0.12]]},
     "fittings": {"lumens": 260, "indirect": 3.0, "kelvin": 5600, "emissive": 30, "lengthM": 1.2, "shadows": 0, "shaftIntensity": 0.5, "dropM": 0.45},
 }
 
@@ -686,9 +1027,29 @@ def mirrored_points(pts):
     return out
 
 
+def check_reserved_zones():
+    """No drawn-only piece of any kind may reach into a zone another thread builds in."""
+    for b in boxes:
+        if b["kind"] != "detail":
+            continue
+        x0, y0, x1, y1 = b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]
+        if "rot" in b:      # a turned piece lies along x or y: its length is its z extent
+            half = (b["z1"] - b["z0"]) / 2
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            x0, x1, y0, y1 = min(x0, cx - half), max(x1, cx + half), min(y0, cy - half), max(y1, cy + half)
+        for (rx0, ry0, rx1, ry1) in RESERVED_ZONES:
+            assert not (x0 < rx1 - 1e-6 and x1 > rx0 + 1e-6 and y0 < ry1 - 1e-6 and y1 > ry0 + 1e-6 and b["z0"] < 4.0), \
+                f"detail piece at ({b['x']}, {b['y']}) reaches into a reserved zone"
+
+
 def main():
     add_stair_details()
+    add_structure_details()
+    check_reserved_zones()
     assign_surfaces()
+    rain = environment.get("rain", {})
+    for name in ("ConcreteFloorOpen", "ConcreteFloorWetOpen"):
+        surfaces[name]["scalars"]["RainRipples"] = rain.get("ripples", 0.0) if rain.get("enabled") else 0.0
     data = {
         "comment": "Generated by Tools/tidewall/blockout.py from docs/maps/TIDEWALL.md. Do not edit by hand.",
         "units": "metres; Unreal = x100. x east, y south, z up.",

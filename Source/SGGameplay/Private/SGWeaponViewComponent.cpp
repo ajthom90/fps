@@ -14,14 +14,18 @@
 #include "SGCharacterMovementComponent.h"
 #include "SGHitscanWeaponComponent.h"
 #include "SGTuning.h"
+#include "SGUserSettings.h"
 #include "UObject/Package.h"
 
 namespace
 {
-	const TCHAR* SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-	const TCHAR* CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* EmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
+	const TCHAR* ViewSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+	const TCHAR* ViewCylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* ViewEmissiveMaterialPath = TEXT("/Game/Materials/M_SG_Emissive.M_SG_Emissive");
 	const TCHAR* MarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMark.M_SG_BulletMark");
+	const TCHAR* SteelMarkMaterialPath = TEXT("/Game/Materials/M_SG_BulletMarkSteel.M_SG_BulletMarkSteel");
+	// USGBlockoutSubsystem tags each piece with its surface's mark.
+	const FName SteelMarkTag(TEXT("SGMark.steel"));
 	const FLinearColor TracerColor(1.f, 0.62f, 0.25f);
 	constexpr int32 TracerPool = 12;
 
@@ -109,21 +113,24 @@ void USGWeaponViewComponent::BeginPlay()
 	}
 	// Looked up once per run, not per character: a missing asset (a build without /Game/Materials)
 	// then costs one log line, not one for every spawn.
-	static TWeakObjectPtr<UMaterialInterface> SharedEmissive, SharedMark;
+	static TWeakObjectPtr<UMaterialInterface> SharedEmissive, SharedMark, SharedSteelMark;
 	static bool bLookedUp = false;
-	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale())
+	if (!bLookedUp || SharedEmissive.IsStale() || SharedMark.IsStale() || SharedSteelMark.IsStale())
 	{
 		bLookedUp = true;
-		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, EmissiveMaterialPath);
+		SharedEmissive = LoadObject<UMaterialInterface>(nullptr, ViewEmissiveMaterialPath);
 		SharedMark = LoadObject<UMaterialInterface>(nullptr, MarkMaterialPath);
+		SharedSteelMark = LoadObject<UMaterialInterface>(nullptr, SteelMarkMaterialPath);
 	}
 	EmissiveMaterial = SharedEmissive.Get();
 	MarkMaterial = SharedMark.Get();
+	// Without the steel mark (an older content build), steel takes the masonry one.
+	SteelMarkMaterial = SharedSteelMark.IsValid() ? SharedSteelMark.Get() : SharedMark.Get();
 
 	Tracers.SetNum(TracerPool);
 	for (FTracer& Tracer : Tracers)
 	{
-		UStaticMeshComponent* Mesh = MakeFxMesh(CylinderPath, TracerColor, 80.f);
+		UStaticMeshComponent* Mesh = MakeFxMesh(ViewCylinderPath, TracerColor, 80.f);
 		TracerMeshes.Add(Mesh);
 		Tracer.Mesh = Mesh;
 	}
@@ -143,7 +150,7 @@ void USGWeaponViewComponent::BeginPlay()
 		FlashLight->SetVisibility(false);
 		FlashLight->RegisterComponent();
 
-		FlashMesh = MakeFxMesh(SpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
+		FlashMesh = MakeFxMesh(ViewSpherePath, FLinearColor(1.f, 0.8f, 0.5f), 400.f);
 	}
 }
 
@@ -192,6 +199,20 @@ FVector USGWeaponViewComponent::GetMuzzleLocation() const
 	return Pawn ? Pawn->GetPawnViewLocation() : GetOwner()->GetActorLocation();
 }
 
+float USGWeaponViewComponent::GetHipFov() const
+{
+	// The player's choice (sg.View.Fov); the tuned BaseFov is the value the weapon was laid out at.
+	return SGUserSettings::Get(ESGSetting::FieldOfView);
+}
+
+float USGWeaponViewComponent::GetAimFov(float TunedAimFov) const
+{
+	// Aiming keeps the weapon's zoom factor at any field of view, so a wider view does not weaken the sights.
+	const float TunedHip = FMath::Tan(FMath::DegreesToRadians(Tuning.BaseFov * 0.5f));
+	const float Zoom = FMath::Tan(FMath::DegreesToRadians(TunedAimFov * 0.5f)) / FMath::Max(TunedHip, KINDA_SMALL_NUMBER);
+	return 2.f * FMath::RadiansToDegrees(FMath::Atan(Zoom * FMath::Tan(FMath::DegreesToRadians(GetHipFov() * 0.5f))));
+}
+
 float USGWeaponViewComponent::GetLookScale() const
 {
 	// From the aim blend alone. The camera's live field of view also widens in a sprint and
@@ -202,8 +223,9 @@ float USGWeaponViewComponent::GetLookScale() const
 		return 1.f;
 	}
 	const float Aim = FMath::SmoothStep(0.f, 1.f, Weapon->GetAdsAlpha());
-	const float Fov = FMath::Lerp(Tuning.BaseFov, Weapon->GetStats().AdsFov, Aim);
-	const float Base = FMath::Tan(FMath::DegreesToRadians(Tuning.BaseFov * 0.5f));
+	const float HipFov = GetHipFov();
+	const float Fov = FMath::Lerp(HipFov, GetAimFov(Weapon->GetStats().AdsFov), Aim);
+	const float Base = FMath::Tan(FMath::DegreesToRadians(HipFov * 0.5f));
 	return FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f)) / FMath::Max(Base, KINDA_SMALL_NUMBER);
 }
 
@@ -222,7 +244,7 @@ void USGWeaponViewComponent::OnLocalShot()
 	FlashTimeLeft = Tuning.FlashSeconds;
 }
 
-void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, bool bOnHiddenSurface)
+void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End, bool bWorldImpact, const FVector& ImpactNormal, bool bLocal, const UPrimitiveComponent* HitComponent)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer)
@@ -252,7 +274,9 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 
 	if (bWorldImpact)
 	{
-		if (UMaterialInterface* Mark = MarkMaterial)
+		const bool bSteel = HitComponent && HitComponent->ComponentHasTag(SteelMarkTag);
+		const bool bOnHiddenSurface = HitComponent && HitComponent->GetOwner() && HitComponent->GetOwner()->IsHidden();
+		if (UMaterialInterface* Mark = bSteel ? SteelMarkMaterial : MarkMaterial)
 		{
 			const float Size = Tuning.MarkSizeCm * FMath::FRandRange(0.8f, 1.25f);
 			// A decal projects along its X axis; a random roll stops rows of identical marks.
@@ -260,7 +284,9 @@ void USGWeaponViewComponent::PlayShotFx(const FVector& Start, const FVector& End
 			Rotation.Roll = FMath::FRandRange(0.f, 360.f);
 			// A stair collides as a hidden ramp up to half a riser from the treads that are drawn, so a
 			// mark there reaches further along its axis and lands on the step, not in the air.
-			const float Depth = bOnHiddenSurface ? 14.f : 4.f;
+			// Elsewhere it reaches 6 cm, enough to show on the thin drawn-only trim (door frames, plinths,
+			// copings) that stands up to 5 cm proud of the wall the shot really stopped on.
+			const float Depth = bOnHiddenSurface ? 14.f : 6.f;
 			if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(World, Mark, FVector(Depth, Size, Size), End, Rotation, Tuning.MarkSeconds))
 			{
 				RememberMark(World, Decal);
@@ -371,7 +397,7 @@ void USGWeaponViewComponent::TickViewModel(float DeltaTime)
 
 	// The view itself: zoom, a touch of roll and lens push per shot, and the landing dip. No pitch
 	// or yaw is added here, so the centre of the screen is always where the next shot goes.
-	const float Fov = FMath::Lerp(Tuning.BaseFov + 3.f * SprintAlpha, Weapon->GetStats().AdsFov, Aim) + FovPunch;
+	const float Fov = FMath::Lerp(GetHipFov() + 3.f * SprintAlpha, GetAimFov(Weapon->GetStats().AdsFov), Aim) + FovPunch;
 	Camera->SetFieldOfView(Fov);
 	Camera->ClearAdditiveOffset();
 	Camera->AddAdditiveOffset(FTransform(FRotator(0.f, 0.f, ViewRoll.Value.X * 0.25f), FVector(0.f, 0.f, Landing.Value.Z * 0.35f)), 0.f);

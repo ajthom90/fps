@@ -368,7 +368,7 @@ void USGHitscanWeaponComponent::FireLocalShot()
 		// A shot that stops on the world leaves a mark; one that stops on a player does not.
 		const bool bWorldImpact = !bPredictedHit && WorldHit.bBlockingHit;
 		View->OnLocalShot();
-		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true, WorldHit.GetActor() && WorldHit.GetActor()->IsHidden());
+		View->PlayShotFx(View->GetMuzzleLocation(), Origin + Direction * EndDistance, bWorldImpact, WorldHit.ImpactNormal, true, WorldHit.GetComponent());
 	}
 	AddRecoilForShot();
 	OnShotFx.Broadcast(this, Origin, Origin + Direction * EndDistance, bPredictedHit);
@@ -578,7 +578,7 @@ void USGHitscanWeaponComponent::MulticastShotFx_Implementation(FVector_NetQuanti
 		const FVector Direction = (FVector(End) - FVector(Origin)).GetSafeNormal();
 		FHitResult Hit;
 		TraceWorld(FVector(End) - Direction * 30.f, Direction, 60.0, &Hit);
-		View->PlayShotFx(Origin, End, !bHitPlayer && Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetActor() && Hit.GetActor()->IsHidden());
+		View->PlayShotFx(Origin, End, !bHitPlayer && Hit.bBlockingHit, Hit.ImpactNormal, false, Hit.GetComponent());
 	}
 	OnShotFx.Broadcast(this, Origin, End, bHitPlayer);
 }

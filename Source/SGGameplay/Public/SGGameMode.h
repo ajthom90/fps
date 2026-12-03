@@ -16,6 +16,14 @@ public:
 	/** Total lag-compensation rewind allowed (latency + interpolation), DESIGN.md 3.3. */
 	float GetMaxRewindSeconds() const { return MaxRewindSeconds; }
 
+	/** True on the front end: the default map opened with ?frontend, where the main menu shows and nobody spawns. */
+	bool IsFrontEnd() const { return bFrontEnd; }
+
+	/** True when the world is the project's default map, the only map the front end runs on. */
+	static bool IsDefaultMap(const UWorld* World);
+
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
@@ -31,6 +39,7 @@ private:
 	/** Join-order slot per player; graybox spawning gives each player its own start. */
 	TMap<TWeakObjectPtr<AController>, int32> SpawnSlots;
 	int32 NextSpawnSlot = 0;
+	bool bFrontEnd = false;
 
 	void HandlePawnDeath(AActor* Victim, AController* Killer);
 	void Respawn(TWeakObjectPtr<AController> Controller);

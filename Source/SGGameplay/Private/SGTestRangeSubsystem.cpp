@@ -19,7 +19,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogSGTestRange, Log, All);
 
 namespace
 {
-	const TCHAR* CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const TCHAR* RangeCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
 	const TCHAR* GridMaterialPath = TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial");
 }
 
@@ -70,11 +70,11 @@ void USGTestRangeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void USGTestRangeSubsystem::SpawnBlock(UWorld& World, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation)
 {
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, CubePath);
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, RangeCubePath);
 	UMaterialInterface* Grid = LoadObject<UMaterialInterface>(nullptr, GridMaterialPath);
 	if (!Cube)
 	{
-		UE_LOG(LogSGTestRange, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), CubePath);
+		UE_LOG(LogSGTestRange, Error, TEXT("Missing %s; is /Engine/BasicShapes cooked?"), RangeCubePath);
 		return;
 	}
 

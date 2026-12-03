@@ -2,6 +2,9 @@
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameMapsSettings.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "SGCharacter.h"
 #include "SGGameState.h"
 #include "SGHealthComponent.h"
@@ -18,6 +21,36 @@ ASGGameMode::ASGGameMode()
 	GameStateClass = ASGGameState::StaticClass();
 	// The HUD is chosen on the client (ASGPlayerController::ClientHUDClass).
 	HUDClass = nullptr;
+}
+
+void ASGGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	// Config/DefaultEngine.ini adds ?frontend when the game starts without a map or an address, and
+	// the engine adds it again when it falls back to the default map after a failed or lost connection.
+	// A server started without a map gets the option too and must still run a game.
+	// Only on the default map: URL options can ride along on a relative travel to a real map.
+	bFrontEnd = GetNetMode() == NM_Standalone && UGameplayStatics::HasOption(Options, TEXT("frontend")) && IsDefaultMap(GetWorld());
+	UE_LOG(LogSGGameMode, Log, TEXT("InitGame map=%s frontend=%d"), *MapName, bFrontEnd ? 1 : 0);
+}
+
+bool ASGGameMode::IsDefaultMap(const UWorld* World)
+{
+	if (!World)
+	{
+		return false;
+	}
+	const FString DefaultMap = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
+	return UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == DefaultMap;
+}
+
+void ASGGameMode::RestartPlayer(AController* NewPlayer)
+{
+	// Nobody plays on the front end: the main menu (SGUI) covers the screen.
+	if (!bFrontEnd)
+	{
+		Super::RestartPlayer(NewPlayer);
+	}
 }
 
 void ASGGameMode::SetPlayerDefaults(APawn* PlayerPawn)

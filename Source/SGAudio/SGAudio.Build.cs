@@ -7,7 +7,7 @@ public class SGAudio : ModuleRules
 	public SGAudio(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "SGGameplay" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "SGCore", "SGGameplay" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "AssetRegistry", "AudioMixer" });
 	}
 }
