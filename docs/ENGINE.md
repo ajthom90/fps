@@ -184,7 +184,7 @@ How the app gets there decides the first launch:
   If the message is that Apple could not verify the app, you can instead allow it once under System
   Settings > Privacy & Security > Open Anyway.
 
-Verified on the Mac Mini (Apple M6, macOS 27.2.1), 2026-12-03:
+Verified 2026-12-03 (Mac Mini: Apple M6, macOS 27.2.1):
 
 - Copied with scp, the app passes `codesign --verify --deep --strict` with no quarantine flag.
 - Started from a `.command` launcher with `/Game/Maps/Tidewall -dpcvars=sg.Bots.Count=4`, it played
