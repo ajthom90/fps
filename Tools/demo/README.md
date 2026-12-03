@@ -19,7 +19,7 @@ network with lag (`Tools/netcheck-mac.sh`, editor mode; 150 is the lag in ms eac
 ```bash
 D="$PWD/Tools/demo"; export MAP=/Game/Maps/Tidewall CLIENT_A_BOT= CLIENT_B_BOT= SHOT_INTERVAL=0
 # Holds, prediction, refused fire, lockout and retry wait, "chain in use", the push out of the doorway:
-CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Script $D/station_net_b.txt" Tools/netcheck-mac.sh 110 150
+CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Script $D/station_net_b.txt" Tools/netcheck-mac.sh 150 150
 # The holder's client is killed mid-hold, B takes the chain; then C joins with the door shut:
 CLIENT_A_CMDS="sg.Debug.Script $D/station_net_a.txt" CLIENT_B_CMDS="sg.Debug.Script $D/station_net_drop_b.txt" \
   KILL_A_WHEN="hold started by" KILL_A_DELAY=2 CLIENT_C_WHEN="shut by" CLIENT_C_DELAY=4 \
