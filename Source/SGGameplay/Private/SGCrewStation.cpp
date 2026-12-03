@@ -84,10 +84,11 @@ ASGCrewStation* ASGCrewStation::FindInReach(const ASGCharacter* Character)
 	{
 		return nullptr;
 	}
-	// A holder keeps their station while they look around, so the HUD keeps showing the hold.
+	// A holder (or a player whose press the server has not confirmed yet) keeps their station while
+	// they look around, so the HUD keeps showing the hold.
 	for (TActorIterator<ASGCrewStation> It(Character->GetWorld()); It; ++It)
 	{
-		if (It->GetHolder() == Character && It->IsInReach(Character, false))
+		if ((It->GetHolder() == Character || (Character->IsUsingStation() && !It->GetHolder())) && It->IsInReach(Character, false))
 		{
 			return *It;
 		}
@@ -348,21 +349,36 @@ void ASGCrewStation::PushCharactersOut() const
 		const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		const FVector Location = Character->GetActorLocation();
 		const FBox Blocked(Config.DoorwayMin - FVector(Radius, Radius, HalfHeight), Config.DoorwayMax + FVector(Radius, Radius, HalfHeight));
-		if (!Blocked.IsInsideOrOn(Location))
-		{
-			continue;
-		}
-		// The side they are on as they see it. A moving player's own screen is ahead of the server by
-		// about their round trip by the time the push reaches them, so the server leads their position
-		// by that much (0.2 s at most): without it a player walking through at high latency was put
-		// back on the side they had already left.
+		// Where they are as they see it. A moving player's own screen is ahead of the server by about
+		// their round trip by the time the push reaches them, so the server leads their position by
+		// that much (0.2 s at most, so a slow connection buys little): without it a player walking
+		// through at high latency was put back on the side they had already left, or was not moved at
+		// all and then corrected back through the shut door.
 		const APlayerState* PlayerState = Character->GetPlayerState();
 		const double Lead = PlayerState ? FMath::Clamp(PlayerState->GetPingInMilliseconds() / 1000.0, 0.0, SGStationCVars::MaxPushLeadSeconds) : 0.0;
 		const double Seen = Location[Axis] + Character->GetVelocity()[Axis] * Lead;
+		// In the doorway now, or passing through it within the lead.
+		FVector Across = Location;
+		Across[Axis] = FMath::Clamp(Center[Axis], FMath::Min(Location[Axis], Seen), FMath::Max(Location[Axis], Seen));
+		FVector Ahead = Location;
+		Ahead[Axis] = Seen;
+		if (!Blocked.IsInsideOrOn(Location) && !Blocked.IsInsideOrOn(Ahead) && !Blocked.IsInsideOrOn(Across))
+		{
+			continue;
+		}
 		const double Side = Seen >= Center[Axis] ? 1.0 : -1.0;
-		FVector Target = Location;
-		Target[Axis] = (Side > 0.0 ? Config.DoorwayMax[Axis] : Config.DoorwayMin[Axis]) + Side * (Radius + 5.0);
-		Character->TeleportTo(Target, Character->GetActorRotation(), false, true);
+		const auto TargetOn = [&](double OnSide)
+		{
+			FVector Target = Location;
+			Target[Axis] = (OnSide > 0.0 ? Config.DoorwayMax[Axis] : Config.DoorwayMin[Axis]) + OnSide * (Radius + 5.0);
+			return Target;
+		};
+		// The side they were heading for if there is room there (the check nudges them to a free spot);
+		// otherwise the other side, wherever that puts them: never left inside the door.
+		if (!Character->TeleportTo(TargetOn(Side), Character->GetActorRotation(), false, false))
+		{
+			Character->TeleportTo(TargetOn(-Side), Character->GetActorRotation(), false, true);
+		}
 		UE_LOG(LogSGStation, Log, TEXT("STATION %s pushed %s out of the doorway."), *Config.Id.ToString(), *GetNameSafe(Character));
 	}
 }

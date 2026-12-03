@@ -396,7 +396,7 @@ void ASGHUD::DrawHUD()
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW, BarH);
 			DrawRect(FLinearColor(1.f, 0.75f, 0.2f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW * Station->GetHoldAlpha(), BarH);
 		}
-		else if (Character->IsUsingStation() && !Station->GetHolder())
+		else if (Character->IsUsingStation() && !Station->GetHolder() && Station->GetBlock() == ESGStationBlock::None)
 		{
 			// Pressed, rifle already coming down, the server's confirmation still on its way.
 			DrawText(FString::Printf(TEXT("Hauling the chain to %s the %s"), Verb, *Label), FLinearColor::White, Center.X - 170.f * Scale, PromptY, Font, 1.2f * Scale);

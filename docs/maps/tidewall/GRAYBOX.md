@@ -163,7 +163,7 @@ Every other route is the same in all three passes.
 
 Three bugs found this way are fixed: after a hitch a client's copy of the server clock trailed by about 2 s, so doors and hold bars ran late (`ASGGameState` now restarts the engine's clock average when a sample disagrees with it; the Shift uses the same clock); the rifle-lowering guess ran out before the confirmation at 150 ms (it now lasts half a second plus the round trip); and a crashed client kept its hold until the connection timed out.
 
-Other players see the hauler lower the rifle into the left hand and pull the chain with the right. The push out of the doorway leads a moving player's position by their round trip (0.2 s at most), so someone walking through at high latency comes out on the side they were heading for, not back where they came from.
+Other players see the hauler lower the rifle into the left hand and pull the chain with the right. The push out of the doorway leads a moving player's position by their round trip, 0.2 s at most, and also catches a player who will be in the doorway within that lead. So someone walking through at up to 200 ms round trip comes out on the side they were heading for; beyond that the lead is short of what they see, and they can still be put back.
 
 The prompt changes to "Hauling the chain" on the press, before the server confirms.
 

@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGCrewStation.h"
 #include "UObject/Package.h"
 
 namespace
@@ -274,6 +275,8 @@ void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		bHasLastLocation = false;
 		// A death or respawn nobody watched has already happened by the time someone looks.
 		DeadAmount = bIsDead ? 1.f : 0.f;
+		const ASGCharacter* Unseen = Cast<ASGCharacter>(GetOwner());
+		StationAmount = Unseen && Unseen->IsUsingStation() && !bIsDead ? 1.f : 0.f;
 		return;
 	}
 	Pose(DeltaTime);
@@ -453,9 +456,17 @@ void USGFigureComponent::Pose(float DeltaTime)
 	FVector HandTarget[2] = { RifleAt + RifleRotation.RotateVector(FVector(16.f, -1.f, -3.5f)), RifleAt + RifleRotation.RotateVector(FVector(-7.5f, 0.f, -6.5f)) };
 	if (StationAmount > 0.f)
 	{
-		// Two arm's-length pulls a second, in time with the chain sound: up to head height, down to the belt.
+		// Two pulls a second, chin to chest, towards the chain being worked (straight ahead if it is
+		// not known here). The phase is this machine's own: it only has to look like hauling.
 		const float Pull = FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 2.f * UE_PI * 2.f);
-		const FVector OnChain = Shoulder[1] + FVector(34.f, 4.f, -8.f + 20.f * Pull);
+		FVector Towards(1.f, 0.1f, 0.f);
+		if (const ASGCrewStation* Station = ASGCrewStation::FindInReach(Character))
+		{
+			const FVector Chain = GetComponentTransform().InverseTransformPosition(Station->GetNearestChain(Character->GetActorLocation()));
+			// Never behind the back: a holder looking over their shoulder reaches out to the side.
+			Towards = FVector(FMath::Max(Chain.X - Shoulder[1].X, 8.f), Chain.Y - Shoulder[1].Y, 0.f).GetSafeNormal2D();
+		}
+		const FVector OnChain = Shoulder[1] + Towards * 36.f + FVector(0.f, 0.f, -8.f + 20.f * Pull);
 		HandTarget[1] = FMath::Lerp(HandTarget[1], OnChain, StationAmount * (1.f - DeadAmount));
 	}
 	for (int32 Side = 0; Side < 2; ++Side)
