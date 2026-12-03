@@ -24,6 +24,7 @@ LAYERS = {
     "SGNet": 1,
     "SGOnline": 1,
     "SGGameplay": 2,
+    "SGAI": 3,
     "SGUI": 3,
     "SGAudio": 3,
 }

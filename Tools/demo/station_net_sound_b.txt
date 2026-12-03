@@ -1,0 +1,14 @@
+# Client B listens to A's holds (station_net_a.txt) and records them: run Tools/netcheck-mac.sh with
+# CLIENT_SOUND=1. The first hold is heard 5 m from the hall-side west chain, the hold that starts by
+# itself (A's third press) about 24 m away along the south aisle. Saved/AudioCaptures/station-sound.wav.
+1    cmd sg.Audio.Debug 1
+2    tp 67.6 46.7 0 90 0         # 5 m south of the chain A uses, facing it
+2.5  cmd sg.Audio.Record 75 station-sound
+3    wait held 120
+3    wait shut
+4    tp 43 49 0 0 0              # 24.7 m west of that chain
+5    wait held
+5    wait free
+5    wait held
+5    wait open
+8    shot b-sound-far

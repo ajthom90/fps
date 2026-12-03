@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
@@ -189,7 +191,11 @@ void ASGCharacter::RefreshLocalLook()
 		return;
 	}
 	// Every other player is an enemy until teams exist.
-	const bool bLocal = IsLocallyControlled();
+	// A bot is "locally controlled" on the server that runs it, but nobody looks through its eyes.
+	// Asked of the controller, not IsPlayerControlled(): that needs the PlayerState, which can reach a
+	// client after its controller does.
+	const APlayerController* LocalPlayer = Cast<APlayerController>(GetController());
+	const bool bLocal = LocalPlayer && LocalPlayer->IsLocalController();
 	Figure->SetAccentColor(bLocal ? FLinearColor(0.1f, 0.35f, 0.9f) : FLinearColor(0.95f, 0.32f, 0.05f));
 	if (bLocal && FirstPersonRifle.IsEmpty())
 	{
@@ -287,9 +293,12 @@ bool ASGCharacter::IsUsingStation() const
 	}
 	// The owning client's guess covers only the gap until the server confirms the hold. It expires
 	// by itself, so a hold the server refused or ended never leaves the weapon lowered. (This
-	// character does not tick on a client, so nothing else would clear it.)
+	// character does not tick on a client, so nothing else would clear it.) The confirmation takes a
+	// round trip plus the server's frame, so the guess lasts that long and half a second more: with
+	// a fixed half second it ran out at 150 ms each way before the confirmation arrived.
 	const UWorld* World = GetWorld();
-	return bPredictUsingStation && World && World->GetTimeSeconds() - PredictUsingStationTime < 0.5;
+	const double RoundTrip = GetPlayerState() ? GetPlayerState()->GetPingInMilliseconds() / 1000.0 : 0.0;
+	return bPredictUsingStation && World && World->GetTimeSeconds() - PredictUsingStationTime < 0.5 + RoundTrip;
 }
 
 void ASGCharacter::SetInteractHeld(bool bHeld)

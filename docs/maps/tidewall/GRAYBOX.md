@@ -83,7 +83,7 @@ Console (server):
 
   The `fp_west_spawn` and `fp_east_spawn` views are at eye height on a player start, turned 40° towards the middle of the spawn yard, and `hall_from_west_main_door` stands just south of the door and looks across the hall past the drums. [shots/realism-1](shots/realism-1) has the set from the second realism round (storm light, wet slabs, water). The views from `dock_yard` on look at the structural detail (beams, doorways, parapets, pipe runs, the bare South Door); [shots/structure-1](shots/structure-1) has them (Calm only; the gallery in Surge, where the shutters lift between the cut beams, has not been photographed), and [shots/rain-1](shots/rain-1) the rain ([ART.md](../../ART.md#rain)). The last seven views are for rain and the sea: `slab_ripples` looks down the Crane Deck's puddles, `basin_rings` down into the basin from the rim, `bridge_in_rain` across the basin at the bridge, `under_bridge` along the basin floor under the deck, `on_bridge` along the deck from eye height where Surge puts it, and `sea_from_crane_deck` and `sea_from_dock` out over the wall; [shots/rain-2](shots/rain-2) and [shots/sea-1](shots/sea-1) have them in Calm and Surge.
 
-The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when routes are measured, so normal matches don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots can use it later.
+The navmesh is runtime-generated (`RuntimeGeneration=Dynamic` in `DefaultEngine.ini`) inside bounds the subsystem places, so it rebuilds where the Shift moves geometry. It is only built when something needs it (measuring routes, or adding bots), so matches without either don't pay for it. Its agent is configured to match the player capsule, radius 42 cm, height 180 cm and step 45 cm (doc §7.1); the `ROUTE` log line confirms the values in use. Bots use it ([BOTS.md](../../BOTS.md)).
 
 ## Route results
 
@@ -152,12 +152,28 @@ The map's first crew station ([TIDEWALL.md](../TIDEWALL.md) §11) is in the gray
 
 Every other route is the same in all three passes.
 
+**Checked over the network on 2026-12-02** (a dedicated server and two or three scripted clients on the Mac Studio, 50 ms and 150 ms of lag each way; scripts `Tools/demo/station_net_*.txt`, commands in [Tools/demo/README.md](../../../Tools/demo/README.md), screenshots in [shots/station-net-1](shots/station-net-1)):
+
+- The holder's rifle lowers in the frame of the press, before the server confirms (84 ms later at 50 ms), and stays lowered with no gap; fire is not sent during the hold and works again after it.
+- A second client sees the door start 0.1 s (50 ms lag) to 0.26 s (150 ms) after the server, sees "chain in use" at the other chain, and keeps its rifle up.
+- A press inside the 3 s wait shows "wait" with no dip of the rifle, and if kept down starts the hold the moment the wait ends.
+- A player standing in the doorway is not touched while the door comes down and is put on the nearer side when it seats, with 2 to 6 movement corrections in the next 0.4 s and never inside the door or under the floor.
+- A holder whose client is killed loses the hold after 2 s of silence, and another player can take the chain. A client that joins with the door shut draws it shut.
+- With sound on, the chain loop starts with the hold and stops with it, the drive runs for the travel and the stop plays once. Against the rain the chain's rattle is 15 to 23 dB up at 5 m and 3 to 5 dB up at 25 m: clear close by, faint at range.
+
+Three bugs found this way are fixed: after a hitch a client's copy of the server clock trailed by about 2 s, so doors and hold bars ran late (`ASGGameState` now restarts the engine's clock average when a sample disagrees with it; the Shift uses the same clock); the rifle-lowering guess ran out before the confirmation at 150 ms (it now lasts half a second plus the round trip); and a crashed client kept its hold until the connection timed out.
+
+Other players see the hauler lower the rifle into the left hand and pull the chain with the right. The push out of the doorway leads a moving player's position by their round trip, 0.2 s at most, and also catches a player who will be in the doorway within that lead. So someone walking through at up to 200 ms round trip comes out on the side they were heading for; beyond that the lead is short of what they see, and they can still be put back. Checked on 2026-12-03 with a player walking through at 1.6 m/s as the door seats. At 50 ms each way they are carried 25 to 50 cm forward and walk on, with 3 corrections and one 15 cm step back. At 150 ms each way they are carried about 80 cm forward, still on the heading side, but for the next 0.3 s they jump about 45 cm back every other frame (5 corrections) while they cross the narrow passage beyond. A player standing still in the middle of the doorway still goes to the nearer side, and one standing 65 cm short of the door face (31 cm outside the push box) is not moved. Screenshots: [hauler-third-person-1](shots/station-net-1/hauler-third-person-1.jpg) (the reach up the chain) and [-2](shots/station-net-1/hauler-third-person-2.jpg) (the pull down), both from the standalone demo.
+
+The prompt changes to "Hauling the chain" on the press, before the server confirms.
+
+Known and left as they are for now: a dropped player's figure stands at the chain until the connection times out. A client frozen for 2 s mid-hold loses the hold.
+
 **Not built or not checked yet:**
 
 - The Groundstrike limits (once per team per round, not in the first 25 s) and the bots' nav link: neither Groundstrike nor bots use the station yet.
 - The wait after an aborted hold is per player, not per team as §11.2 says, because the game has no teams in code yet.
-- Other players now see the hauling player with the rifle lowered at the hip and a hand on the chain ([ART.md](../../ART.md#players-and-the-rifle-stand-ins)), and [shots/figure-2](shots/figure-2) has that pose from three sides (`Tools/demo/run.sh gait`). An outside camera only lets the hold start while it looks the way the player does, since the station tests what the view is aimed at; the demo script starts the haul from behind for that reason. In play the view is the player's own, so this only touches scripted and spectator cameras.
-- Only run standalone so far: the client's predicted rifle-lowering and the push out of the doorway have not been watched on a client of a dedicated server. The scripted run has sound off, so the chain sound has not been heard in game.
+- Lag variance, packet loss, separate machines and a listen-server host on the chain are not tested (see the network check below).
 - Surge with the door shut is not measured, and `sg.Blockout.PhotosOnStart` takes no shut pass (use `sg.Blockout.Photo <label with "shut" in it>`).
 - The §11.7 telemetry is only `STATION` log lines so far. Each client is told which player holds the chain (for the sound's position), which a cheat could read; §11.2 says it is never shown.
 
@@ -169,4 +185,4 @@ Every other route is the same in all three passes.
 - **Art:** generated world-aligned PBR surfaces, sky, clouds and fog ([ART.md](../../ART.md)), but still boxes: door frames, wall plinths, copings, roof beams, pipe runs and cable trays are thin drawn-only boxes and cylinders (see [Structural detail](#structural-detail)); no props yet. Rain falls outdoors. The sea has a shaded swell and chop, the basin and the sea show rain rings, and rain stops on the bridge deck wherever the Shift has put it ([ART.md](../../ART.md#rain)); the rings are also drawn under the deck, which is wrong. Stairs are drawn as steps with handrails but collide (and stop bullets) as the hidden ramp under them, up to 9.4 cm from the drawn tread; the handrails do not collide. Baffles and drums are simple boxes and cylinders.
 - **Sightlines:** the §3 lines have not been checked with line traces in the built level yet (build order step 2).
 - **Late join in Surge:** a client that joins after the Shift may see Calm and the warning banner for a moment, until its clock syncs with the server's.
-- **Bots:** none yet. The navmesh setup they would use exists, but it is only built when `sg.Blockout.Routes` runs.
+- **Bots:** they play the map ([BOTS.md](../../BOTS.md)), but they do not jump to get anywhere (a stuck bot hops once to free itself), drop from ledges or crouch, so they never take a route the navmesh does not have.

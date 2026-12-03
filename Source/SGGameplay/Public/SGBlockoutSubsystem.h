@@ -62,6 +62,15 @@ public:
 	 */
 	bool FindDetailOnPath(const FVector& Start, const FVector& End, FVector& OutPoint, FVector& OutNormal, FName& OutMark) const;
 
+	/**
+	 * Server: starts building the navmesh if it is not there yet (it is only built when something
+	 * needs it: route measurement and bots). Returns false on maps without navigation bounds.
+	 */
+	bool EnsureNavigation();
+
+	/** The map's named places (JSON "points"), in cm at floor height. Empty when no blockout is built. */
+	void GetNamedPoints(TArray<FVector>& OutPoints) const;
+
 	/** Calm, Surge, then Calm with every crew station shut: navmesh path length and time for each route in the JSON, logged as ROUTE lines. */
 	void MeasureRoutes(bool bQuitWhenDone);
 

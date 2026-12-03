@@ -1,0 +1,52 @@
+# Client A of the networked South Door test (TIDEWALL.md 11; GRAYBOX.md "Crew station"). Runs with
+# station_net_b.txt through Tools/netcheck-mac.sh (see Tools/demo/README.md). The two clients start
+# about 6 s apart and screenshots stall a client for up to seconds, so the scripts follow each
+# other through `wait` (the station as this client sees it) rather than by the clock.
+2    tp 67.6 50.9 0 90 -5        # the hall-side west chain
+4    shot a-prompt
+6    wait open
+# 1. A full hold: the rifle drops on the press (before the server confirms), fire is refused,
+# and once the door is down the rifle comes back up with use still held, and fires.
+7    trace 1
+8    use 1
+8.1  shot a-press               # a round trip is >= 100 ms: this frame is the client's prediction
+8.4  fire 1
+10   shot a-hold
+11.5 fire 0
+12   wait shut
+12.5 shot a-after               # use still held
+12.6 fire 1
+13.1 fire 0
+13.5 use 0
+14   trace 0
+# 3. Let go early, press again inside the 3 s wait (HUD "wait", the rifle stays up) and keep
+# holding: the hold starts by itself when the wait ends and opens the door. (Lockout: 6 s.)
+20.5 trace 1
+21   use 1
+22   use 0                      # aborted: A waits 3 s
+23   use 1                      # refused
+23.3 shot a-wait
+23.8 shot a-wait-2
+24   wait held                  # started by itself at about 25
+25   shot a-autostart
+26   wait open
+26.5 use 0
+27   trace 0
+# 4. Shut it while B stands in the doorway, open it, shut it while B walks through.
+34   use 1
+35   wait shut
+36   use 0
+43   use 1
+44   wait open
+44.5 use 0
+52   use 1
+53   wait shut
+54   use 0
+55   shot a-end
+# 5. Open it again and shut it while B stands just short of the door face, on the hall side.
+62   use 1
+63   wait open
+63.5 use 0
+71   use 1
+72   wait shut
+73   use 0

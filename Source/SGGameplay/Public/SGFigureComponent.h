@@ -94,15 +94,13 @@ private:
 	float StrideCycle = 0.f;
 	/** 0 standing, 1 striding. */
 	float GaitAmount = 0.f;
-	/** 0 to 1: hauling a crew station's chain (ASGCharacter::IsUsingStation). */
-	float StationAmount = 0.f;
-	FVector StationChain = FVector::ZeroVector;
-	bool bHasStationChain = false;
 	float MoveAmount = 0.f;
 	float SprintAmount = 0.f;
 	float AirAmount = 0.f;
 	float AimPitch = 0.f;
 	float DeadAmount = 0.f;
+	/** 0..1: hauling a crew station's chain (rifle down in the left hand, right hand on the chain). */
+	float StationAmount = 0.f;
 	/** Height of the floor under the figure, in figure space (the capsule's bottom is at -88). */
 	float FloorZ = -90.f;
 	bool bIsDead = false;

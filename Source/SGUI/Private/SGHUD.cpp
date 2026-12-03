@@ -336,6 +336,13 @@ void ASGHUD::DrawHUD()
 		}
 	}
 
+	// Looking through something else (the bot chase camera, sg.Bots.Watch): the player's own health,
+	// ammo and crosshair do not belong on that view. The Shift warning above is the map's, and stays.
+	if (PlayerOwner->GetViewTarget() != Character)
+	{
+		return;
+	}
+
 	// Crosshair: its gap is the cone the next shot falls in, at the current field of view. It fades
 	// out as the sights come up, leaving a dot until the weapon has real sights.
 	const USGHitscanWeaponComponent* Weapon = Character->GetWeapon();
@@ -395,6 +402,11 @@ void ASGHUD::DrawHUD()
 			DrawText(FString::Printf(TEXT("Hauling the chain to %s the %s"), Verb, *Label), FLinearColor::White, Center.X - 170.f * Scale, PromptY, Font, 1.2f * Scale);
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW, BarH);
 			DrawRect(FLinearColor(1.f, 0.75f, 0.2f), Center.X - BarW * 0.5f, PromptY + 30.f * Scale, BarW * Station->GetHoldAlpha(), BarH);
+		}
+		else if (Character->IsUsingStation() && !Station->GetHolder() && Station->GetBlock() == ESGStationBlock::None)
+		{
+			// Pressed, rifle already coming down, the server's confirmation still on its way.
+			DrawText(FString::Printf(TEXT("Hauling the chain to %s the %s"), Verb, *Label), FLinearColor::White, Center.X - 170.f * Scale, PromptY, Font, 1.2f * Scale);
 		}
 		else if (Station->GetBlock() == ESGStationBlock::InUse)
 		{

@@ -6,12 +6,14 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/HUD.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "SGCharacter.h"
 #include "SGCharacterMovementComponent.h"
+#include "SGCrewStation.h"
 #include "SGFigureComponent.h"
 #include "SGHealthComponent.h"
 #include "SGHitscanWeaponComponent.h"
@@ -58,6 +60,14 @@ namespace SGDebugScript
 		int32 LastShots = 0;
 		FString ShotOnFire;
 		int32 ShotOnFireAt = 0;
+		// `wait`: the script clock stands still at WaitAt until the crew station is in this state.
+		FString WaitFor;
+		double WaitAt = 0.0;
+		double WaitSince = 0.0;
+		double WaitTimeout = 0.0;
+		// `shotdoor`: screenshots taken when the drawn door passes a point (0 open, 1 shut).
+		TArray<TPair<FString, float>> DoorShots;
+		float LastDoor = -1.f;
 	};
 	static FState State;
 
@@ -111,8 +121,16 @@ namespace SGDebugScript
 		if (Cmd == TEXT("tp"))
 		{
 			// Metres, z at the feet; then yaw and pitch in degrees.
-			Self->TeleportTo(FVector(Num(Args, 1), Num(Args, 2), Num(Args, 3)) * 100.f + FVector(0, 0, 90.f), FRotator(0, Num(Args, 4), 0), false, true);
-			Self->GetCharacterMovement()->StopMovementImmediately();
+			if (Self->HasAuthority())
+			{
+				Self->TeleportTo(FVector(Num(Args, 1), Num(Args, 2), Num(Args, 3)) * 100.f + FVector(0, 0, 90.f), FRotator(0, Num(Args, 4), 0), false, true);
+				Self->GetCharacterMovement()->StopMovementImmediately();
+			}
+			else
+			{
+				// A client cannot move its own pawn: the server does it and corrects the client.
+				PC->ServerExec(FString::Printf(TEXT("SGDebugTeleport %.3f %.3f %.3f %.3f"), Num(Args, 1), Num(Args, 2), Num(Args, 3), Num(Args, 4)));
+			}
 			PC->SetControlRotation(FRotator(Num(Args, 5), Num(Args, 4), 0));
 		}
 		else if (Cmd == TEXT("look"))
@@ -213,6 +231,25 @@ namespace SGDebugScript
 		{
 			State.bTrace = Num(Args, 1) != 0.f;
 		}
+		else if (Cmd == TEXT("wait") && Args.Num() > 1)
+		{
+			// Hold the script clock until the first crew station is shut, open, held, free or moving,
+			// as this machine sees it (at most the given seconds, default 60).
+			State.WaitFor = Args[1];
+			State.WaitSince = PC->GetWorld()->GetTimeSeconds();
+			State.WaitTimeout = Num(Args, 2, 60.f);
+		}
+		else if (Cmd == TEXT("shotdoor") && Args.Num() > 2)
+		{
+			State.DoorShots.Emplace(Args[1], Num(Args, 2));
+		}
+		else if (Cmd == TEXT("srv") && Args.Num() > 1)
+		{
+			// A console command run on the server (ServerExec; on a standalone game, here).
+			TArray<FString> Rest(Args);
+			Rest.RemoveAt(0);
+			PC->ServerExec(FString::Join(Rest, TEXT(" ")));
+		}
 		else if (Cmd == TEXT("cmd") && Args.Num() > 1)
 		{
 			TArray<FString> Rest(Args);
@@ -255,10 +292,45 @@ namespace SGDebugScript
 			State.LastPawn = Self;
 			State.LastShots = 0;
 		}
+
+		TActorIterator<ASGCrewStation> StationIt(World);
+		const ASGCrewStation* Station = StationIt ? *StationIt : nullptr;
+		const float Door = Station ? Station->GetShutAlpha() : -1.f;
+		for (int32 Index = State.DoorShots.Num() - 1; Index >= 0; --Index)
+		{
+			const float At = State.DoorShots[Index].Value;
+			if (State.LastDoor >= 0.f && Door >= 0.f && ((State.LastDoor < At && Door >= At) || (State.LastDoor > At && Door <= At)))
+			{
+				UE_LOG(LogSGDemo, Log, TEXT("DEMO door=%.3f passed %.2f"), Door, At);
+				Screenshot(State.DoorShots[Index].Key);
+				State.DoorShots.RemoveAt(Index);
+			}
+		}
+		State.LastDoor = Door;
+
+		if (!State.WaitFor.IsEmpty())
+		{
+			const FString& W = State.WaitFor;
+			const bool bMet = Station && ((W == TEXT("shut") && Door >= 0.999f) || (W == TEXT("open") && Door <= 0.001f)
+				|| (W == TEXT("held") && Station->GetHolder()) || (W == TEXT("free") && !Station->GetHolder()) || (W == TEXT("moving") && Station->IsMoving()));
+			if (bMet || Now - State.WaitSince > State.WaitTimeout)
+			{
+				UE_LOG(LogSGDemo, Log, TEXT("DEMO wait %s %s after %.2f s"), *W, bMet ? TEXT("done") : TEXT("TIMED OUT"), Now - State.WaitSince);
+				State.WaitFor.Reset();
+			}
+			else
+			{
+				State.StartTime = Now - State.WaitAt;
+			}
+		}
 		const double T = Now - State.StartTime;
-		while (State.Next < State.Steps.Num() && State.Steps[State.Next].Time <= T)
+		while (State.WaitFor.IsEmpty() && State.Next < State.Steps.Num() && State.Steps[State.Next].Time <= T)
 		{
 			Run(PC, Self, State.Steps[State.Next++].Args);
+			if (!State.WaitFor.IsEmpty())
+			{
+				State.WaitAt = T;
+			}
 		}
 
 		USGHitscanWeaponComponent* Weapon = Self->GetWeapon();
@@ -335,9 +407,10 @@ namespace SGDebugScript
 			const bool bPlanted[2] = { Figure && Figure->GetFootPlanted(0, Toe[0]), Figure && Figure->GetFootPlanted(1, Toe[1]) };
 			const FVector Location = Self->GetActorLocation();
 			const USGCharacterMovementComponent* Movement = Self->GetSGMovement();
-			UE_LOG(LogSGDemo, Log, TEXT("DEMO trace t=%.3f x=%.1f y=%.1f feetZ=%.1f speed=%.0f ground=%d sprint=%d pitch=%.3f yaw=%.3f fov=%.2f ads=%.2f spreadDeg=%.3f shots=%d seen=%d headX=%.1f headY=%.1f headZ=%.1f dt=%.4f station=%d footL=%d toeLx=%.2f toeLy=%.2f toeLz=%.2f footR=%d toeRx=%.2f toeRy=%.2f toeRz=%.2f"),
+			UE_LOG(LogSGDemo, Log, TEXT("DEMO trace t=%.3f x=%.1f y=%.1f feetZ=%.1f speed=%.0f ground=%d sprint=%d pitch=%.3f yaw=%.3f fov=%.2f ads=%.2f spreadDeg=%.3f shots=%d seen=%d headX=%.1f headY=%.1f headZ=%.1f station=%d corr=%d door=%.2f dt=%.4f footL=%d toeLx=%.2f toeLy=%.2f toeLz=%.2f footR=%d toeRx=%.2f toeRy=%.2f toeRz=%.2f"),
 				T, Location.X, Location.Y, Location.Z - Self->GetSimpleCollisionHalfHeight(), Movement->Velocity.Size2D(), Movement->IsMovingOnGround() ? 1 : 0, Movement->IsSprinting() ? 1 : 0,
-				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Eye ? Eye->FieldOfView : 0.f, Weapon->GetAdsAlpha(), Weapon->GetCurrentSpreadDeg(), Shots, Self->WasRecentlyRendered(0.25f) ? 1 : 0, Head.X, Head.Y, Head.Z, DeltaTime, Self->IsUsingStation() ? 1 : 0,
+				FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw), Eye ? Eye->FieldOfView : 0.f, Weapon->GetAdsAlpha(), Weapon->GetCurrentSpreadDeg(), Shots, Self->WasRecentlyRendered(0.25f) ? 1 : 0, Head.X, Head.Y, Head.Z,
+				Self->IsUsingStation() ? 1 : 0, Movement->GetCorrectionCount(), Door, DeltaTime,
 				bPlanted[0] ? 1 : 0, Toe[0].X, Toe[0].Y, Toe[0].Z, bPlanted[1] ? 1 : 0, Toe[1].X, Toe[1].Y, Toe[1].Z);
 		}
 	}

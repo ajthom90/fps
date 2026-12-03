@@ -894,6 +894,39 @@ FVector USGBlockoutSubsystem::PointCm(const FString& Name) const
 	return FVector::ZeroVector;
 }
 
+bool USGBlockoutSubsystem::EnsureNavigation()
+{
+	// The navmesh is only built when something needs it (route measurement and bots), so matches
+	// without either don't pay for building it and for rebuilding tiles during the Shift.
+	UWorld* World = GetWorld();
+	if (!bBuilt || !World || World->GetNetMode() == NM_Client)
+	{
+		return false;
+	}
+	if (!bNavigationSpawned)
+	{
+		bNavigationSpawned = SpawnNavigation(*World);
+	}
+	return bNavigationSpawned;
+}
+
+void USGBlockoutSubsystem::GetNamedPoints(TArray<FVector>& OutPoints) const
+{
+	const TSharedPtr<FJsonObject>* Points = nullptr;
+	if (!Data.IsValid() || !Data->TryGetObjectField(TEXT("points"), Points))
+	{
+		return;
+	}
+	for (const auto& Point : (*Points)->Values)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* P = nullptr;
+		if (Point.Value.IsValid() && Point.Value->TryGetArray(P) && P->Num() == 3)
+		{
+			OutPoints.Add(GetVec3(*P) * CmPerM);
+		}
+	}
+}
+
 void USGBlockoutSubsystem::MeasureRoutes(bool bQuitWhenDone)
 {
 	UWorld* World = GetWorld();
@@ -902,12 +935,7 @@ void USGBlockoutSubsystem::MeasureRoutes(bool bQuitWhenDone)
 		UE_LOG(LogSGBlockout, Warning, TEXT("sg.Blockout.Routes needs a built blockout on a server or standalone game."));
 		return;
 	}
-	// The navmesh is only built when something needs it (now just this command; bots later), so
-	// matches on this map don't pay for building it and for rebuilding tiles during the Shift.
-	if (!bNavigationSpawned)
-	{
-		bNavigationSpawned = SpawnNavigation(*World);
-	}
+	EnsureNavigation();
 	bQuitAfterRoutes = bQuitWhenDone;
 	RouteStage = 0;
 	RouteStageStart = FPlatformTime::Seconds();

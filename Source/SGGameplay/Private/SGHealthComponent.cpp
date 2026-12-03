@@ -23,6 +23,7 @@ float USGHealthComponent::ApplyDamage(float Amount, AController* Instigator)
 	}
 	const float Applied = FMath::Min(Amount, Health);
 	Health -= Applied;
+	OnDamaged.Broadcast(GetOwner(), Applied, Instigator);
 	if (IsDead())
 	{
 		OnDeath.Broadcast(GetOwner(), Instigator);

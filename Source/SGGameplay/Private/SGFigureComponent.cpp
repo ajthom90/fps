@@ -325,6 +325,8 @@ void USGFigureComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		Legs[0].bPlanted = Legs[1].bPlanted = false;
 		// A death or respawn nobody watched has already happened by the time someone looks.
 		DeadAmount = bIsDead ? 1.f : 0.f;
+		const ASGCharacter* Unseen = Cast<ASGCharacter>(GetOwner());
+		StationAmount = Unseen && Unseen->IsUsingStation() && !bIsDead ? 1.f : 0.f;
 		return;
 	}
 	Pose(DeltaTime);
@@ -379,7 +381,6 @@ void USGFigureComponent::Pose(float DeltaTime)
 	AirAmount = FMath::FInterpTo(AirAmount, bAirborne ? 1.f : 0.f, DeltaTime, 10.f);
 	DeadAmount = FMath::FInterpConstantTo(DeadAmount, bIsDead ? 1.f : 0.f, DeltaTime, 1.f / 0.45f);
 	GaitAmount = FMath::FInterpTo(GaitAmount, FMath::SmoothStep(30.f, 90.f, Speed), DeltaTime, 10.f);
-	StationAmount = FMath::FInterpTo(StationAmount, Character->IsUsingStation() && !bIsDead ? 1.f : 0.f, DeltaTime, 8.f);
 	// The owner's own pitch comes from their controller (their camera may be elsewhere); everyone else's is replicated.
 	const float ViewPitch = Character->IsLocallyControlled() ? Character->GetControlRotation().Pitch : Character->GetBaseAimRotation().Pitch;
 	AimPitch = FMath::FInterpTo(AimPitch, FRotator::NormalizeAxis(ViewPitch), DeltaTime, 14.f);
@@ -553,7 +554,10 @@ void USGFigureComponent::Pose(float DeltaTime)
 
 	// The shoulders turn the left side towards the target while the rifle is shouldered, and
 	// square up for the sprint carry.
-	const float Carry = SprintAmount * (1.f - DeadAmount);
+	// Working a crew station's chain (replicated to everyone): the rifle comes down as in the sprint
+	// carry, held in the left hand, and the right hand hauls on the chain.
+	StationAmount = FMath::FInterpTo(StationAmount, Character->IsUsingStation() && !bIsDead ? 1.f : 0.f, DeltaTime, 9.f);
+	const float Carry = FMath::Max(SprintAmount, StationAmount) * (1.f - DeadAmount);
 	const FQuat ChestRotation = SpineRotation.Quaternion() * FRotator(0.f, 20.f * (1.f - Carry), 0.f).Quaternion();
 	const FVector HipCentre = FVector(HipShift, 0.f, HipZ + 4.f) + Rise;
 	const FVector Chest = HipCentre + Up * (ShoulderZ - HipZ - 4.f);
@@ -587,46 +591,29 @@ void USGFigureComponent::Pose(float DeltaTime)
 	const FVector CarriedAt = Chest + FVector(22.f, 2.f, -18.f);
 	const FRotator Dropped(74.f, -24.f, 0.f);
 	const FVector DroppedAt = Chest + FVector(17.f, -3.f, -16.f);
-	// Working a crew station (ASGCharacter::IsUsingStation): the rifle hangs muzzle down at the right
-	// hip in the right hand, and the left hand is up on the chain, hauling. Arms and rifle only: the
-	// spine, hips and head are where they would be anyway, so the head stays in its hitbox.
-	const float Hauling = StationAmount * (1.f - DeadAmount);
-	const FRotator Lowered(-68.f, 8.f, 0.f);
-	const FVector LoweredAt = Chest + ChestRotation.RotateVector(FVector(15.f, ShoulderHalfWidth + 2.f, -44.f));
-	const FQuat RifleRotation = FQuat::Slerp(FQuat::Slerp(FQuat::Slerp(Shouldered.Quaternion(), Carried.Quaternion(), Carry), Lowered.Quaternion(), Hauling), Dropped.Quaternion(), DeadAmount);
-	const FVector RifleAt = FMath::Lerp(FMath::Lerp(FMath::Lerp(ShoulderedAt, CarriedAt, Carry), LoweredAt, Hauling), DroppedAt, DeadAmount)
+	const FQuat RifleRotation = FQuat::Slerp(FQuat::Slerp(Shouldered.Quaternion(), Carried.Quaternion(), Carry), Dropped.Quaternion(), DeadAmount);
+	const FVector RifleAt = FMath::Lerp(FMath::Lerp(ShoulderedAt, CarriedAt, Carry), DroppedAt, DeadAmount)
 		+ FVector(0.f, 0.f, FMath::Sin(StrideCycle * 2.f * UE_TWO_PI) * 1.2f * MoveAmount);
 	RiflePivot->SetRelativeLocationAndRotation(RifleAt, RifleRotation);
 
 	// Arms: hands on the handguard and the grip, elbows down and out.
 	FVector HandTarget[2] = { RifleAt + RifleRotation.RotateVector(FVector(16.f, -1.f, -3.5f)), RifleAt + RifleRotation.RotateVector(FVector(-7.5f, 0.f, -6.5f)) };
-	if (Hauling > 0.01f)
+	if (StationAmount > 0.f)
 	{
-		// The chain the station says is nearest (its handle is at hand height), found once per haul.
-		// Without one (the owning client's guess, before the server has confirmed the hold) the
-		// hand goes up in front of the left shoulder, where a chain would be.
-		if (!bHasStationChain)
+		// Two pulls a second towards the chain being worked (straight ahead if it is not known here):
+		// the hand reaches out and up the chain to head height, then draws it down to belly height.
+		// Both ends stay inside the 60 cm arm, so the elbow neither locks nor folds right up. The phase
+		// is this machine's own: it only has to look like hauling.
+		const float Reach = 0.5f + 0.5f * FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 2.f * UE_PI * 2.f);
+		FVector Towards(1.f, 0.1f, 0.f);
+		if (const ASGCrewStation* Station = ASGCrewStation::FindInReach(Character))
 		{
-			if (const ASGCrewStation* Station = ASGCrewStation::FindInReach(Character))
-			{
-				StationChain = Station->GetNearestChain(Location);
-				bHasStationChain = true;
-			}
+			const FVector Chain = GetComponentTransform().InverseTransformPosition(Station->GetNearestChain(Character->GetActorLocation()));
+			// Never behind the back: a holder looking over their shoulder reaches out to the side.
+			Towards = FVector(FMath::Max(Chain.X - Shoulder[1].X, 8.f), Chain.Y - Shoulder[1].Y, 0.f).GetSafeNormal2D();
 		}
-		FVector ChainAt = Shoulder[0] + FVector(40.f, 4.f, 2.f);
-		if (bHasStationChain)
-		{
-			// In front of the body and within the arm's reach, however the figure has turned since.
-			const FVector Local = ActorTransform.InverseTransformPosition(StationChain);
-			ChainAt = FVector(FMath::Max(Local.X, 14.0), FMath::Clamp(Local.Y, -55.0, 25.0), Local.Z + 14.0);
-		}
-		// Hand over hand is beyond a one-armed stand-in: the hand rides the chain down and back up.
-		ChainAt.Z += 11.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.2f);
-		HandTarget[0] = FMath::Lerp(HandTarget[0], ChainAt, Hauling);
-	}
-	else
-	{
-		bHasStationChain = false;
+		const FVector OnChain = Shoulder[1] + Towards * FMath::Lerp(34.f, 52.f, Reach) + FVector(0.f, 0.f, FMath::Lerp(-30.f, 22.f, Reach));
+		HandTarget[1] = FMath::Lerp(HandTarget[1], OnChain, StationAmount * (1.f - DeadAmount));
 	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
