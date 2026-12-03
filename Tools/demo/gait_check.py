@@ -44,22 +44,26 @@ def measure(rows):
         stretches.append(cur)
     print(f"{'speed cm/s':>10} {'frames':>6} {'steps/s':>8} {'foot down s':>11} {'toe slip cm':>11} {'head dx cm':>12} {'head dz cm':>12}")
     for st in stretches:
-        steps, slip, down = 0, 0.0, []
+        plants, slip, down = [], 0.0, []
         for side in "LR":
             since = None
             for a, b in zip(st, st[1:]):
                 pa, pb = a[f"foot{side}"] == 1, b[f"foot{side}"] == 1
                 if pb and not pa:
-                    steps += 1
+                    plants.append(b["t"])
                     since = b["t"]
                 if pa and pb:
                     slip = max(slip, ((a[f"toe{side}x"] - b[f"toe{side}x"]) ** 2 + (a[f"toe{side}y"] - b[f"toe{side}y"]) ** 2) ** 0.5)
                 if pa and not pb and since is not None:
                     down.append(a["t"] - since)
-        seconds = st[-1]["t"] - st[0]["t"]
+        # Steps a second from the time between one foot coming down and the next (the median: counting
+        # steps over the stretch is out by up to a step, half a step a second on these short ones).
+        plants.sort()
+        gaps = sorted(b - a for a, b in zip(plants, plants[1:]))
+        cadence = 1.0 / gaps[len(gaps) // 2] if gaps else 0.0
         dx = [r["headX"] - head0[0] for r in st]
         dz = [r["headZ"] - head0[1] for r in st]
-        print(f"{st[0]['speed']:10.0f} {len(st):6d} {steps / seconds:8.2f} {(sum(down) / len(down) if down else 0):11.3f} {slip:11.3f} "
+        print(f"{st[0]['speed']:10.0f} {len(st):6d} {cadence:8.2f} {(sum(down) / len(down) if down else 0):11.3f} {slip:11.3f} "
               f"{min(dx):+5.1f}..{max(dx):+5.1f} {min(dz):+5.1f}..{max(dz):+5.1f}")
     hauling = [r for r in rows if r.get("station", 0) == 1]
     if hauling:
@@ -79,11 +83,11 @@ def strips(src, dest):
         for f in files:
             im = Image.open(f).convert("RGB")
             w, h = im.size
-            cells.append(im.crop((w // 2 - h // 5, h // 8, w // 2 + h // 5, h)).resize((216, 472)))
+            cells.append(im.crop((w // 2 - h // 5, h // 8, w // 2 + h // 5, h)).resize((240, 524)))
         per_row = 8
-        sheet = Image.new("RGB", (216 * per_row, 472 * ((len(cells) + per_row - 1) // per_row)))
+        sheet = Image.new("RGB", (240 * per_row, 524 * ((len(cells) + per_row - 1) // per_row)))
         for i, c in enumerate(cells):
-            sheet.paste(c, ((i % per_row) * 216, (i // per_row) * 472))
+            sheet.paste(c, ((i % per_row) * 240, (i // per_row) * 524))
         out = os.path.join(dest, f"gait-strip-{name}.jpg")
         sheet.save(out, quality=88)
         print(out, len(cells), "frames")

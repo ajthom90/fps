@@ -1,0 +1,24 @@
+# Does the sea shimmer? First person on the Crane Deck looking out over the wall at the horizon, six
+# frames 2/45 s apart, then the same low over the Dock's edge (a wall fills the left of that frame;
+# sea_check.py measures the open strip between it and the tower). A still cannot show shimmer; the
+# difference between neighbouring frames along the horizon can. The streaks are off for it (the rings
+# on the water stay).
+# Run with Tools/demo/run.sh sea -benchmark -fps=45, then Tools/demo/sea_check.py.
+0     tp 70 2.8 7 -80 -2
+0     hud 0
+0     cmd sg.Rain 0          # streaks move between frames; this measures the water
+0     cam fp
+6.001 shot sea-deck-0
+6.045 shot sea-deck-1
+6.090 shot sea-deck-2
+6.134 shot sea-deck-3
+6.179 shot sea-deck-4
+6.223 shot sea-deck-5
+6.5   tp 60 1.2 -2 -105 -1
+9.001 shot sea-dock-0
+9.045 shot sea-dock-1
+9.090 shot sea-dock-2
+9.134 shot sea-dock-3
+9.179 shot sea-dock-4
+9.223 shot sea-dock-5
+9.6   quit

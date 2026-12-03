@@ -56,22 +56,22 @@
 8.5  tp 2.8 24.5 0 90 0
 9    sprint 1
 9    move 1 0
-10.001 shot gait-sprint-00
-10.045 shot gait-sprint-01
-10.090 shot gait-sprint-02
-10.134 shot gait-sprint-03
-10.179 shot gait-sprint-04
-10.223 shot gait-sprint-05
-10.268 shot gait-sprint-06
-10.312 shot gait-sprint-07
-10.357 shot gait-sprint-08
-10.401 shot gait-sprint-09
-10.445 shot gait-sprint-10
-10.490 shot gait-sprint-11
-10.534 shot gait-sprint-12
-10.579 shot gait-sprint-13
-10.623 shot gait-sprint-14
-10.668 shot gait-sprint-15
+9.601 shot gait-sprint-00
+9.645 shot gait-sprint-01
+9.690 shot gait-sprint-02
+9.734 shot gait-sprint-03
+9.779 shot gait-sprint-04
+9.823 shot gait-sprint-05
+9.868 shot gait-sprint-06
+9.912 shot gait-sprint-07
+9.957 shot gait-sprint-08
+10.001 shot gait-sprint-09
+10.045 shot gait-sprint-10
+10.090 shot gait-sprint-11
+10.134 shot gait-sprint-12
+10.179 shot gait-sprint-13
+10.223 shot gait-sprint-14
+10.268 shot gait-sprint-15
 10.9 sprint 0
 10.9 move 0 0
 # Strafing left (into the hall) and walking backwards, from the front.
@@ -99,13 +99,16 @@
 # The South Door's hall-side west chain: hauling, seen as other players see it.
 16   camfov 70
 16   tp 67.6 50.9 0 90 -5
-16.5 cam orbit 260 215 -5 10      # from the front-left, so the hand on the chain shows
+# The hold only starts while the camera looks the way the player does (the station tests what the
+# view is aimed at, and an outside camera's view is the camera's), so it is started from behind and
+# the camera moved round once the haul is under way; looking away does not stop a haul.
+16.5 cam orbit 240 20 -15 10      # from behind and above
 17   use 1
-18.5 shot station-third-person-a
-19.0 cam orbit 260 90 -5 10       # from the side
-19.6 shot station-third-person-b
-20.2 cam orbit 300 0 -10 10       # from behind
-20.8 shot station-third-person-c
+17.7 shot station-third-person-c
+17.8 cam orbit 260 270 -5 10      # from the figure's left, the side the hand on the chain is on
+18.4 shot station-third-person-a
+18.5 cam orbit 260 90 -5 10       # from the right: the rifle at the hip
+19.1 shot station-third-person-b
 22.5 use 0
 23.5 shot station-third-person-after
 24   quit

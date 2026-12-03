@@ -12,11 +12,28 @@ Tools/demo/run.sh stairs     # walks the West Gatehouse, North and Winch stairs
 python3 Tools/demo/stairs_check.py Saved/Demo/stairs.log
 Tools/demo/run.sh rain -benchmark -fps=45     # the figure at 30 m and 55 m with rain on and off, then first-person rain
 ~/.venvs/sgart/bin/python Tools/demo/rain_check.py Saved/Demo out-dir   # contrast of the figure, rain against dry (numpy, Pillow)
-Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel and on concrete
+Tools/demo/run.sh marks -benchmark -fps=45    # bullet marks on steel, on concrete and on a drawn-only steel door jamb
+Tools/demo/run.sh sea -benchmark -fps=45      # the sea from the Crane Deck and the Dock, six frames 2/45 s apart each
+~/.venvs/sgart/bin/python Tools/demo/sea_check.py Saved/Demo out-dir    # how much the water changes between neighbouring frames, against the sky (numpy, Pillow)
 Tools/demo/run.sh station    # the South Door crew station: hold, lockouts, abort, both sides, the push out of the doorway
 ```
 
 Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.log`. Run one at a time. The scripts are timed in game seconds, so on a busy machine, where the game drops to a few frames per second, the pictures no longer line up with the steps; add `-benchmark -fps=45` (extra arguments go to the game) to step the game a fixed 1/45 s per frame however long each frame takes. Leave it off when measuring frame rate.
+
+## The stride
+
+`gait.txt` walks the figure past a side-on camera aimed, walking and sprinting, then strafing and backwards from the front, and then hauls the South Door's chain. Measured on 2026-12-03 (`-benchmark -fps=45`; the head is the drawn head's offset from where it is when standing, from `GetHeadOffset` in the trace):
+
+| Stretch | Steps a second (footstep sounds at that speed) | Foot down | Furthest a planted toe moved between frames | Head forwards | Head up and down |
+|---|---|---|---|---|---|
+| Aimed walk, 2.7 m/s | 2.25 (2.26) | 0.27 s | 0.7 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Walk, 4.5 m/s | 2.81 (2.81) | 0.16 s | 0.1 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Sprint, 6.8 m/s | 3.46 (3.50) | 0.09 s | 1.1 mm | 0.0 to +1.9 cm | -1.2 to +0.8 cm |
+| Strafe, 4.5 m/s | 2.81 | 0.13 s | 0.5 mm | 0.0 cm | -1.0 to +1.0 cm |
+| Backwards, 4.5 m/s | 2.81 | 0.09 s | 0.0 mm | 0.0 cm | -1.0 to +1.0 cm |
+| At the chain | | | | 0.0 cm | 0.0 cm |
+
+The head's sideways offset is 0.0 cm throughout. Steps a second is one over the median time between one foot coming down and the next. The strips and the chain pose are in [docs/maps/tidewall/shots/figure-2](../../docs/maps/tidewall/shots/figure-2). A crew station's hold only starts while the camera looks the way the player does, so the script starts it from behind and then moves the camera.
 
 ## Rain and visibility
 
@@ -28,7 +45,7 @@ Screenshots go to `Saved/Demo/<name>.png` and the log to `Saved/Demo/<script>.lo
 | 55 m, 95° | 10 × 28 px | 0.076 | 0.074 | 0.97 | 0.4% |
 | 55 m, 62° (aimed) | 18 × 52 px | 0.102 | 0.095 | 0.93 | 5.1% |
 
-So in the worst frame of fifteen the figure keeps 93% of its dry contrast. These are stills of a standing figure against one dark wall, in the local player's blue; nothing here measures how moving streaks read in play, or the enemy orange. Frames and enlarged crops are in [docs/maps/tidewall/shots/rain-1](../../docs/maps/tidewall/shots/rain-1).
+That was at rain `brightness` 1.0. At 0.75 (2026-12-03) the three ratios are 0.99, 0.99 and 0.92, with 0.1%, 0.4% and 3.1% of the figure's pixels changed. So in the worst frame of fifteen the figure keeps 92% of its dry contrast. These are stills of a standing figure against one dark wall, in the local player's blue; nothing here measures how moving streaks read in play, or the enemy orange. Frames and enlarged crops are in [docs/maps/tidewall/shots/rain-1](../../docs/maps/tidewall/shots/rain-1).
 
 ## Script lines
 
