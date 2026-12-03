@@ -30881,6 +30881,15 @@
    "top": false
   },
   {
+   "name": "on_bridge",
+   "x": 59,
+   "y": 74,
+   "z": 0.7,
+   "pitch": -5,
+   "yaw": 0,
+   "top": false
+  },
+  {
    "name": "sea_from_crane_deck",
    "x": 70,
    "y": 2.6,

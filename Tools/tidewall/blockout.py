@@ -538,6 +538,7 @@ views = [
     ("basin_rings", 63, 55.8, 1.7, -35, 90, False),
     ("bridge_in_rain", 76, 55.8, 1.7, 3, 95, False),
     ("under_bridge", 60, 74, -2.3, 8, 0, False),
+    ("on_bridge", 59, 74, 0.7, -5, 0, False),    # eye height on the deck where Surge puts it; in Calm, 3 m under it
     ("sea_from_crane_deck", 70, 2.6, 8.7, -6, -75, False),
     ("sea_from_dock", 60, 1.0, -0.3, -2, -108, False),
 ]
@@ -1023,10 +1024,10 @@ environment = {
     # never hide a player inside the 55 m sightline cap. brightness scales the streaks' own light. At
     # 1.0 they read as white ticks on a dark wall: in the Crane Deck frame of shots/rain-1 the shaded
     # wall is 0.044 (linear, where the sky is 0.63) and the brightest streak pixels on it 0.08 to 0.10,
-    # about twice the wall. 0.55 was tried next and photographed on 2026-12-03 (shots/rain-2): against
-    # the same wall with rain on and off, streak pixels averaged 1.13 times the wall and the brightest
-    # 1% of them 1.34 times, which on screen is no rain at all on the one background that should show
-    # it best. 0.75 sits between the two.
+    # about twice the wall. 0.55 was tried next and measured on 2026-12-03 against the same wall with
+    # rain on and off: streak pixels averaged 1.13 times the wall, the brightest 1% of them 1.34 times:
+    # no rain to speak of on the one background that should show it best. At 0.75, the same way: 1.14
+    # and 1.40 times. Brightness is a weak lever (a streak is thin and at most a fifth opaque).
     "rain": {"enabled": 1, "intensity": 1.0, "ripples": 1.0, "speedMps": 9.0, "slant": 0.05, "heightM": 24,
              "color": "#c6ced2", "brightness": 0.75,
              "layers": [[2.0, 320, 0.45, 2.5, 0.20], [5.0, 800, 0.6, 3.5, 0.19], [11.0, 1700, 0.8, 5.0, 0.16], [24.0, 3200, 1.1, 9.0, 0.12]]},

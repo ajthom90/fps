@@ -168,7 +168,10 @@ def instance(name, parent, textures=None, scalars=None, vectors=None):
 # Three grids of cells (46, 31 and 21 cm, times RingSize); each cell drops one ring at its own
 # moment, which grows to a third of the cell, flattens and starts again. A ring is a few centimetres
 # from crest to crest. A normal that changes faster than the pixels shimmers; so each grid fades out
-# as its rings near two pixels a crest, and ringBlur says how much went missing. The materials turn
+# as its rings near one pixel a crest (full strength while a pixel is under 4% of the cell, gone at
+# 11%), and ringBlur says how much went missing. That is later than the two pixels a crest first
+# written, which took the rings away before they could be seen; whether they flicker near the limit
+# with the camera moving has not been checked. The materials turn
 # that into roughness: a rained-on puddle at a distance is a dull sheet, not a mirror.
 #
 # ringLean exists because the tilted normal alone showed nothing in the game (2026-12-03): the water

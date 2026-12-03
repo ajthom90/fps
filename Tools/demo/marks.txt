@@ -14,8 +14,9 @@
 14.6 aim 1
 15.6 shot marks-concrete
 15.8 aim 0
-# Drawn-only trim: a steel door jamb by the West main door (a detail box 60 cm wide and 13 cm
-# thick, with no collision). The shots pass through it; the marks belong on its face, as steel.
+# Drawn-only trim: a steel door jamb by the West main door (a detail box with no collision that
+# caps the end of a concrete wall, 1 cm proud of it). The shots stop on the concrete behind it;
+# the marks belong on the jamb's face, as steel.
 16   tp 40 38.8 0 90 0        # in the doorway, 2.2 m from the jamb's face
 16.2 reload
 19   fire 1
