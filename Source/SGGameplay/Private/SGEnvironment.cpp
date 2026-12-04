@@ -260,7 +260,10 @@ namespace
 		}
 		Gfx.SmoothedDelta = Gfx.SmoothedDelta > 0.f ? FMath::Lerp(Gfx.SmoothedDelta, DeltaSeconds, 0.05f) : DeltaSeconds;
 		const bool bQuiet = (Now - Gfx.LastHitch >= 3.0 && FShaderPipelineCache::NumPrecompilesRemaining() == 0) || Now >= Gfx.CaptureUntil + 60.0;
-		const bool bHold = Gfx.bStaticSky && GfxSkyCaptureHold > 0.f && Now >= Gfx.CaptureUntil && Gfx.CaptureFrames >= MinCaptureFrames && bQuiet;
+		const bool bWanted = Gfx.bStaticSky && GfxSkyCaptureHold > 0.f;
+		// Once held it stays held until something reopens the window: switching the capture is itself a
+		// hitch (the renderer rebuilds its mesh draw commands), and must not count as a reason to capture again.
+		const bool bHold = bWanted && (Gfx.bHolding || (Now >= Gfx.CaptureUntil && Gfx.CaptureFrames >= MinCaptureFrames && bQuiet));
 		if (bHold != Gfx.bHolding)
 		{
 			SetSkyCaptureLive(!bHold);
