@@ -15,7 +15,7 @@ Writes an sg.Debug.Script file into the app's sandbox container, launches the ap
 quit, and copies its CSVs, log and screenshots to ~/projects/fps-perf-out/runs/<tag>/.
 The app is sandboxed, so the script has to live inside its container.
 """
-import argparse, json, os, shlex, subprocess, sys, time
+import argparse, json, os, shlex, signal, subprocess, sys, time
 
 OUT = os.path.expanduser(os.environ.get("SG_PERF_OUT", "~/projects/fps-perf-out/runs"))
 BUILD = "2026-12-03"
@@ -255,12 +255,24 @@ def ab_script(view, variants, seconds=8, settle=4, base_every=5, pre=()):
 def home(host):
     h = HOSTS[host]
     if "home" not in h:
-        h["home"] = sh(host, "echo $HOME").stdout.strip()
+        try:
+            r = sh(host, "echo $HOME", timeout=20)
+        except subprocess.TimeoutExpired:
+            sys.exit(f"cannot reach {host}: no answer over ssh in 20 s")
+        if r.returncode != 0 or not r.stdout.strip():
+            sys.exit(f"cannot reach {host}: {r.stderr.strip()[:200]}")
+        h["home"] = r.stdout.strip()
     return h["home"]
+
+
+def copy(args, check=False):
+    """scp with a limit: a host that went away must not hang the run with the settings moved aside."""
+    return copy(["-o", "ConnectTimeout=15"] + args, check=check, timeout=300)
 
 
 def sh(host, cmd, **kw):
     h = HOSTS[host]
+    kw.setdefault("timeout", 90)      # only the game launch runs longer, and it passes its own
     if h["ssh"]:
         return subprocess.run(["ssh", h["ssh"], cmd], capture_output=True, text=True, **kw)
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, **kw)
@@ -295,7 +307,14 @@ def script_seconds(lines):
     return max(float(l.split()[0]) for l in lines if l)
 
 
+def _terminated(signum, frame):
+    # kill and a closed terminal end the run through the same clean-up as Ctrl-C
+    raise SystemExit(f"stopped by signal {signum}")
+
+
 def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
+    signal.signal(signal.SIGTERM, _terminated)
+    signal.signal(signal.SIGHUP, _terminated)
     h = HOSTS[host]
     out = os.path.join(OUT, tag)
     os.makedirs(out, exist_ok=True)
@@ -324,7 +343,7 @@ def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
         sh(host, f"rm -rf ~/'{SAVED}/Profiling/CSV' ~/'{SAVED}/Demo'")
         remote_script = f"{hm}/{CONT}/bench/{tag}.txt"
         if h["ssh"]:
-            subprocess.run(["scp", "-q", script, f"{h['ssh']}:{remote_script}"], check=True)
+            copy([script, f"{h['ssh']}:{remote_script}"], check=True)
         else:
             subprocess.run(["cp", script, remote_script], check=True)
         resargs = "" if res == "native" else "-windowed" if res == "default" else "-windowed -ResX={} -ResY={}".format(*res.split("x"))
@@ -338,15 +357,24 @@ def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
             if time.time() - t0 > 20:
                 break
             print(f"{tag}: exited after {time.time() - t0:.0f} s rc={r.returncode} (startup crash?), retrying")
+            if fresh:
+                sh(host, f"rm -f {ini}")     # the start that died may have written one; the retry is a first start too
             time.sleep(3)
         print(f"{tag}: game exited after {time.time() - t0:.0f} s rc={r.returncode} {r.stderr.strip()[:200]}")
         after = sh(host, PROCS).stdout.strip()
         open(os.path.join(out, "other-processes-after.txt"), "w").write(after + "\n")
         collect(host, out, segs, tag)
     finally:
-        # Also on Ctrl-C: the game must be gone before the settings go back, or it would write its own on exit.
-        kill_game(host, h)
-        sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}; rmdir {lock}")
+        # Also on Ctrl-C, kill or a closed terminal: the game must be gone before the settings go back, or it
+        # would write its own on exit. A second signal must not cut the clean-up short.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        try:
+            kill_game(host, h)
+        finally:
+            r = sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}; rmdir {lock}")
+            if r.returncode != 0:
+                print(f"clean-up on {host} did not finish ({r.stderr.strip()[:200]}): check {kept} and {lock}")
 
 
 def collect(host, out, segs, tag):
@@ -357,10 +385,10 @@ def collect(host, out, segs, tag):
         for old in os.listdir(d):         # a tag run twice: only the latest run's files count
             os.remove(os.path.join(d, old))
     if h["ssh"]:
-        subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{SAVED}/Profiling/CSV/*.csv".replace(" ", "\\ "), os.path.join(out, "csv")])
-        subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{SAVED}/Demo/*.png".replace(" ", "\\ "), os.path.join(out, "shots")])
-        subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{LOG}", os.path.join(out, "game.log")])
-        subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{SAVED}/Config/Mac/GameUserSettings.ini".replace(" ", "\\ "), os.path.join(out, "GameUserSettings.after.ini")])
+        copy([f"{h['ssh']}:{home}/{SAVED}/Profiling/CSV/*.csv".replace(" ", "\\ "), os.path.join(out, "csv")])
+        copy([f"{h['ssh']}:{home}/{SAVED}/Demo/*.png".replace(" ", "\\ "), os.path.join(out, "shots")])
+        copy([f"{h['ssh']}:{home}/{LOG}", os.path.join(out, "game.log")])
+        copy([f"{h['ssh']}:{home}/{SAVED}/Config/Mac/GameUserSettings.ini".replace(" ", "\\ "), os.path.join(out, "GameUserSettings.after.ini")])
     else:
         subprocess.run(f"cp ~/'{SAVED}'/Profiling/CSV/*.csv '{out}/csv/'; cp ~/'{SAVED}'/Demo/*.png '{out}/shots/'; cp ~/'{LOG}' '{out}/game.log'; "
                        f"cp ~/'{SAVED}/Config/Mac/GameUserSettings.ini' '{out}/GameUserSettings.after.ini'", shell=True)

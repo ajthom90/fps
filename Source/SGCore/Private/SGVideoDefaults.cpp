@@ -134,6 +134,10 @@ namespace SGVideoDefaults
 		bool bCameDown = false;
 		// Windows thrown away at the current preset because frames were hitching (shaders or pipelines still compiling, assets streaming in).
 		int32 Rejected = 0;
+		// The highest preset this calibration has timed inside the target; -1 before one has passed.
+		int32 LastPassed = -1;
+		// Why the timing is on hold (0 not, 1 no focus, 2 pipelines compiling), so the log says so once.
+		int32 Waiting = 0;
 		double StepStart = 0.0;
 		// The level the timing belongs to. Frames of any other world (the menu map, a loading screen) say nothing about it.
 		TWeakObjectPtr<UWorld> World;
@@ -209,6 +213,37 @@ namespace SGVideoDefaults
 		ApplyPreset(Settings, Preset);
 	}
 
+	/** The timing cannot run for now. Logged once per reason, so a calibration that never ran can be told from one that did. */
+	static void Wait(int32 Reason)
+	{
+		if (Calibration.Waiting != Reason)
+		{
+			Calibration.Waiting = Reason;
+			UE_LOG(LogSGVideo, Log, TEXT("Video calibration waiting at preset %d: %s. Its settle and timing window starts over when it can."), Calibration.Preset,
+				Reason == 1 ? TEXT("the game is not the focused application") : TEXT("the pipeline cache is still compiling"));
+		}
+		RestartWindow();
+	}
+
+	/** A preset on trial that never passed must not be what stays: back to the last one that did. */
+	static void DropUnprovenStep(UGameUserSettings& Settings, bool bKeepRenderScale)
+	{
+		if (!Calibration.bActive || !Calibration.bWentUp || Calibration.LastPassed < 0 || Calibration.LastPassed >= Calibration.Preset)
+		{
+			return;
+		}
+		const float PlayerScale = CurrentRenderScale(Settings);
+		UE_LOG(LogSGVideo, Log, TEXT("Video calibration: preset %d was on trial and never timed; back to preset %d, which held."), Calibration.Preset, Calibration.LastPassed);
+		Calibration.Preset = Calibration.LastPassed;
+		SetPreset(Settings, Calibration.Preset);
+		if (bKeepRenderScale)
+		{
+			Settings.SetResolutionScaleValueEx(PlayerScale);
+		}
+		Settings.ApplyNonResolutionSettings();
+		Settings.SaveSettings();
+	}
+
 	static bool TickCalibration(float DeltaSeconds)
 	{
 		if (!Calibration.bActive)
@@ -229,14 +264,19 @@ namespace SGVideoDefaults
 		// A game in the background is throttled by the system and may not be drawn at all.
 		if (GAutoDetect != 2 && !FApp::HasFocus())
 		{
-			RestartWindow();
+			Wait(1);
 			return true;
 		}
 		// Pipelines still being compiled from the bundled cache: frames now are slower than they will be.
 		if (FShaderPipelineCache::NumPrecompilesRemaining() > 0)
 		{
-			RestartWindow();
+			Wait(2);
 			return true;
+		}
+		if (Calibration.Waiting != 0)
+		{
+			Calibration.Waiting = 0;
+			UE_LOG(LogSGVideo, Log, TEXT("Video calibration resumed at preset %d"), Calibration.Preset);
 		}
 		const FConfig Config = ReadConfig();
 		const double Elapsed = FPlatformTime::Seconds() - Calibration.StepStart;
@@ -290,6 +330,7 @@ namespace SGVideoDefaults
 				Preset, Hitches, Calibration.WallMs.Num(), WallMedian, Calibration.Rejected);
 			if (Calibration.Rejected >= 6)
 			{
+				DropUnprovenStep(*Settings, /*bKeepRenderScale*/ false);
 				StopCalibration(TEXT("frames kept hitching"));
 				return true;
 			}
@@ -303,6 +344,7 @@ namespace SGVideoDefaults
 			Preset, CurrentRenderScale(*Settings), MedianMs, Calibration.CostMs.Num(), Config.TargetFrameMs);
 		if (MedianMs <= Config.TargetFrameMs)
 		{
+			Calibration.LastPassed = Preset;
 			if (Preset < 3 && !Calibration.bCameDown)
 			{
 				Calibration.bWentUp = true;
@@ -495,9 +537,18 @@ void SGVideoDefaults::EnsureFirstRun()
 	// A new defaults version means calibrating again, so forget the old result before choosing.
 	SGUserSettings::RemoveString(CalibratedKey);
 	const FChoice Choice = Detect(*Settings);
-	ApplyFirstChoice(*Settings, Choice);
 	SGUserSettings::SetString(MarkerKey, FString::FromInt(Config.Version));
 	SGUserSettings::SetString(PendingKey, TEXT("1"));
+	if (Saved > 0)
+	{
+		// Not a first start: the window mode and resolution are the player's. Only the preset (and the
+		// render scale that goes with it at their resolution) starts over.
+		ApplyPreset(*Settings, Choice.Preset);
+		UE_LOG(LogSGVideo, Log, TEXT("Video settings: defaults version %d replaces %d. First guess preset %d (0 Low to 3 Epic), render scale %.0f%%; window mode and resolution kept (%dx%d, mode %d). The first level drawn calibrates the preset."),
+			Config.Version, Saved, Choice.Preset, CurrentRenderScale(*Settings), Settings->GetScreenResolution().X, Settings->GetScreenResolution().Y, static_cast<int32>(Settings->GetFullscreenMode()));
+		return;
+	}
+	ApplyFirstChoice(*Settings, Choice);
 	UE_LOG(LogSGVideo, Log, TEXT("Video settings: first run on this machine. CPU index %.1f, GPU index %.1f (%s) -> first guess preset %d (0 Low to 3 Epic), %dx%d %s, render scale %.0f%% (desktop %dx%d). The first level drawn calibrates the preset."),
 		Choice.CpuIndex, Choice.GpuIndex, Choice.GpuIndex > Config.MaxTrustedGpuIndex ? TEXT("not trusted") : TEXT("trusted"), Choice.Preset, Choice.Resolution.X, Choice.Resolution.Y,
 		Choice.WindowMode == EWindowMode::Fullscreen ? TEXT("fullscreen") : TEXT("borderless window"), Choice.RenderScale,
@@ -525,6 +576,8 @@ void SGVideoDefaults::NotifyLevelReady(UWorld* World)
 	Calibration.bActive = true;
 	Calibration.bWentUp = Calibration.bCameDown = false;
 	Calibration.Rejected = 0;
+	Calibration.LastPassed = -1;
+	Calibration.Waiting = 0;
 	Calibration.World = World;
 	Calibration.Preset = FMath::Clamp(Settings->GetOverallScalabilityLevel() >= 0 ? Settings->GetOverallScalabilityLevel() : Detect(*Settings).Preset, 0, 3);
 	RestartWindow();
@@ -536,10 +589,16 @@ void SGVideoDefaults::NotifyLevelReady(UWorld* World)
 		Calibration.Preset, Config.TargetFrameMs, Config.SettleSeconds, Config.MeasureSeconds);
 }
 
-void SGVideoDefaults::NotePlayerChange()
+void SGVideoDefaults::NotePlayerChange(EPlayerChange What)
 {
 	// The player has chosen for themselves: nothing automatic may change it under them.
 	const bool bWasOwed = SGUserSettings::GetString(PendingKey) == TEXT("1");
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (Settings && What != EPlayerChange::Preset)
+	{
+		// They did not choose the preset, so one that was only on trial does not become theirs.
+		DropUnprovenStep(*Settings, /*bKeepRenderScale*/ What == EPlayerChange::RenderScale);
+	}
 	Calibration.bActive = false;
 	if (bWasOwed)
 	{

@@ -180,12 +180,20 @@ What the calibration is careful about:
   not been run.
 - **It belongs to one level.** Leaving the level stops it and keeps it owed, so it starts again in
   the next one. It does not time the menu map or a loading screen.
-- **It skips frames while the game is not the focused application.**
-- **It throws away a window in which frames hitch** (more than 2% of them over 2.5 times the
-  median) and waits for the bundled pipeline cache to finish compiling. After six such windows at
-  one preset it stops and tries again in the next level.
-- **The player's own choice ends it.** Changing the preset, the render scale, the window mode or
-  the resolution in the settings cancels a calibration that is owed or running.
+- **It waits while the game is not the focused application** or the bundled pipeline cache is
+  still compiling: the 10 s settle-and-time window of the preset under test starts over when
+  the wait ends. The log says when it starts waiting and when it resumes.
+- **It throws away a window in which frames hitch** (more than 2% of them both over 25 ms and
+  over 2.5 times the median time between frames). After six such windows at one preset it stops
+  and tries again in the next level. If that preset was a step up that never got timed, the last
+  preset that held is put back first.
+- **The player's own choice ends it.** Changing the preset, the render scale (already while
+  dragging the slider), the window mode or the resolution in the settings cancels a calibration
+  that is owed or running. Unless the preset is what they changed, a preset that was only on
+  trial goes back to the last one that held; a render scale they set is kept.
+- **A new defaults version** (`Version` in `[Stormglass.VideoDefaults]`) on a machine that has
+  run the game before replaces the preset and its render scale only, and calibrates again. The
+  window mode and resolution are set on the very first start and never again.
 
 | | Mac Studio | Mac Mini |
 |---|---|---|

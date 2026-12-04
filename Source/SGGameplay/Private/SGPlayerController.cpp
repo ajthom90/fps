@@ -60,7 +60,7 @@ void ASGPlayerController::BeginPlay()
 	if (IsLocalPlayerController())
 	{
 		SGUserSettings::Load();
-		// The first start on a machine picks its quality preset, resolution and render scale (docs/PERFORMANCE.md).
+		// Normally done already when the engine came up (SGVideoDefaults::NoteStartup); this only covers a start that skipped it.
 		SGVideoDefaults::EnsureFirstRun();
 		BuildInput();
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))

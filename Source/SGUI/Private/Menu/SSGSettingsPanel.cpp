@@ -324,9 +324,10 @@ void SSGSettingsPanel::ApplyDisplay()
 	{
 		return;
 	}
-	SGVideoDefaults::NotePlayerChange();
 	Settings->SetFullscreenMode(PendingWindowMode);
 	Settings->SetScreenResolution(Resolutions[PendingResolution]);
+	// After the new size is set: a trial preset that is dropped takes the render scale for that size.
+	SGVideoDefaults::NotePlayerChange(SGVideoDefaults::EPlayerChange::Display);
 	Settings->ApplyResolutionSettings(false);
 	Settings->ConfirmVideoMode();
 	Settings->SaveSettings();
@@ -410,7 +411,7 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 					// From a custom mix, step to the nearest end of the list.
 					const int32 Current = OverallQuality(Settings);
 					// The preset brings its render scale with it: the one that keeps this resolution inside the preset's pixel budget.
-					SGVideoDefaults::NotePlayerChange();
+					SGVideoDefaults::NotePlayerChange(SGVideoDefaults::EPlayerChange::Preset);
 					SGVideoDefaults::SetPreset(*Settings, Current < 0 ? (Direction > 0 ? 3 : 0) : FMath::Clamp(Current + Direction, 0, 3));
 					ApplyVideo();
 				}
@@ -436,10 +437,12 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 				if (UGameUserSettings* Settings = Video())
 				{
 					Settings->SetResolutionScaleValueEx(FMath::RoundToFloat(FMath::Lerp(40.f, 100.f, T)));
+					// Already while dragging: a calibration step must not replace the value under the pointer.
+					SGVideoDefaults::NotePlayerChange(SGVideoDefaults::EPlayerChange::RenderScale);
 					Settings->ApplyNonResolutionSettings();
 				}
 			})
-			.OnCommitted_Lambda([]() { SGVideoDefaults::NotePlayerChange(); ApplyVideo(); }),
+			.OnCommitted_Lambda([]() { SGVideoDefaults::NotePlayerChange(SGVideoDefaults::EPlayerChange::RenderScale); ApplyVideo(); }),
 			TAttribute<FText>::CreateLambda([]()
 			{
 				float Normalized = 1.f, Value = 100.f, Min = 0.f, Max = 100.f;

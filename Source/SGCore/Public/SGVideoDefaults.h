@@ -57,7 +57,12 @@ namespace SGVideoDefaults
 	SGCORE_API void NotifyLevelReady(UWorld* World);
 
 	/** The player changed quality or display settings by hand: a calibration that is owed or running is cancelled, so nothing changes their choice afterwards. */
-	SGCORE_API void NotePlayerChange();
+	enum class EPlayerChange : uint8 { Preset, RenderScale, Display };
+	/**
+	 * The player changed quality or display settings by hand: a calibration that is owed or running is cancelled, so nothing changes their choice afterwards.
+	 * Unless the preset is what they changed, a preset the calibration had only put on trial goes back to the last one it timed inside the target.
+	 */
+	SGCORE_API void NotePlayerChange(EPlayerChange What);
 
 	/** The choice for this machine: the calibrated preset if there is one, else the first guess. Runs the hardware benchmark if no result is saved yet (a hitch of a second or two). */
 	SGCORE_API FChoice Detect(UGameUserSettings& Settings);
