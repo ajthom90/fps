@@ -270,6 +270,8 @@ def copy(args, check=False):
     try:
         return subprocess.run(["scp", "-q", "-o", "ConnectTimeout=15"] + args, check=check, timeout=300)
     except subprocess.TimeoutExpired:
+        if check:
+            raise SystemExit(f"scp did not finish in 300 s: {args[-1]}")
         print(f"scp did not finish in 300 s: {args[-1]}")
         return None
 
