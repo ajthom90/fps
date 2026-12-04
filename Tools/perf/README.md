@@ -9,6 +9,7 @@ and what they led to are in [docs/PERFORMANCE.md](../../docs/PERFORMANCE.md).
 | `analyze.py` | Per-view table for a run folder: average, 1% low, game / render / GPU thread times, GPU passes |
 | `abreport.py` | For an `ab` run: what each change saved against the unchanged captures either side of it |
 | `gpuprof.py` | Pulls the `ProfileGPU` tables out of a game log |
+| `sheet.py` | Side-by-side JPEG of the same view from several runs, with labels (needs Pillow) |
 
 ## Running it
 
@@ -34,6 +35,7 @@ Tools/perf/abreport.py ~/projects/fps-perf-out/runs/ab-mini-crane --md
 - `--fresh`: the saved `GameUserSettings.ini` is set aside for the run and put back afterwards, so
   the game starts as on a machine that has never run it. Give `--delay 60` with it: the first-run
   calibration needs most of a minute before the settings stop changing.
+- `--autodetect`: leave the first-run detection on without `--fresh`, to see what it does with settings that are already saved.
 - `--pre FILE`, `--warmed FILE`: console commands to run before the first view, and after the throwaway pass.
 - `--varfile FILE.json`: a list of `[name, [commands], [commands that undo them]]` for `ab`.
 - `--dry`: print the script and stop.

@@ -46,7 +46,7 @@ r.Lumen.HardwareRayTracing r.LumenScene.SurfaceCache.AtlasSize r.Lumen.ScreenPro
 r.Lumen.TranslucencyVolume.Enable r.Lumen.TranslucencyReflections.FrontLayer.Enable r.Water.SingleLayer.Reflection
 r.Nanite r.RayTracing r.MeshDrawCommands.DynamicInstancing r.GPUScene.ParallelUpdate r.Mobile.SupportGPUScene
 r.DistanceFieldAO r.AmbientOcclusionLevels r.SSR.Quality r.BloomQuality r.MotionBlurQuality r.DepthOfFieldQuality
-r.Tonemapper.Quality r.TranslucencyVolumeBlur r.TranslucencyLightingVolumeDim r.SeparateTranslucency
+r.Tonemapper.Quality r.SeparateTranslucency
 r.SeparateTranslucencyScreenPercentage r.VSync t.MaxFPS r.Mac.HighDPI? sg.Rain
 sg.ResolutionQuality sg.ViewDistanceQuality sg.AntiAliasingQuality sg.ShadowQuality sg.GlobalIlluminationQuality
 sg.ReflectionQuality sg.PostProcessQuality sg.TextureQuality sg.EffectsQuality sg.FoliageQuality sg.ShadingQuality
@@ -272,7 +272,7 @@ def launch(host, h, args):
     return sh(host, f"caffeinate -d -i ~/{h['app'].format(build=BUILD)}/Contents/MacOS/Stormglass {args} > /dev/null 2>&1")
 
 
-def run(host, tag, lines, segs, res, extra="", fresh=False):
+def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
     h = HOSTS[host]
     out = os.path.join(OUT, tag)
     os.makedirs(out, exist_ok=True)
@@ -301,7 +301,7 @@ def run(host, tag, lines, segs, res, extra="", fresh=False):
             subprocess.run(["cp", script, remote_script], check=True)
         resargs = "" if res == "native" else "-windowed" if res == "default" else "-windowed -ResX={} -ResY={}".format(*res.split("x"))
         args = (f"/Game/Maps/Tidewall {resargs} -nosplash -unattended -NoSound -csvGpuStats {extra} "
-                f"-dpcvars=sg.Bots.Count=4,sg.Bots.Teams=2,sg.Bots.IgnoreHumans=1,sg.Video.AutoDetect={1 if fresh else 0},sg.Debug.Script={remote_script}")
+                f"-dpcvars=sg.Bots.Count=4,sg.Bots.Teams=2,sg.Bots.IgnoreHumans=1,sg.Video.AutoDetect={1 if fresh or autodetect else 0},sg.Debug.Script={remote_script}")
         for attempt in range(4):
           t0 = time.time()
           r = launch(host, h, args)
@@ -363,6 +363,7 @@ if __name__ == "__main__":
     ap.add_argument("--only", help="comma list of variant names, run in this order")
     ap.add_argument("--build", default=BUILD, help="folder under ~/StormglassBuilds")
     ap.add_argument("--fresh", action="store_true", help="start with no saved GameUserSettings.ini (restored afterwards)")
+    ap.add_argument("--autodetect", action="store_true", help="leave the first-run detection on without --fresh (to test it against saved settings)")
     ap.add_argument("--delay", type=float, default=0.0, help="seconds to wait before the first step")
     ap.add_argument("--epic", action="store_true", help="baseline: force every quality group to Epic first")
     ap.add_argument("--pre", help="baseline: file of console commands to run before the first view (after --epic's)")
@@ -391,4 +392,4 @@ if __name__ == "__main__":
         lines, segs = ab_script(a.view, variants, seconds=a.seconds or 8)
     if a.dry:
         print("\n".join(l for l in lines if l)); print(segs); sys.exit()
-    run(a.host, a.tag, lines, segs, a.res, a.extra, fresh=a.fresh)
+    run(a.host, a.tag, lines, segs, a.res, a.extra, fresh=a.fresh, autodetect=a.autodetect)
