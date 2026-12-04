@@ -107,8 +107,10 @@ machines: the game thread takes under 1 ms and the render thread's own work 2 to
 3. **TSR history.** Epic kept TSR's history at 200% of the output resolution. It is now 100%.
 4. **Sky light capture.** The sky was captured again every frame, although nothing in it moves
    (the clouds have no wind and the Shift changes no lighting). It is now captured until it has
-   converged (5 s and at least 96 frames) and then held. A setting that feeds the capture reopens
-   it. This removed the periodic slow frames: on the Studio at Epic the gap between the average
+   converged (5 s, at least 96 frames, and 3 s without a hitching frame, so that a first launch still
+   compiling the cloud shaders does not hold a sky without clouds) and then held. A setting that feeds the capture reopens
+   it. The hold survives a change of texture quality, post-processing quality and window size
+   (stills of the hall and the crane deck match the live capture to within 1 in 255). This removed the periodic slow frames: on the Studio at Epic the gap between the average
    and the 1% low went from about 9 ms to about 2 ms.
 5. **Clouds in view.** High, Medium and Low cap the samples per cloud ray (64, 48, 32, where the
    map asks for 96) and the samples each takes towards the sun (6, 5, 3, where it asks for 10).
@@ -160,22 +162,42 @@ three things; the numbers are in `[Stormglass.VideoDefaults]` in `Config/Default
    On a machine with a believable GPU index, the guess is the highest preset whose thresholds it
    reaches.
 2. **Pixels.** The game starts in a borderless window at the desktop's resolution, with the render
-   scale set so the rendered pixels stay inside the preset's budget, never under 45%.
+   scale set so the rendered pixels stay inside the preset's budget, never under 45%. This happens
+   once, when the engine has come up and before the first menu is drawn. It is the only time the
+   game sets the window mode or resolution by itself.
 3. **Calibration.** In the first level drawn it waits 7 s, times 3 s of frames, and compares the
    median with 12.5 ms. Over: one preset down, and again. Under: one preset up, kept only if that
-   also holds. It times what the frame costs the GPU (or the game thread, if that is longer), so
-   vertical sync or a frame limit does not hide a slow preset. The target is 12.5 ms and not 16.7
-   because the spawn view is about 30% cheaper than the worst view.
+   also holds. The target is 12.5 ms and not 16.7 because the spawn view is about 30% cheaper than
+   the worst view. A step changes the quality preset and the render scale, nothing else.
+
+What the calibration is careful about:
+
+- **It times what the frame costs**, the GPU's own time for it or the game thread's if that is
+  longer, not the time between frames. Vertical sync or a frame limit therefore does not hide a
+  slow preset or make a fast one look slow.
+- **No GPU time, no calibration.** Where the driver reports no GPU frame time, the first guess is
+  kept and saved as the machine's preset. On the Macs the time is there; Windows and Linux have
+  not been run.
+- **It belongs to one level.** Leaving the level stops it and keeps it owed, so it starts again in
+  the next one. It does not time the menu map or a loading screen.
+- **It skips frames while the game is not the focused application.**
+- **It throws away a window in which frames hitch** (more than 2% of them over 2.5 times the
+  median) and waits for the bundled pipeline cache to finish compiling. After six such windows at
+  one preset it stops and tries again in the next level.
+- **The player's own choice ends it.** Changing the preset, the render scale, the window mode or
+  the resolution in the settings cancels a calibration that is owed or running.
 
 | | Mac Studio | Mac Mini |
 |---|---|---|
 | CPU index / GPU index | 180 / 346319.6 (ignored) | 291 to 297 / 346319.6 (ignored) |
 | First guess | High, 1920x1080, 79% | High, 3360x1890, 45% |
-| Calibration | High 11.2 ms, Epic 16.6 ms: stays High (8 fresh starts of 8) | not run cleanly yet |
+| Calibration | High 11.2 ms, Epic 16.6 ms: stays High (every fresh start, 10 of 10, one with an emptied Metal shader cache) | not run cleanly yet |
 | Default | High, 1920x1080 borderless, 79% | expected High, 3360x1890 borderless, 45% |
 
 Settings saved by an earlier build are left as they are. "Reset this tab" on the Video settings
-returns to the detected defaults ([MENUS.md](MENUS.md)). Windows and Linux use the same code; a
+returns to the detected preset and render scale and leaves the window mode and resolution alone
+([MENUS.md](MENUS.md)); on a machine that never finished a calibration it also asks for one in
+the next level. Windows and Linux use the same code; a
 real GPU index there picks the first guess, and the calibration corrects it. Neither has been
 run.
 
@@ -201,9 +223,12 @@ Tools/perf/analyze.py ~/projects/fps-perf-out/runs/after-mini-defaults --passes
 - **A real match.** The views are a player standing still with 4 bots fighting around the map.
   Six or more players in one place, the Shift running and the storm at its worst were not timed.
 - **Fullscreen**, at any resolution, on either Mac.
-- **The first launches after installing a build stutter.** For the first two or three starts the
-  game compiles its Metal pipelines: 60 to 80 ms frames and 6 to 12 ms on the RHI thread, where a
-  warm start has 2 ms. The benchmark numbers above are warm starts.
+- **The first launches after a build is packaged stutter**, on the machine that packaged it: 60 to
+  80 ms frames and 6 to 12 ms on the RHI thread for the first five minutes or so, where a normal
+  start has 2 ms. I do not know the cause. It is not the Metal shader cache: a start with that
+  cache emptied ran as smoothly as any other (worst view 67.4 fps) and calibrated to the same
+  preset. Spotlight was indexing the new package at the time. The benchmark numbers above were
+  taken after it had passed.
 - **The Development build sometimes dies while starting** (4 times in about 20 launches on the
   Mini). All four crash reports are the same engine race: the game thread shuts the low-level
   memory tracker down because it is not enabled, while the main thread allocates under a tracker

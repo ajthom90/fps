@@ -22,9 +22,9 @@ The game has a main menu, a pause menu and a settings screen. They are built in 
 | Video | Vertical sync, frame rate limit | Limit: 30 to 240 fps or unlimited |
 | Audio | Master, effects, ambience | Effects are weapons, footsteps, impacts, the siren and moving doors. Ambience is weather, the sea, turbines, channel water and thunder |
 
-Reset this tab puts the open tab back to its defaults. On the Video tab the defaults are the ones detected for this machine, not the top preset: the quality preset the first-run calibration settled on and the render scale that goes with it at the current resolution, with vertical sync and the frame rate limit off. It leaves the window mode and resolution alone.
+Reset this tab puts the open tab back to its defaults. On the Video tab the defaults are the ones detected for this machine, not the top preset: the quality preset the first-run calibration settled on and the render scale that goes with it at the current resolution, with vertical sync and the frame rate limit off. It leaves the window mode and resolution alone. On a machine that has never finished a calibration (settings from an older build), it sets the first guess and the next level calibrates it.
 
-**First start on a machine.** With no saved video choice the game picks one: a first guess when it starts (preset, resolution and render scale), then a calibration in the first level that is drawn, which times frames for a few seconds per preset and settles on the highest one that holds the target. Until it finishes, the quality can change once or twice in the first half minute of the first match. [PERFORMANCE.md](PERFORMANCE.md) has the rules and the numbers.
+**First start on a machine.** With no saved video choice the game picks one: a first guess before the first menu is drawn (preset, window mode, resolution and render scale), then a calibration in the first level that is drawn, which times frames for a few seconds per preset and settles on the highest one that holds the target. The calibration changes the preset and the render scale only, never the window mode or resolution. Until it finishes, the quality can change once or twice in the first half minute of the first match. Changing the preset, render scale, window mode or resolution by hand cancels it. [PERFORMANCE.md](PERFORMANCE.md) has the rules and the numbers.
 
 ## Where settings live
 
@@ -33,7 +33,7 @@ Reset this tab puts the open tab back to its defaults. On the Video tab the defa
 | Sensitivity, invert Y, field of view, volumes, last server address | `SGUserSettings` (SGCore) | `[Stormglass.UserSettings]` |
 | Key bindings (only those changed from the default) | `SGKeyBindings` (SGGameplay) | `[Stormglass.UserSettings]`, keys `Key.<Action>` |
 | Window mode, resolution, quality, render scale, vsync, frame limit | the engine's `UGameUserSettings` | `[/Script/Engine.GameUserSettings]`, `[ScalabilityGroups]` |
-| That the first-run defaults were applied, and the preset calibration settled on | `SGVideoDefaults` (SGCore) | `[Stormglass.UserSettings]`, keys `VideoDefaultsVersion` and `VideoCalibratedPreset` |
+| That the first-run defaults were applied, and the preset calibration settled on | `SGVideoDefaults` (SGCore) | `[Stormglass.UserSettings]`, keys `VideoDefaultsVersion`, `VideoCalibratedPreset` and `VideoCalibrationPending` (1 while a calibration is owed) |
 
 Each number in `SGUserSettings` is also a console variable, so the menu, the console and `-dpcvars` at launch change the same value, and every change is saved:
 

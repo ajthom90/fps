@@ -3,6 +3,7 @@
 
   bench.py baseline --host studio|mini --res 1280x720|default --tag NAME [--build 2026-12-04-perf] [--fresh] [--delay 60] [--epic]
   bench.py ab       --host studio|mini --res ... --view A --tag NAME [--set sg|r|x|combo | --varfile FILE.json]
+  bench.py script   --host ... --res ... --script FILE --tag NAME      (any sg.Debug.Script file)
   bench.py query | soak | collect
 
 --res default passes only -windowed, so the game uses its saved (or first-run) resolution in a window.
@@ -265,11 +266,33 @@ def sh(host, cmd, **kw):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, **kw)
 
 
-def launch(host, h, args):
-    if h["ssh"]:
-        # the binary itself, as the .command launcher does
-        return sh(host, f"caffeinate -u -t 3; cd /tmp; caffeinate -d -i ~/{h['app'].format(build=BUILD)}/Contents/MacOS/Stormglass {args} > /dev/null 2>&1")
-    return sh(host, f"caffeinate -d -i ~/{h['app'].format(build=BUILD)}/Contents/MacOS/Stormglass {args} > /dev/null 2>&1")
+PROCS = "ps -Ao pid,pcpu,comm | egrep 'MacOS/(Stormglass|UnrealEditor|UnrealGame|ShaderCompileWorker|UnrealBuildTool)|dotnet|clang' | grep -v egrep | cut -c1-160"
+
+
+def binary(h):
+    return f"{h['app'].format(build=BUILD)}/Contents/MacOS/Stormglass"
+
+
+def kill_game(host, h):
+    """Stop the game this tool started (matched by the build's own path), and wait for it to go."""
+    # [S] keeps the pattern from matching the shell that runs this very command line
+    pat = binary(h).replace("MacOS/Stormglass", "MacOS/[S]tormglass")
+    sh(host, f"pkill -f '{pat}'; for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f '{pat}' >/dev/null || break; sleep 1; done; pkill -9 -f '{pat}'; true")
+
+
+def launch(host, h, args, timeout):
+    # the binary itself, as the .command launcher does
+    wake = "caffeinate -u -t 3; cd /tmp; " if h["ssh"] else ""
+    try:
+        return sh(host, f"{wake}caffeinate -d -i ~/{binary(h)} {args} > /dev/null 2>&1", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print(f"the game did not quit within {timeout:.0f} s; stopping it")
+        kill_game(host, h)
+        return subprocess.CompletedProcess([], -9, "", "timed out")
+
+
+def script_seconds(lines):
+    return max(float(l.split()[0]) for l in lines if l)
 
 
 def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
@@ -281,40 +304,49 @@ def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
     json.dump(dict(host=host, res=res, segs=segs, extra=extra, build=BUILD, fresh=fresh, started=time.strftime("%F %T")), open(os.path.join(out, "meta.json"), "w"), indent=1)
     hm = home(host)
     ini = f"~/'{SAVED}/Config/Mac/GameUserSettings.ini'"
-    # The player's saved settings: copied aside before every run and put back after it, whatever the game wrote.
-    # A copy left by a run that died is still the player's file: put it back first, never snapshot over it.
     kept = f"~/{CONT}/bench/GameUserSettings.kept.ini"
-    sh(host, f"mkdir -p ~/{CONT}/bench; if [ -f {kept} ]; then cp -p {kept} {ini}; elif [ -f {ini} ]; then cp -p {ini} {kept}; fi")
+    lock = f"~/{CONT}/bench/lock"
+    # Nothing is touched while a game is running or another bench.py holds the machine.
+    others = sh(host, PROCS).stdout.strip()
+    open(os.path.join(out, "other-processes-before.txt"), "w").write(others + "\n")
+    if "MacOS/Stormglass" in others:
+        sys.exit(f"a Stormglass game is running on {host}; not starting:\n{others}")
+    if sh(host, f"mkdir -p ~/{CONT}/bench && mkdir {lock}").returncode != 0:
+        sys.exit(f"another bench.py holds {host} (or one died: check no game is running there, then remove {lock})")
     try:
+        # The player's saved settings are copied aside for the run and put back after it, whatever the game
+        # wrote. A copy still there now was left by a run that died (no game is running and the lock was
+        # free): it is the player's file, so it goes back first and is never snapshotted over.
+        sh(host, f"if [ -f {kept} ]; then cp -p {kept} {ini}; elif [ -f {ini} ]; then cp -p {ini} {kept}; fi")
         if fresh:
             sh(host, f"rm -f {ini}")
-        others = sh(host, "ps -Ao pid,pcpu,comm | egrep 'MacOS/(Stormglass|UnrealEditor|UnrealGame|ShaderCompileWorker|UnrealBuildTool)|dotnet|clang' | grep -v egrep | cut -c1-160").stdout.strip()
-        open(os.path.join(out, "other-processes-before.txt"), "w").write(others + "\n")
-        if "MacOS/Stormglass" in others:
-            sys.exit(f"another Stormglass game is running on {host}; not starting:\n{others}")
         # clean the container's previous capture output (only this app's own Saved/Profiling and Saved/Demo)
-        sh(host, f"mkdir -p ~/{CONT}/bench; rm -rf ~/'{SAVED}/Profiling/CSV' ~/'{SAVED}/Demo'")
+        sh(host, f"rm -rf ~/'{SAVED}/Profiling/CSV' ~/'{SAVED}/Demo'")
         remote_script = f"{hm}/{CONT}/bench/{tag}.txt"
         if h["ssh"]:
             subprocess.run(["scp", "-q", script, f"{h['ssh']}:{remote_script}"], check=True)
         else:
             subprocess.run(["cp", script, remote_script], check=True)
         resargs = "" if res == "native" else "-windowed" if res == "default" else "-windowed -ResX={} -ResY={}".format(*res.split("x"))
+        # 2: detect and calibrate as on a first start, and time frames without keyboard focus too (nobody is at the machine)
         args = (f"/Game/Maps/Tidewall {resargs} -nosplash -unattended -NoSound -csvGpuStats {extra} "
-                f"-dpcvars=sg.Bots.Count=4,sg.Bots.Teams=2,sg.Bots.IgnoreHumans=1,sg.Video.AutoDetect={1 if fresh or autodetect else 0},sg.Debug.Script={remote_script}")
+                f"-dpcvars=sg.Bots.Count=4,sg.Bots.Teams=2,sg.Bots.IgnoreHumans=1,sg.Video.AutoDetect={2 if fresh or autodetect else 0},sg.Debug.Script={remote_script}")
+        limit = script_seconds(lines) + 120
         for attempt in range(4):
-          t0 = time.time()
-          r = launch(host, h, args)
-          if time.time() - t0 > 20:
-              break
-          print(f"{tag}: exited after {time.time() - t0:.0f} s rc={r.returncode} (startup crash?), retrying")
-          time.sleep(3)
+            t0 = time.time()
+            r = launch(host, h, args, limit)
+            if time.time() - t0 > 20:
+                break
+            print(f"{tag}: exited after {time.time() - t0:.0f} s rc={r.returncode} (startup crash?), retrying")
+            time.sleep(3)
         print(f"{tag}: game exited after {time.time() - t0:.0f} s rc={r.returncode} {r.stderr.strip()[:200]}")
-        after = sh(host, "ps -Ao pid,pcpu,comm | egrep 'MacOS/(Stormglass|UnrealEditor|UnrealGame|ShaderCompileWorker|UnrealBuildTool)|dotnet|clang' | grep -v egrep | cut -c1-160").stdout.strip()
+        after = sh(host, PROCS).stdout.strip()
         open(os.path.join(out, "other-processes-after.txt"), "w").write(after + "\n")
         collect(host, out, segs, tag)
     finally:
-        sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}")
+        # Also on Ctrl-C: the game must be gone before the settings go back, or it would write its own on exit.
+        kill_game(host, h)
+        sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}; rmdir {lock}")
 
 
 def collect(host, out, segs, tag):
@@ -352,7 +384,7 @@ def cmds(path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["baseline", "ab", "query", "collect", "soak"])
+    ap.add_argument("mode", choices=["baseline", "ab", "query", "collect", "soak", "script"])
     ap.add_argument("--host", required=True)
     ap.add_argument("--res", required=True)
     ap.add_argument("--tag", required=True)
@@ -371,13 +403,16 @@ if __name__ == "__main__":
     ap.add_argument("--epic", action="store_true", help="baseline: force every quality group to Epic first")
     ap.add_argument("--pre", help="file of console commands to run before the first view (baseline: after --epic's)")
     ap.add_argument("--warmed", help="baseline: file of console commands to run after the throwaway pass over the views")
+    ap.add_argument("--script", help="script: an sg.Debug.Script file to run as it is (time, then tp / cmd / shot / quit)")
     ap.add_argument("--varfile", help="JSON list of [name, [console commands], [restore commands]] to use instead of --set")
     a = ap.parse_args()
     BUILD = a.build
     if a.mode == "collect":
         o = os.path.join(OUT, a.tag)
         collect(a.host, o, json.load(open(os.path.join(o, "meta.json")))["segs"], a.tag); sys.exit()
-    if a.mode == "soak":
+    if a.mode == "script":
+        lines, segs = [l.strip() for l in open(a.script) if l.strip()], []
+    elif a.mode == "soak":
         lines, segs = soak_script(a.seconds or 660)
     elif a.mode == "query":
         lines, segs = query_script()

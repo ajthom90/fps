@@ -2,6 +2,7 @@
 
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -9,6 +10,8 @@
 #include "Misc/ConfigCacheIni.h"
 #include "RenderTimer.h"
 #include "RHI.h"
+#include "Misc/CoreDelegates.h"
+#include "ShaderPipelineCache.h"
 #include "SGUserSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGVideo, Log, All);
@@ -29,7 +32,7 @@ namespace SGVideoDefaults
 
 	static int32 GAutoDetect = 1;
 	static FAutoConsoleVariableRef CVarAutoDetect(TEXT("sg.Video.AutoDetect"), GAutoDetect,
-		TEXT("0: never pick or calibrate video settings automatically (benchmarks set it at launch with -dpcvars so the settings under test stay put)."));
+		TEXT("0: never pick or calibrate video settings automatically (benchmarks set it at launch with -dpcvars so the settings under test stay put). 2: as 1, and the calibration also times frames while the game is not the focused application (an unattended benchmark of the first-run defaults)."));
 
 	static int32 GTestPreset = -1;
 	static FAutoConsoleVariableRef CVarTestPreset(TEXT("sg.Video.TestDetectedPreset"), GTestPreset,
@@ -119,6 +122,8 @@ namespace SGVideoDefaults
 		return Saved.IsEmpty() ? -1 : FMath::Clamp(FCString::Atoi(*Saved), 0, 3);
 	}
 
+	static FChoice ChoiceForPreset(UGameUserSettings& Settings, const FConfig& Config, int32 Preset);
+
 	// ---- Frame-time calibration ----
 
 	struct FCalibration
@@ -127,51 +132,81 @@ namespace SGVideoDefaults
 		int32 Preset = 0;
 		bool bWentUp = false;
 		bool bCameDown = false;
+		// Windows thrown away at the current preset because frames were hitching (shaders or pipelines still compiling, assets streaming in).
+		int32 Rejected = 0;
 		double StepStart = 0.0;
-		TArray<float> FrameMs;
+		// The level the timing belongs to. Frames of any other world (the menu map, a loading screen) say nothing about it.
+		TWeakObjectPtr<UWorld> World;
+		// Per frame: what it cost (GPU or game thread, whichever is longer), and the time since the frame before.
+		TArray<float> CostMs;
+		TArray<float> WallMs;
+		int32 FramesWithoutGpuTime = 0;
 		FTSTicker::FDelegateHandle Ticker;
 	};
 	static FCalibration Calibration;
 
-	static void ApplyChoice(UGameUserSettings& Settings, const FChoice& Choice, bool bResolutionToo)
+	static void RestartWindow()
+	{
+		Calibration.StepStart = FPlatformTime::Seconds();
+		Calibration.CostMs.Reset();
+		Calibration.WallMs.Reset();
+		Calibration.FramesWithoutGpuTime = 0;
+	}
+
+	/** Stops timing. The calibration stays owed (the pending mark is kept), so the next level starts it again. */
+	static void StopCalibration(const TCHAR* Why)
+	{
+		if (Calibration.bActive)
+		{
+			Calibration.bActive = false;
+			UE_LOG(LogSGVideo, Log, TEXT("Video calibration stopped at preset %d: %s. It starts again in the next level."), Calibration.Preset, Why);
+		}
+	}
+
+	/** First start only: the preset, render scale, window mode and resolution, before any menu is on screen. */
+	static void ApplyFirstChoice(UGameUserSettings& Settings, const FChoice& Choice)
 	{
 		Settings.SetOverallScalabilityLevel(Choice.Preset);
 		Settings.SetResolutionScaleValueEx(Choice.RenderScale);
-		if (bResolutionToo)
-		{
-			Settings.SetFullscreenMode(Choice.WindowMode);
-			Settings.SetScreenResolution(Choice.Resolution);
-			// A window size or mode forced on the command line (-ResX, -windowed) still wins for this run.
-			Settings.ApplySettings(/*bCheckForCommandLineOverrides*/ true);
-			Settings.ConfirmVideoMode();
-		}
-		else
-		{
-			Settings.ApplyNonResolutionSettings();
-		}
+		Settings.SetFullscreenMode(Choice.WindowMode);
+		Settings.SetScreenResolution(Choice.Resolution);
+		// A window size or mode forced on the command line (-ResX, -windowed) still wins for this run.
+		Settings.ApplySettings(/*bCheckForCommandLineOverrides*/ true);
+		Settings.ConfirmVideoMode();
 		Settings.SaveSettings();
 	}
 
-	static FChoice ChoiceForPreset(UGameUserSettings& Settings, const FConfig& Config, int32 Preset);
+	/** A calibration step: the preset and the render scale that goes with it at the resolution in use. Never the window mode or resolution: those are the player's once the game is up. */
+	static void ApplyPreset(UGameUserSettings& Settings, int32 Preset)
+	{
+		SetPreset(Settings, Preset);
+		Settings.ApplyNonResolutionSettings();
+		Settings.SaveSettings();
+	}
+
+	static float CurrentRenderScale(const UGameUserSettings& Settings)
+	{
+		float Normalized = 1.f, Scale = 100.f, Min = 0.f, Max = 100.f;
+		Settings.GetResolutionScaleInformationEx(Normalized, Scale, Min, Max);
+		return Scale;
+	}
 
 	static void FinishCalibration(UGameUserSettings& Settings, const FConfig& Config, int32 Preset, float MedianMs, const TCHAR* Why)
 	{
 		Calibration.bActive = false;
 		SGUserSettings::SetString(CalibratedKey, FString::FromInt(Preset));
 		SGUserSettings::RemoveString(PendingKey);
-		const FChoice Choice = ChoiceForPreset(Settings, Config, Preset);
-		ApplyChoice(Settings, Choice, /*bResolutionToo*/ true);
-		UE_LOG(LogSGVideo, Log, TEXT("Video calibration finished: preset %d (0 Low to 3 Epic), %dx%d %s, render scale %.0f%%. Last median frame %.1f ms against a target of %.1f ms (%s)"),
-			Preset, Choice.Resolution.X, Choice.Resolution.Y, Choice.WindowMode == EWindowMode::Fullscreen ? TEXT("fullscreen") : TEXT("borderless window"),
-			Choice.RenderScale, MedianMs, Config.TargetFrameMs, Why);
+		ApplyPreset(Settings, Preset);
+		UE_LOG(LogSGVideo, Log, TEXT("Video calibration finished: preset %d (0 Low to 3 Epic), render scale %.0f%%. Last median frame cost %.1f ms against a target of %.1f ms (%s)"),
+			Preset, CurrentRenderScale(Settings), MedianMs, Config.TargetFrameMs, Why);
 	}
 
-	static void StartStep(UGameUserSettings& Settings, const FConfig& Config, int32 Preset)
+	static void StartStep(UGameUserSettings& Settings, int32 Preset)
 	{
 		Calibration.Preset = Preset;
-		Calibration.StepStart = FPlatformTime::Seconds();
-		Calibration.FrameMs.Reset();
-		ApplyChoice(Settings, ChoiceForPreset(Settings, Config, Preset), /*bResolutionToo*/ true);
+		Calibration.Rejected = 0;
+		RestartWindow();
+		ApplyPreset(Settings, Preset);
 	}
 
 	static bool TickCalibration(float DeltaSeconds)
@@ -185,6 +220,24 @@ namespace SGVideoDefaults
 		{
 			return true;
 		}
+		const UWorld* World = Calibration.World.Get();
+		if (!World || World->bIsTearingDown)
+		{
+			StopCalibration(TEXT("the level it was timing is gone"));
+			return true;
+		}
+		// A game in the background is throttled by the system and may not be drawn at all.
+		if (GAutoDetect != 2 && !FApp::HasFocus())
+		{
+			RestartWindow();
+			return true;
+		}
+		// Pipelines still being compiled from the bundled cache: frames now are slower than they will be.
+		if (FShaderPipelineCache::NumPrecompilesRemaining() > 0)
+		{
+			RestartWindow();
+			return true;
+		}
 		const FConfig Config = ReadConfig();
 		const double Elapsed = FPlatformTime::Seconds() - Calibration.StepStart;
 		if (Elapsed < Config.SettleSeconds)
@@ -194,27 +247,66 @@ namespace SGVideoDefaults
 		// What the frame costs, not how often one is shown: the GPU's own time for the frame or the
 		// game thread's, whichever is longer. A frame-rate limit, vertical sync or a window the
 		// system is throttling stretch the time between frames without the machine being any slower.
-		float FrameMs = DeltaSeconds * 1000.f;
-		if (const uint32 GpuCycles = RHIGetGPUFrameCycles())
+		const uint32 GpuCycles = RHIGetGPUFrameCycles();
+		if (GpuCycles == 0)
 		{
-			FrameMs = FMath::Max(FPlatformTime::ToMilliseconds(GpuCycles), FPlatformTime::ToMilliseconds(GGameThreadTime));
+			++Calibration.FramesWithoutGpuTime;
 		}
-		Calibration.FrameMs.Add(FrameMs);
-		if (Elapsed < Config.SettleSeconds + Config.MeasureSeconds || Calibration.FrameMs.Num() < 30)
+		else
+		{
+			Calibration.CostMs.Add(FMath::Max(FPlatformTime::ToMilliseconds(GpuCycles), FPlatformTime::ToMilliseconds(GGameThreadTime)));
+		}
+		Calibration.WallMs.Add(DeltaSeconds * 1000.f);
+		if (Elapsed < Config.SettleSeconds + Config.MeasureSeconds || Calibration.WallMs.Num() < 30)
 		{
 			return true;
 		}
-		// The median, so a hitch or two inside the window does not count.
-		Calibration.FrameMs.Sort();
-		const float MedianMs = Calibration.FrameMs[Calibration.FrameMs.Num() / 2];
 		const int32 Preset = Calibration.Preset;
-		UE_LOG(LogSGVideo, Log, TEXT("Video calibration: preset %d holds a median frame of %.1f ms over %d frames (target %.1f ms)"), Preset, MedianMs, Calibration.FrameMs.Num(), Config.TargetFrameMs);
+		if (Calibration.CostMs.Num() < Calibration.WallMs.Num() / 2)
+		{
+			// No GPU timing on this driver. The time between frames cannot stand in for it (with vertical
+			// sync at 60 Hz every machine would look too slow for every preset), so the first guess stands.
+			Calibration.bActive = false;
+			SGUserSettings::SetString(CalibratedKey, FString::FromInt(Preset));
+			SGUserSettings::RemoveString(PendingKey);
+			UE_LOG(LogSGVideo, Log, TEXT("Video calibration skipped: this driver reports no GPU frame time (%d of %d frames). Preset %d from the first guess is kept."),
+				Calibration.FramesWithoutGpuTime, Calibration.WallMs.Num(), Preset);
+			return true;
+		}
+		// Frames that hitch (shaders or pipelines compiling on a first launch, assets streaming in) make
+		// the window useless either way: a slow preset can hide behind them and a fast one look slow.
+		TArray<float> Wall = Calibration.WallMs;
+		Wall.Sort();
+		const float WallMedian = Wall[Wall.Num() / 2];
+		int32 Hitches = 0;
+		for (const float Ms : Calibration.WallMs)
+		{
+			Hitches += (Ms > 25.f && Ms > 2.5f * WallMedian) ? 1 : 0;
+		}
+		if (Hitches * 50 > Calibration.WallMs.Num())
+		{
+			++Calibration.Rejected;
+			UE_LOG(LogSGVideo, Log, TEXT("Video calibration: preset %d window thrown away, %d of %d frames hitched (median %.1f ms between frames). Try %d of 6."),
+				Preset, Hitches, Calibration.WallMs.Num(), WallMedian, Calibration.Rejected);
+			if (Calibration.Rejected >= 6)
+			{
+				StopCalibration(TEXT("frames kept hitching"));
+				return true;
+			}
+			RestartWindow();
+			return true;
+		}
+		// The median, so a slow frame or two inside the window does not count.
+		Calibration.CostMs.Sort();
+		const float MedianMs = Calibration.CostMs[Calibration.CostMs.Num() / 2];
+		UE_LOG(LogSGVideo, Log, TEXT("Video calibration: preset %d at render scale %.0f%% costs a median %.1f ms a frame over %d frames (target %.1f ms)"),
+			Preset, CurrentRenderScale(*Settings), MedianMs, Calibration.CostMs.Num(), Config.TargetFrameMs);
 		if (MedianMs <= Config.TargetFrameMs)
 		{
 			if (Preset < 3 && !Calibration.bCameDown)
 			{
 				Calibration.bWentUp = true;
-				StartStep(*Settings, Config, Preset + 1);
+				StartStep(*Settings, Preset + 1);
 			}
 			else
 			{
@@ -231,7 +323,7 @@ namespace SGVideoDefaults
 			else
 			{
 				Calibration.bCameDown = true;
-				StartStep(*Settings, Config, Preset - 1);
+				StartStep(*Settings, Preset - 1);
 			}
 		}
 		else
@@ -348,6 +440,8 @@ void SGVideoDefaults::SetPreset(UGameUserSettings& Settings, int32 Preset)
 
 void SGVideoDefaults::ResetQuality(UGameUserSettings& Settings)
 {
+	// A calibration in the middle of its steps would carry on from a preset this just replaced.
+	Calibration.bActive = false;
 	const FChoice Choice = Detect(Settings);
 	SetPreset(Settings, Choice.Preset);
 	const bool bCalibrated = SavedCalibratedPreset() >= 0;
@@ -401,18 +495,18 @@ void SGVideoDefaults::EnsureFirstRun()
 	// A new defaults version means calibrating again, so forget the old result before choosing.
 	SGUserSettings::RemoveString(CalibratedKey);
 	const FChoice Choice = Detect(*Settings);
-	ApplyChoice(*Settings, Choice, /*bResolutionToo*/ true);
+	ApplyFirstChoice(*Settings, Choice);
 	SGUserSettings::SetString(MarkerKey, FString::FromInt(Config.Version));
 	SGUserSettings::SetString(PendingKey, TEXT("1"));
-	UE_LOG(LogSGVideo, Log, TEXT("Video settings: first run on this machine. CPU index %.1f, GPU index %.1f (%s) -> first guess preset %d (0 Low to 3 Epic), %dx%d %s, render scale %.0f%% (desktop %dx%d). The first level drawn calibrates it."),
+	UE_LOG(LogSGVideo, Log, TEXT("Video settings: first run on this machine. CPU index %.1f, GPU index %.1f (%s) -> first guess preset %d (0 Low to 3 Epic), %dx%d %s, render scale %.0f%% (desktop %dx%d). The first level drawn calibrates the preset."),
 		Choice.CpuIndex, Choice.GpuIndex, Choice.GpuIndex > Config.MaxTrustedGpuIndex ? TEXT("not trusted") : TEXT("trusted"), Choice.Preset, Choice.Resolution.X, Choice.Resolution.Y,
 		Choice.WindowMode == EWindowMode::Fullscreen ? TEXT("fullscreen") : TEXT("borderless window"), Choice.RenderScale,
 		Settings->GetDesktopResolution().X, Settings->GetDesktopResolution().Y);
 }
 
-void SGVideoDefaults::NotifyLevelReady()
+void SGVideoDefaults::NotifyLevelReady(UWorld* World)
 {
-	if (GAutoDetect == 0 || IsRunningDedicatedServer() || GIsEditor || !FApp::CanEverRender() || !GEngine)
+	if (GAutoDetect == 0 || IsRunningDedicatedServer() || GIsEditor || !FApp::CanEverRender() || !GEngine || !World)
 	{
 		return;
 	}
@@ -421,31 +515,42 @@ void SGVideoDefaults::NotifyLevelReady()
 	{
 		return;
 	}
-	// The level's sky spawns before the local player starts, so the first guess may not be in yet.
+	// Normally done long before (when the engine came up); this covers a start that skipped it.
 	EnsureFirstRun();
 	if (SGUserSettings::GetString(PendingKey) != TEXT("1"))
 	{
 		return;
 	}
 	const FConfig Config = ReadConfig();
-	if (!Calibration.bActive)
+	Calibration.bActive = true;
+	Calibration.bWentUp = Calibration.bCameDown = false;
+	Calibration.Rejected = 0;
+	Calibration.World = World;
+	Calibration.Preset = FMath::Clamp(Settings->GetOverallScalabilityLevel() >= 0 ? Settings->GetOverallScalabilityLevel() : Detect(*Settings).Preset, 0, 3);
+	RestartWindow();
+	if (!Calibration.Ticker.IsValid())
 	{
-		Calibration.bActive = true;
-		Calibration.bWentUp = Calibration.bCameDown = false;
-		Calibration.Preset = Settings->GetOverallScalabilityLevel() >= 0 ? FMath::Clamp(Settings->GetOverallScalabilityLevel(), 0, 3) : Detect(*Settings).Preset;
-		if (!Calibration.Ticker.IsValid())
-		{
-			Calibration.Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&TickCalibration));
-		}
-		UE_LOG(LogSGVideo, Log, TEXT("Video calibration started at preset %d: target median frame %.1f ms, %.0f s to settle and %.0f s timed per preset"),
-			Calibration.Preset, Config.TargetFrameMs, Config.SettleSeconds, Config.MeasureSeconds);
+		Calibration.Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&TickCalibration));
 	}
-	// A new level: whatever was being timed starts over.
-	Calibration.StepStart = FPlatformTime::Seconds();
-	Calibration.FrameMs.Reset();
+	UE_LOG(LogSGVideo, Log, TEXT("Video calibration started at preset %d: target median frame cost %.1f ms, %.0f s to settle and %.0f s timed per preset"),
+		Calibration.Preset, Config.TargetFrameMs, Config.SettleSeconds, Config.MeasureSeconds);
+}
+
+void SGVideoDefaults::NotePlayerChange()
+{
+	// The player has chosen for themselves: nothing automatic may change it under them.
+	const bool bWasOwed = SGUserSettings::GetString(PendingKey) == TEXT("1");
+	Calibration.bActive = false;
+	if (bWasOwed)
+	{
+		SGUserSettings::RemoveString(PendingKey);
+		UE_LOG(LogSGVideo, Log, TEXT("Video calibration cancelled: the player changed the video settings. Reset this tab on the Video settings asks for it again."));
+	}
 }
 
 void SGVideoDefaults::NoteStartup()
 {
+	// The first guess is made as soon as the engine is up, before the first map and its menu.
+	FCoreDelegates::OnPostEngineInit.AddStatic(&SGVideoDefaults::EnsureFirstRun);
 	bHadSavedVideoSettings = GConfig && !GGameUserSettingsIni.IsEmpty() && GConfig->DoesSectionExist(TEXT("/Script/Engine.GameUserSettings"), GGameUserSettingsIni);
 }

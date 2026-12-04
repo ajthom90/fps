@@ -9,6 +9,6 @@ public class SGGameplay : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "SGCore", "SGNet", "SGOnline" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "Json", "NavigationSystem" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "Json", "NavigationSystem", "RenderCore" });
 	}
 }

@@ -22,6 +22,7 @@
 #include "Materials/MaterialInterface.h"
 #include "SGRainActor.h"
 #include "SGVideoDefaults.h"
+#include "ShaderPipelineCache.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSGEnvironment, Log, All);
 
@@ -129,6 +130,9 @@ namespace
 		double CaptureUntil = 0.0;
 		int32 CaptureFrames = 0;
 		bool bHolding = false;
+		// The last frame that took far longer than its neighbours, and a running average to judge that by.
+		double LastHitch = 0.0;
+		float SmoothedDelta = 0.f;
 		FTSTicker::FDelegateHandle Ticker;
 	};
 	FGfxState Gfx;
@@ -230,7 +234,7 @@ namespace
 			GfxSkyCaptureResolution > 0 ? GfxSkyCaptureResolution : Gfx.SkyCaptureResolution, GfxSkyCaptureHold, Gfx.bStaticSky ? TEXT("") : TEXT(" (sky moves: never held)"));
 	}
 
-	bool TickGfx(float)
+	bool TickGfx(float DeltaSeconds)
 	{
 		if (!Gfx.SkyLight.IsValid())
 		{
@@ -246,7 +250,17 @@ namespace
 			ApplyGfx();
 		}
 		++Gfx.CaptureFrames;
-		const bool bHold = Gfx.bStaticSky && GfxSkyCaptureHold > 0.f && FPlatformTime::Seconds() >= Gfx.CaptureUntil && Gfx.CaptureFrames >= MinCaptureFrames;
+		const double Now = FPlatformTime::Seconds();
+		// On a first launch the cloud material's shaders and pipelines may still be compiling when the
+		// window is over, and a capture taken then has no clouds in it. Frames hitch while that goes
+		// on, so the hold waits for three quiet seconds (or a minute, whichever comes first).
+		if (Gfx.SmoothedDelta > 0.f && DeltaSeconds > 0.05f && DeltaSeconds > 2.5f * Gfx.SmoothedDelta)
+		{
+			Gfx.LastHitch = Now;
+		}
+		Gfx.SmoothedDelta = Gfx.SmoothedDelta > 0.f ? FMath::Lerp(Gfx.SmoothedDelta, DeltaSeconds, 0.05f) : DeltaSeconds;
+		const bool bQuiet = (Now - Gfx.LastHitch >= 3.0 && FShaderPipelineCache::NumPrecompilesRemaining() == 0) || Now >= Gfx.CaptureUntil + 60.0;
+		const bool bHold = Gfx.bStaticSky && GfxSkyCaptureHold > 0.f && Now >= Gfx.CaptureUntil && Gfx.CaptureFrames >= MinCaptureFrames && bQuiet;
 		if (bHold != Gfx.bHolding)
 		{
 			SetSkyCaptureLive(!bHold);
@@ -470,7 +484,7 @@ void SGEnvironment::SpawnSky(UWorld& World, const TSharedPtr<FJsonObject>& Envir
 	// Quality switches on top of the map's values, now and whenever one changes.
 	ApplyGfx();
 	// A level is on screen: the first one on a machine is where its video preset is calibrated.
-	SGVideoDefaults::NotifyLevelReady();
+	SGVideoDefaults::NotifyLevelReady(&World);
 	if (!Gfx.Ticker.IsValid())
 	{
 		Gfx.Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&TickGfx));

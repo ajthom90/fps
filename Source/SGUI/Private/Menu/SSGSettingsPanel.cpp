@@ -324,6 +324,7 @@ void SSGSettingsPanel::ApplyDisplay()
 	{
 		return;
 	}
+	SGVideoDefaults::NotePlayerChange();
 	Settings->SetFullscreenMode(PendingWindowMode);
 	Settings->SetScreenResolution(Resolutions[PendingResolution]);
 	Settings->ApplyResolutionSettings(false);
@@ -409,6 +410,7 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 					// From a custom mix, step to the nearest end of the list.
 					const int32 Current = OverallQuality(Settings);
 					// The preset brings its render scale with it: the one that keeps this resolution inside the preset's pixel budget.
+					SGVideoDefaults::NotePlayerChange();
 					SGVideoDefaults::SetPreset(*Settings, Current < 0 ? (Direction > 0 ? 3 : 0) : FMath::Clamp(Current + Direction, 0, 3));
 					ApplyVideo();
 				}
@@ -437,7 +439,7 @@ TSharedRef<SWidget> SSGSettingsPanel::MakeVideoTab()
 					Settings->ApplyNonResolutionSettings();
 				}
 			})
-			.OnCommitted_Lambda([]() { ApplyVideo(); }),
+			.OnCommitted_Lambda([]() { SGVideoDefaults::NotePlayerChange(); ApplyVideo(); }),
 			TAttribute<FText>::CreateLambda([]()
 			{
 				float Normalized = 1.f, Value = 100.f, Min = 0.f, Max = 100.f;

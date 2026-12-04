@@ -44,6 +44,8 @@ Tools/perf/abreport.py ~/projects/fps-perf-out/runs/ab-mini-crane --md
 Every run uses 4 bots in two teams that ignore the player (`sg.Bots.Count=4`, `sg.Bots.Teams=2`,
 `sg.Bots.IgnoreHumans=1`), vsync off and no frame limit. Without `--fresh` it also passes
 `sg.Video.AutoDetect=0`, so the first-run detection cannot change settings in the middle of a measurement.
+With `--fresh` it passes `sg.Video.AutoDetect=2`, which also lets the calibration time frames
+while the game is not the focused application (nobody is at the machine).
 
 ## How the numbers are made
 
@@ -69,5 +71,9 @@ Every run uses 4 bots in two teams that ignore the player (`sg.Bots.Count=4`, `s
 - **A console command outranks a quality level.** Change `sg.*Quality` in a fresh launch before
   touching any variable the level sets, or the level will not move it.
 - **`GameUserSettings.ini` is copied to `bench/GameUserSettings.kept.ini`** in the container during
-  a run and restored after it, also when the run fails. If a copy is found at the start of a run,
-  it is restored first.
+  a run and restored after it, also when the run fails or is interrupted. The game is stopped
+  before the file goes back, so it cannot write its own on the way out.
+- **One run per machine.** A run takes `bench/lock` in the container and refuses to start while a
+  game is running or the lock is held. If a run died and left the lock, check that no game is
+  running there and remove the folder; the next run then restores the kept settings file first.
+- **A launch that does not quit** within two minutes of its script's last step is stopped.
