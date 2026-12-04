@@ -110,7 +110,13 @@ machines: the game thread takes under 1 ms and the render thread's own work 2 to
    converged (5 s, at least 96 frames, and 3 s without a hitching frame, so that a first launch still
    compiling the cloud shaders does not hold a sky without clouds) and then held. A setting that feeds the capture reopens
    it. The hold survives a change of texture quality, post-processing quality and window size
-   (stills of the hall and the crane deck match the live capture to within 1 in 255). This removed the periodic slow frames: on the Studio at Epic the gap between the average
+   (held stills before and after each change are the same to within 0.2 in 255 in every part of
+   the picture). **The held sky light is not quite the live one.** Outdoors on the crane deck,
+   switching between held and live and back, with nothing else changed: the sky reads 187 held
+   and 182 live (of 255), a wall in shade 52.7 held and 55.8 live, the wet deck 123.3 and 122.6.
+   Indoors in the pump hall the two are within 0.7. So shade outdoors is about 6% darker with
+   the hold than with the capture running. Why is not known (`sg.Gfx.SkyCaptureHold 0` turns
+   the hold off). This removed the periodic slow frames: on the Studio at Epic the gap between the average
    and the 1% low went from about 9 ms to about 2 ms.
 5. **Clouds in view.** High, Medium and Low cap the samples per cloud ray (64, 48, 32, where the
    map asks for 96) and the samples each takes towards the sun (6, 5, 3, where it asks for 10).

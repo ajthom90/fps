@@ -258,6 +258,8 @@ namespace SGVideoDefaults
 		const UWorld* World = Calibration.World.Get();
 		if (!World || World->bIsTearingDown)
 		{
+			// A step up that was still on trial is not kept into the menu or the next level.
+			DropUnprovenStep(*Settings, /*bKeepRenderScale*/ false);
 			StopCalibration(TEXT("the level it was timing is gone"));
 			return true;
 		}
