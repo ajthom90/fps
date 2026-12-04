@@ -267,7 +267,11 @@ def home(host):
 
 def copy(args, check=False):
     """scp with a limit: a host that went away must not hang the run with the settings moved aside."""
-    return copy(["-o", "ConnectTimeout=15"] + args, check=check, timeout=300)
+    try:
+        return subprocess.run(["scp", "-q", "-o", "ConnectTimeout=15"] + args, check=check, timeout=300)
+    except subprocess.TimeoutExpired:
+        print(f"scp did not finish in 300 s: {args[-1]}")
+        return None
 
 
 def sh(host, cmd, **kw):
@@ -372,9 +376,13 @@ def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
         try:
             kill_game(host, h)
         finally:
-            r = sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}; rmdir {lock}")
-            if r.returncode != 0:
-                print(f"clean-up on {host} did not finish ({r.stderr.strip()[:200]}): check {kept} and {lock}")
+            try:
+                r = sh(host, f"[ -f {kept} ] && cp -p {kept} {ini} && rm -f {kept}; rmdir {lock}")
+                problem = r.stderr.strip()[:200] if r.returncode != 0 else None
+            except subprocess.TimeoutExpired:
+                problem = "no answer in time"
+            if problem is not None:
+                print(f"clean-up on {host} did not finish ({problem}): check {kept} and {lock}")
 
 
 def collect(host, out, segs, tag):

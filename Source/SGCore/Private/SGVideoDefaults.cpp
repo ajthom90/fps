@@ -575,6 +575,12 @@ void SGVideoDefaults::NotifyLevelReady(UWorld* World)
 		return;
 	}
 	const FConfig Config = ReadConfig();
+	if (Calibration.bActive)
+	{
+		// Travel straight from one level to the next: the old run never ticked without its world, so a
+		// preset it had on trial is still applied. It was never timed, and must not become the baseline.
+		DropUnprovenStep(*Settings, /*bKeepRenderScale*/ false);
+	}
 	Calibration.bActive = true;
 	Calibration.bWentUp = Calibration.bCameDown = false;
 	Calibration.Rejected = 0;
