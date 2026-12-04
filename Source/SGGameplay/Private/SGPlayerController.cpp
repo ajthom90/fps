@@ -18,6 +18,7 @@
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
 #include "SGUserSettings.h"
+#include "SGVideoDefaults.h"
 #include "Engine/Engine.h"
 #include "UnrealClient.h"
 
@@ -59,6 +60,8 @@ void ASGPlayerController::BeginPlay()
 	if (IsLocalPlayerController())
 	{
 		SGUserSettings::Load();
+		// Normally done already when the engine came up (SGVideoDefaults::NoteStartup); this only covers a start that skipped it.
+		SGVideoDefaults::EnsureFirstRun();
 		BuildInput();
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{

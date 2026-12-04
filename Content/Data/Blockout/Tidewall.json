@@ -32013,6 +32013,7 @@
   },
   "clouds": {
    "enabled": 1,
+   "staticSky": 1,
    "bottomKm": 0.6,
    "heightKm": 5,
    "params": {
@@ -32059,10 +32060,10 @@
    "contrast": 1.06,
    "filmToe": 0.55,
    "whiteTemp": 6500,
-   "lumenSceneQuality": 2,
-   "lumenSceneDetail": 2,
-   "lumenFinalGatherQuality": 2,
-   "lumenReflectionQuality": 2,
+   "lumenSceneQuality": 1,
+   "lumenSceneDetail": 1,
+   "lumenFinalGatherQuality": 1,
+   "lumenReflectionQuality": 1,
    "lumenSkylightLeaking": 0.08
   },
   "rain": {
