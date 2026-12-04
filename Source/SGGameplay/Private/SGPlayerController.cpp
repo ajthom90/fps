@@ -18,6 +18,7 @@
 #include "SGNetTimeline.h"
 #include "SGSnapshotInterpolationComponent.h"
 #include "SGUserSettings.h"
+#include "SGVideoDefaults.h"
 #include "Engine/Engine.h"
 #include "UnrealClient.h"
 
@@ -59,6 +60,8 @@ void ASGPlayerController::BeginPlay()
 	if (IsLocalPlayerController())
 	{
 		SGUserSettings::Load();
+		// The first start on a machine picks its quality preset, resolution and render scale (docs/PERFORMANCE.md).
+		SGVideoDefaults::EnsureFirstRun();
 		BuildInput();
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{

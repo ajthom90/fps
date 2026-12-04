@@ -17,12 +17,14 @@ The game has a main menu, a pause menu and a settings screen. They are built in 
 | Controls | Key bindings | Move, jump, sprint, fire, aim, reload, use. Click a key, then press the new key or mouse button. A key already in use swaps. Escape and the console keys cannot be bound. Gamepad buttons are fixed |
 | Video | Field of view | 70 to 110 degrees at the hip, default 95. Aiming keeps the weapon's zoom factor |
 | Video | Window mode, resolution | Fullscreen, borderless window or windowed. Applied together with Apply display. A borderless window always uses the desktop resolution, and the rows show the saved setting, not a size forced with `-ResX`/`-windowed` |
-| Video | Graphics quality | The engine's Low, Medium, High and Epic presets. A preset also sets the render scale |
-| Video | Render scale | 50 to 100 percent of the output resolution |
+| Video | Graphics quality | Low, Medium, High and Epic: the engine's presets with this game's changes on top (`Config/DefaultScalability.ini`, [PERFORMANCE.md](PERFORMANCE.md)). Picking a preset also sets the render scale to the one that keeps the current resolution inside that preset's pixel budget |
+| Video | Render scale | 40 to 100 percent of the output resolution. The detected default never goes under 45 |
 | Video | Vertical sync, frame rate limit | Limit: 30 to 240 fps or unlimited |
 | Audio | Master, effects, ambience | Effects are weapons, footsteps, impacts, the siren and moving doors. Ambience is weather, the sea, turbines, channel water and thunder |
 
-Reset this tab puts the open tab back to its defaults. On the Video tab it leaves the window mode and resolution alone.
+Reset this tab puts the open tab back to its defaults. On the Video tab the defaults are the ones detected for this machine, not the top preset: the quality preset the first-run calibration settled on and the render scale that goes with it at the current resolution, with vertical sync and the frame rate limit off. It leaves the window mode and resolution alone.
+
+**First start on a machine.** With no saved video choice the game picks one: a first guess when it starts (preset, resolution and render scale), then a calibration in the first level that is drawn, which times frames for a few seconds per preset and settles on the highest one that holds the target. Until it finishes, the quality can change once or twice in the first half minute of the first match. [PERFORMANCE.md](PERFORMANCE.md) has the rules and the numbers.
 
 ## Where settings live
 
@@ -31,6 +33,7 @@ Reset this tab puts the open tab back to its defaults. On the Video tab it leave
 | Sensitivity, invert Y, field of view, volumes, last server address | `SGUserSettings` (SGCore) | `[Stormglass.UserSettings]` |
 | Key bindings (only those changed from the default) | `SGKeyBindings` (SGGameplay) | `[Stormglass.UserSettings]`, keys `Key.<Action>` |
 | Window mode, resolution, quality, render scale, vsync, frame limit | the engine's `UGameUserSettings` | `[/Script/Engine.GameUserSettings]`, `[ScalabilityGroups]` |
+| That the first-run defaults were applied, and the preset calibration settled on | `SGVideoDefaults` (SGCore) | `[Stormglass.UserSettings]`, keys `VideoDefaultsVersion` and `VideoCalibratedPreset` |
 
 Each number in `SGUserSettings` is also a console variable, so the menu, the console and `-dpcvars` at launch change the same value, and every change is saved:
 
