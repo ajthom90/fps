@@ -219,8 +219,8 @@ def query_script():
     return L, []
 
 
-def ab_script(view, variants, seconds=8, settle=4, base_every=5):
-    L = ["1 cmd r.VSync 0", "1 cmd t.MaxFPS 0", f"2 tp {VIEWS[view][1]}"]
+def ab_script(view, variants, seconds=8, settle=4, base_every=5, pre=()):
+    L = ["1 cmd r.VSync 0", "1 cmd t.MaxFPS 0", f"2 tp {VIEWS[view][1]}"] + [f"3 cmd {c}" for c in pre]
     t = 10.0
     segs = []
 
@@ -320,7 +320,10 @@ def run(host, tag, lines, segs, res, extra="", fresh=False, autodetect=False):
 def collect(host, out, segs, tag):
     h = HOSTS[host]; home = globals()["home"](host)
     for sub in ("csv", "shots"):
-        os.makedirs(os.path.join(out, sub), exist_ok=True)
+        d = os.path.join(out, sub)
+        os.makedirs(d, exist_ok=True)
+        for old in os.listdir(d):         # a tag run twice: only the latest run's files count
+            os.remove(os.path.join(d, old))
     if h["ssh"]:
         subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{SAVED}/Profiling/CSV/*.csv".replace(" ", "\\ "), os.path.join(out, "csv")])
         subprocess.run(["scp", "-q", f"{h['ssh']}:{home}/{SAVED}/Demo/*.png".replace(" ", "\\ "), os.path.join(out, "shots")])
@@ -366,7 +369,7 @@ if __name__ == "__main__":
     ap.add_argument("--autodetect", action="store_true", help="leave the first-run detection on without --fresh (to test it against saved settings)")
     ap.add_argument("--delay", type=float, default=0.0, help="seconds to wait before the first step")
     ap.add_argument("--epic", action="store_true", help="baseline: force every quality group to Epic first")
-    ap.add_argument("--pre", help="baseline: file of console commands to run before the first view (after --epic's)")
+    ap.add_argument("--pre", help="file of console commands to run before the first view (baseline: after --epic's)")
     ap.add_argument("--warmed", help="baseline: file of console commands to run after the throwaway pass over the views")
     ap.add_argument("--varfile", help="JSON list of [name, [console commands], [restore commands]] to use instead of --set")
     a = ap.parse_args()
@@ -389,7 +392,7 @@ if __name__ == "__main__":
         if a.only:
             byname = {v[0]: v for v in variants}
             variants = [byname[n] for n in a.only.split(",")]
-        lines, segs = ab_script(a.view, variants, seconds=a.seconds or 8)
+        lines, segs = ab_script(a.view, variants, seconds=a.seconds or 8, pre=cmds(a.pre))
     if a.dry:
         print("\n".join(l for l in lines if l)); print(segs); sys.exit()
     run(a.host, a.tag, lines, segs, a.res, a.extra, fresh=a.fresh, autodetect=a.autodetect)
