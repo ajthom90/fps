@@ -1030,7 +1030,7 @@ environment = {
     # a low, dense, grey deck. Layout_CloudGlobalScale (default 256) is the size of the cloud pattern:
     # smaller puts more shapes in the sky. Its StormClouds switch turns the sky black; leave it at 0.
     # The wind is off so the clouds hold still: every player gets the same light for the whole match.
-    "clouds": {"enabled": 1, "bottomKm": 0.6, "heightKm": 5, "params": {
+    "clouds": {"enabled": 1, "staticSky": 1, "bottomKm": 0.6, "heightKm": 5, "params": {
         "Cloud_GlobalCoverage": 0.12, "Cloud_GlobalDensity": 0.03, "Cloud_AlbedoColor": [0.60, 0.62, 0.63, 0.5],
         "Layout_CloudGlobalScale": 100, "Layout_WindControls": [0, 0, 0, 0]}},
     "skyLight": {"intensity": 1.0, "color": "#eef2e8"},
@@ -1041,7 +1041,7 @@ environment = {
     # lumenSkylightLeaking is a small floor of sky light inside closed rooms.
     "post": {"exposureMinEV": -2.2, "exposureMaxEV": 3.0, "exposureBias": -0.3, "bloom": 0.5, "vignette": 0.3, "grain": 0.15,
              "saturation": 0.85, "contrast": 1.06, "filmToe": 0.55, "whiteTemp": 6500,
-             "lumenSceneQuality": 2, "lumenSceneDetail": 2, "lumenFinalGatherQuality": 2, "lumenReflectionQuality": 2, "lumenSkylightLeaking": 0.08},
+             "lumenSceneQuality": 1, "lumenSceneDetail": 1, "lumenFinalGatherQuality": 1, "lumenReflectionQuality": 1, "lumenSkylightLeaking": 0.08},
     # indirect > 1: each fitting bounces more than it should, standing in for the fittings a real station
     # would have. dropM is how far below the tube the light sits (too close and the ceiling burns out).
     # Rain (ASGRainActor and M_SG_Rain; clients only, and the same for every player). enabled 0 switches
