@@ -42,9 +42,10 @@ between the builds (the storm sea is in the new build and not in the old one).
 | After: Epic, 1920x1080 window (engine renders 73%) | 48.1 (44) | 44.9 (35) | 55.5 (50) | 70.0 (60) |
 | Control: new build with the old sky and Lumen settings, Epic, 3360x1890 | 18.6 | 18.0 | 18.2 | 21.0 |
 
-Measured 2026-12-05 on the build of main after this work was merged. The default row is the
+Measured 2026-12-05 on a rebuild of the 2026-12-04-perf build from main after this work was merged
+(the same code plus the last review fixes). The default row is the
 slowest of three fresh starts (no saved settings). All three picked High at 45% in a borderless
-3360x1890 window, and the calibration timed High at 11.6 to 12.2 ms and Epic (58%) at 22.5 to
+3360x1890 window, and the calibration timed High at 11.6 to 12.2 ms and Epic (at the 58% its 2.1 megapixel budget gives) at 22.5 to
 25.2 ms against its 12.5 ms target:
 
 | Fresh start | Basin | Crane deck | Pump hall | Facing a wall |
@@ -54,9 +55,9 @@ slowest of three fresh starts (no saved settings). All three picked High at 45% 
 | 3 | 63.4 (56) | 61.1 (54) | 70.7 (62) | 82.8 (60) |
 
 The Mini meets the target at its default, with little to spare: the crane deck is 1 fps over the
-line. The first start was about 8% faster than the two after it. I do not know why; the Mini had
+line. The first start was about 9% faster than the two after it. I do not know why; the Mini had
 been idle for a day before the first and the runs followed each other directly, so heat is a
-guess. The control row is 1 to 2 fps faster than the old build was (16.8 to 19.4), so most but
+guess. The control row is 0.3 to 1.8 fps faster than the old build was (16.8 to 19.4), so most but
 not all of the gain at Epic is the settings.
 
 The emulation made before the Mini could be measured (the old build with the new settings typed
@@ -174,8 +175,8 @@ A machine with no saved video settings does not start at Epic. `SGVideoDefaults`
 three things; the numbers are in `[Stormglass.VideoDefaults]` in `Config/DefaultGame.ini`.
 
 1. **First guess.** It runs the engine's hardware benchmark. The CPU index is used (Studio 180,
-   Mini 291 to 297). The GPU index is not: on Metal the engine's GPU test reports 346319.6 on both
-   Macs, every sub-test timing the same, so any index above 2000 is ignored and the guess is High.
+   Mini 290 to 308). The GPU index is not: on Metal the engine's GPU test reports 346319.6 on the
+   Studio and 346319.6 or 346730.2 on the Mini, so any index above 2000 is ignored and the guess is High.
    On a machine with a believable GPU index, the guess is the highest preset whose thresholds it
    reaches.
 2. **Pixels.** The game starts in a borderless window at the desktop's resolution, with the render
@@ -246,7 +247,7 @@ Tools/perf/analyze.py ~/projects/fps-perf-out/runs/after-mini-defaults --passes
 
 - **How close the Mini's default is to the line.** High at 45% costs 11.6 to 12.2 ms where the
   calibration allows 12.5, and the crane deck holds 61 fps. A heavier scene than these four views
-  will drop under 60 there; Medium is the next step down and was not measured on the Mini's real
+  may drop under 60 there; Medium is the next step down and was not measured on the Mini's real
   build (the emulation had Medium at 50% at 67 fps in its worst view).
 - **A real match.** The views are a player standing still with 4 bots fighting around the map.
   Six or more players in one place, the Shift running and the storm at its worst were not timed.
