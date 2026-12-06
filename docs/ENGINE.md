@@ -114,6 +114,85 @@ Leave `Resources/` untracked until we customise signing, hardened runtime and en
 Linux targets (including the `StormglassServer` Linux build) can't be built from macOS (DESIGN.md §3.2).
 They build on a Linux x64 host.
 
+### Packaging the Mac game
+
+Package the **Game** target (`Stormglass`) to play on a Mac. It can host a match itself, so bots
+(`SGAI`, a server-only module) are in it. The `StormglassClient` target can only join a server: it
+has no bots and no solo play. From the repo root:
+
+```
+$UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project="$PWD/Stormglass.uproject" \
+  -platform=Mac -target=Stormglass -clientconfig=Development -build -cook -stage -pak -package \
+  -archive -archivedirectory="$HOME/StormglassBuilds/$(date +%F)" \
+  -map=/Game/Maps/Tidewall+/Game/Maps/Dev_Empty+/Engine/Maps/Entry -unattended -utf8output
+```
+
+The result is one self-contained app, `<archive>/Mac/Stormglass.app`: about 1 GB, arm64 only, with
+an ad-hoc signature.
+
+- **Keep `-package`.** It puts the cooked content inside the app, under `Contents/UE`. Without it, the
+  archived app has no paks and won't run by itself.
+- **Engine patch.** The engine needs the [UHT patch](#engine-patches) first.
+- **Timing.** Measured on the Mac Studio, 2026-12-03, with the patch just applied: about 10 minutes.
+  Almost all of it (517 s) was compiling, because the patch made the editor, the tools and the game all
+  rebuild. The cook took 39 s and staging 16 s.
+- **Disk.** Have about 20 GB free.
+- **Config change.** Like any editor run, the cook rewrites `Config/DefaultEngine.ini`. Don't commit
+  that change.
+- **Maps.** `-map` lists `Dev_Empty`, the default map that holds the main menu, as well as the two maps
+  in `MapsToCook`: Tidewall and Entry. Entry is the menu's firing range. Keep the list in step if a
+  map is added.
+
+**Running it.** `Stormglass.app/Contents/MacOS/Stormglass` takes the same arguments as the editor's
+`-game`:
+
+| Command line | Result |
+|---|---|
+| No arguments | Opens the main menu ([MENUS.md](MENUS.md)) |
+| `/Game/Maps/Tidewall -dpcvars=sg.Bots.Count=4` | Solo game against four bots ([BOTS.md](BOTS.md)) |
+| `<host>:7777` | Joins a server |
+
+Double-clicking the app opens the main menu. For bots from the menu, click Tidewall first, then open
+the console (the backtick key) and run `sg.Bots.Add 4`. Bots added while the menu is showing are lost
+when the map opens.
+
+Logs and saved settings are not in `~/Library/Logs`. The app is sandboxed, so they live under
+`~/Library/Containers/com.YourCompany.Stormglass/Data/Library/`, in `Logs/Stormglass/` and
+`Application Support/Epic/Stormglass/Saved/Config/Mac/`.
+
+**Performance.** The first run on the Mac Mini picked Epic quality at the display's full 3360x1890,
+and ran at about 18 fps. A two-team bot match on the Mac Studio ran at about 33 fps at 1280x720.
+Lower Graphics quality and Render scale under Settings > Video. Why it is this slow hasn't been
+profiled yet.
+
+**Copying it to another Mac.** Zip the app with
+`ditto -c -k --norsrc --noextattr --keepParent Stormglass.app Stormglass-mac-arm64.zip`. A plain
+ditto zip carries `._*` metadata files, and extracting it with `unzip` leaves them inside the bundle,
+which breaks its signature.
+
+How the app gets there decides the first launch:
+
+- **`scp`, `rsync` or an SMB share.** These don't add the quarantine flag, so the app opens normally.
+- **AirDrop or a browser download.** These add the quarantine flag (not tested here). Because the app
+  has no Developer ID signature, macOS then refuses to open it: it says the app is damaged, or that
+  Apple could not verify it. Clear the flag once:
+
+  ```
+  xattr -dr com.apple.quarantine /path/to/Stormglass.app
+  ```
+
+  If the message is that Apple could not verify the app, you can instead allow it once under System
+  Settings > Privacy & Security > Open Anyway.
+
+Verified 2026-12-03 (Mac Mini: Apple M6, macOS 27.2.1):
+
+- Copied with scp, the app passes `codesign --verify --deep --strict` with no quarantine flag.
+- Started from a `.command` launcher with `/Game/Maps/Tidewall -dpcvars=sg.Bots.Count=4`, it played
+  with four bots on Metal.
+- On the Mac Studio, launching with no arguments opened the main menu.
+- On the Mac Studio, a two-team bot match (`sg.Bots.Count=6`, `sg.Bots.Teams=2`) fought. Bots
+  scored kills and hits.
+
 ## Windows workstation
 
 Verified on the HP ProBook (`JOEHPLT1124`), 2026-12-01:
