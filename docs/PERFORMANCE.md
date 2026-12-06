@@ -1,7 +1,7 @@
 # Performance
 
 How fast the game runs on the two Macs it is developed on, what the frame is spent on, what each
-quality preset changes, and how to measure it again. Measured 2026-12-04 on Tidewall with 4 bots.
+quality preset changes, and how to measure it again. Measured 2026-12-04 (Studio) and 2026-12-05 (Mini) on Tidewall with 4 bots.
 
 - **Mac Studio**: M2 Ultra, 4K display that the game sees as a 1920x1080 desktop.
 - **Mac Mini**: M6, a display the game sees as a 3360x1890 desktop.
@@ -37,25 +37,32 @@ between the builds (the storm sea is in the new build and not in the old one).
 |---|---|---|---|---|
 | Before: Epic, 3360x1890 (engine renders 53%) | 16.8 (15) | 17.2 (15) | 17.9 (16) | 19.4 (17) |
 | Before: Epic, 1920x1080 window (engine renders 73%) | 22.3 (19) | 22.2 (19) | 23.8 (20) | 25.6 (21) |
-| After | not measured yet, see below | | | |
+| **After: first-run default, High at 45%, 3360x1890** | **63.4 (56)** | **61.1 (54)** | **70.7 (62)** | **82.8 (60)** |
+| After: Epic, 3360x1890 (engine renders 53%) | 33.3 (32) | 33.6 (29) | 40.0 (36) | 48.2 (44) |
+| After: Epic, 1920x1080 window (engine renders 73%) | 48.1 (44) | 44.9 (35) | 55.5 (50) | 70.0 (60) |
+| Control: new build with the old sky and Lumen settings, Epic, 3360x1890 | 18.6 | 18.0 | 18.2 | 21.0 |
 
-**The Mini has not been measured on the new build.** It was in use when the build was ready, and
-a benchmark there takes over the screen and the keyboard. What exists is an emulation: the old
-build with the new settings typed in as console commands (shadow map capped at 64 pixels, Lumen
-quality 1, TSR history 100%, sky capture off after the warm-up pass, cloud ray caps as in the
-presets). Worst of the four views:
+Measured 2026-12-05 on a rebuild of the 2026-12-04-perf build from main after this work was merged
+(the same code plus the last review fixes). The default row is the
+slowest of three fresh starts (no saved settings). All three picked High at 45% in a borderless
+3360x1890 window, and the calibration timed High at 11.6 to 12.2 ms and Epic (at the 58% its 2.1 megapixel budget gives) at 22.5 to
+25.2 ms against its 12.5 ms target:
 
-| Emulated on the old build | Worst view | 1% low there |
-|---|---|---|
-| High at 45%, 3360x1890 (what the first-run rule picks) | 61.5 fps | 54.7 fps |
-| Medium at 50%, 3360x1890 | 67.2 fps | 58.6 fps |
-| High at 50%, 3360x1890 | 54.4 fps | 49.6 fps |
-| High at 59%, 2560x1440 | 63.8 fps | 56.5 fps |
-| High at 79%, 1920x1080 | 65.3 fps | 57.6 fps |
-| Epic at 50%, 1920x1080 | 61.2 fps | 54.7 fps |
+| Fresh start | Basin | Crane deck | Pump hall | Facing a wall |
+|---|---|---|---|---|
+| 1 | 69.3 (67) | 66.3 (64) | 77.2 (74) | 90.5 (87) |
+| 2 | 63.8 (57) | 61.6 (55) | 71.0 (61) | 83.6 (71) |
+| 3 | 63.4 (56) | 61.1 (54) | 70.7 (62) | 82.8 (60) |
 
-High at 45% is 0.4 ms inside the 60 fps line there. If the real build misses it, the first-run
-calibration settles on Medium.
+The Mini meets the target at its default, with little to spare: the crane deck is 1 fps over the
+line. The first start was about 9% faster than the two after it. I do not know why; the Mini had
+been idle for a day before the first and the runs followed each other directly, so heat is a
+guess. The control row is 0.3 to 1.8 fps faster than the old build was (16.8 to 19.4), so most but
+not all of the gain at Epic is the settings.
+
+The emulation made before the Mini could be measured (the old build with the new settings typed
+in) had put High at 45% at 61.5 fps in its worst view with a 1% low of 54.7. The real build gives
+61.1 and 54.4.
 
 ### Each preset on the Studio, 1920x1080
 
@@ -71,6 +78,11 @@ calibration settles on Medium.
 The same frame before and after, and across the presets, are in `docs/perf/shots/`:
 
 - `studio-sheets/{basin,crane,hall,sea}.jpg`: before at Epic, after at Epic, after at the default.
+- `mini-sheets/{basin,crane,hall,sea}.jpg`: the Mini at 3360x1890, before at Epic, after at the
+  default, after at Epic. The single stills are `mini-{before-epic,after-epic,after-default}-*.jpg`.
+  At the default the picture is softer (45% render scale against 53%) and the pump hall reads
+  about 4% darker than at Epic, before or after; the basin is about 4% darker after than before
+  at either preset.
 - `studio-presets/{basin,crane,hall,sea}.jpg`: Epic, High, Medium, Low.
 - `studio-before-epic-*.jpg`, `studio-after-*-*.jpg`: the single stills.
 
@@ -163,8 +175,8 @@ A machine with no saved video settings does not start at Epic. `SGVideoDefaults`
 three things; the numbers are in `[Stormglass.VideoDefaults]` in `Config/DefaultGame.ini`.
 
 1. **First guess.** It runs the engine's hardware benchmark. The CPU index is used (Studio 180,
-   Mini 291 to 297). The GPU index is not: on Metal the engine's GPU test reports 346319.6 on both
-   Macs, every sub-test timing the same, so any index above 2000 is ignored and the guess is High.
+   Mini 290 to 308). The GPU index is not: on Metal the engine's GPU test reports 346319.6 on the
+   Studio and 346319.6 or 346730.2 on the Mini, so any index above 2000 is ignored and the guess is High.
    On a machine with a believable GPU index, the guess is the highest preset whose thresholds it
    reaches.
 2. **Pixels.** The game starts in a borderless window at the desktop's resolution, with the render
@@ -203,10 +215,10 @@ What the calibration is careful about:
 
 | | Mac Studio | Mac Mini |
 |---|---|---|
-| CPU index / GPU index | 180 / 346319.6 (ignored) | 291 to 297 / 346319.6 (ignored) |
+| CPU index / GPU index | 180 / 346319.6 (ignored) | 290 to 308 / 346319.6 or 346730.2 (ignored) |
 | First guess | High, 1920x1080, 79% | High, 3360x1890, 45% |
-| Calibration | High 11.2 ms, Epic 16.6 ms: stays High (every fresh start, 10 of 10, one with an emptied Metal shader cache) | not run cleanly yet |
-| Default | High, 1920x1080 borderless, 79% | expected High, 3360x1890 borderless, 45% |
+| Calibration | High 11.2 ms, Epic 16.6 ms: stays High (every fresh start, 10 of 10, one with an emptied Metal shader cache) | High 11.6 to 12.2 ms, Epic 22.5 to 25.2 ms: stays High (3 of 3 fresh starts) |
+| Default | High, 1920x1080 borderless, 79% | High, 3360x1890 borderless, 45% |
 
 Settings saved by an earlier build are left as they are. "Reset this tab" on the Video settings
 returns to the detected preset and render scale and leaves the window mode and resolution alone
@@ -233,7 +245,10 @@ Tools/perf/analyze.py ~/projects/fps-perf-out/runs/after-mini-defaults --passes
 
 ## Not measured, and known problems
 
-- **The Mini on the new build**, at its defaults and at Epic, and its screenshots.
+- **How close the Mini's default is to the line.** High at 45% costs 11.6 to 12.2 ms where the
+  calibration allows 12.5, and the crane deck holds 61 fps. A heavier scene than these four views
+  may drop under 60 there; Medium is the next step down and was not measured on the Mini's real
+  build (the emulation had Medium at 50% at 67 fps in its worst view).
 - **A real match.** The views are a player standing still with 4 bots fighting around the map.
   Six or more players in one place, the Shift running and the storm at its worst were not timed.
 - **Fullscreen**, at any resolution, on either Mac.
